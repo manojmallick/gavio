@@ -66,7 +66,7 @@ Credible to a stranger: real integrations, honest numbers, full SDK parity, and 
 the matrix and both README tables are checked together. `F-DOC-10` now generates the Inspector
 settings and budget table from `benchmarks/inspector/spec.json`, checks that all three harnesses
 match it, and fails CI when the generated docs drift. `F-ADP-03` and `F-REL-09` were already
-shipped. The chain-overhead snapshot is refreshed from local 3.2.1 runs; an outside rerun is still
+shipped. The chain-overhead snapshot is refreshed from local 3.2.2 runs; an outside rerun is still
 pending. `F-DOC-11` still needs three named, verifiable adopters. The v3.2 exit gate is not met
 until those external evidence items are supplied and parity CI is green.
 

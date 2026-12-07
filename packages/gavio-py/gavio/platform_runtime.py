@@ -229,4 +229,4 @@ def _installed_version() -> str:
     try:
         return version("gavio")
     except PackageNotFoundError:
-        return "3.2.1"
+        return "3.2.2"

@@ -5,6 +5,6 @@ candidate score threshold, baseline regression check, prompt/eval link, and a
 metadata-safe report. The Python-only `gavio eval run` CLI is not used here.
 
 ```bash
-npm install gavio@3.2.1
+npm install gavio@3.2.2
 node eval-ci-gate.mjs
 ```

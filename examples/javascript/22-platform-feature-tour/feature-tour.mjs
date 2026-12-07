@@ -127,7 +127,7 @@ if (JSON.stringify(adapter).includes('private response text')) throw new Error('
 const trustBundle = buildProductionTrustBundle({
   bundleId: 'trust-platform-tour-2026-12-07',
   generatedAt: '2026-12-07T12:00:00Z',
-  release: { version: '3.2.1', tag: 'v3.2.1', commit: 'local-example' },
+  release: { version: '3.2.2', tag: 'v3.2.2', commit: 'local-example' },
   runtime: { environment: 'dev', policySource: 'example', controlPlaneEnabled: false, eventExportMode: 'metadata_only' },
   auditRecords,
   runtimeEvents: events,
@@ -143,7 +143,7 @@ if (!trustVerification.valid) throw new Error('production trust bundle did not v
 const profile = buildPlatformRuntimeProfile({
   profileId: 'platform-feature-tour',
   generatedAt: '2026-12-07T12:00:00Z',
-  sdk: { name: 'gavio', version: '3.2.1' },
+  sdk: { name: 'gavio', version: '3.2.2' },
   runtime: { environment: 'dev', provider: 'mock', model: first.model, eventExportMode: 'metadata_only', controlPlaneEnabled: false, policySource: 'example' },
   surfaces: ['runtime_events', 'audit_hashes', 'policy_packs', 'cost_governance', 'tool_runtime', 'trust_evidence', 'prompt_evals', 'integration_catalog'],
   exporters: ['jsonl'],

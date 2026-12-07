@@ -8,7 +8,7 @@ analysis, ecosystem adapter payloads, a verified trust bundle, and a verified
 runtime readiness profile.
 
 ```bash
-npm install gavio@3.2.1
+npm install gavio@3.2.2
 node feature-tour.mjs
 ```
 

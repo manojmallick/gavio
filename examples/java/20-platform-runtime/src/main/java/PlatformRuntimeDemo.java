@@ -8,7 +8,7 @@ public final class PlatformRuntimeDemo {
     public static void main(String[] args) {
         Map<String, Object> profile = PlatformRuntime.builder("platform-prod-support")
                 .generatedAt("2026-07-12T12:00:00Z")
-                .sdk("gavio", "3.2.1")
+                .sdk("gavio", "3.2.2")
                 .runtime(Map.of(
                         "environment", "production",
                         "provider", "openai",
