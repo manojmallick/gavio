@@ -2,6 +2,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "gavio": "3.2.1"
+    "gavio": "^3.2.1"
   }
 }
