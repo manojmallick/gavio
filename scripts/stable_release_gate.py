@@ -250,7 +250,7 @@ def _check_docs(root: Path, version: str, failures: list[str]) -> None:
     _require_contains(
         root,
         "benchmarks/inspector/README.md",
-        ("CI threshold", "Latest local release-prep check"),
+        ("CI threshold", "BEGIN GENERATED INSPECTOR BENCHMARK CONFIG", "spec.json"),
         failures,
     )
     _require_contains(
