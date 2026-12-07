@@ -39,12 +39,10 @@
       "needsKey": "no",
       "python": { "path": "examples/python/04-production-stack" },
       "javascript": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: port the audit-chain, PII, rate limit, guardrails, and semantic cache stack to JavaScript."
+        "path": "examples/javascript/04-production-stack"
       },
       "java": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: port the audit-chain, PII, rate limit, guardrails, and semantic cache stack to Java."
+        "path": "examples/java/04-production-stack"
       }
     },
     {
@@ -54,8 +52,7 @@
       "python": { "path": "examples/python/05-inspector" },
       "javascript": { "path": "examples/javascript/05-inspector" },
       "java": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: Java Inspector API exists in gavio-core; only the example is missing."
+        "path": "examples/java/05-inspector"
       }
     },
     {
@@ -128,12 +125,10 @@
         ]
       },
       "javascript": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: adapter-payload demo using the JavaScript integrations module (not all 13 sample apps)."
+        "path": "examples/javascript/15-ecosystem-integrations"
       },
       "java": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: adapter-payload demo using io.gavio.integrations (not all 13 sample apps)."
+        "path": "examples/java/15-ecosystem-integrations"
       }
     },
     {
@@ -142,12 +137,10 @@
       "needsKey": "no",
       "python": { "path": "examples/python/20-platform-runtime" },
       "javascript": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: platform-runtime module already ships in JavaScript; example only."
+        "path": "examples/javascript/20-platform-runtime"
       },
       "java": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: io.gavio.platform.PlatformRuntime already ships; example only."
+        "path": "examples/java/20-platform-runtime"
       }
     },
     {
@@ -159,12 +152,10 @@
         "cliOnly": ["gavio eval run suite.yaml --baseline ... --junit ..."]
       },
       "javascript": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: library eval runner (EvalRunner) with gates and baseline comparison; `gavio eval run` stays Python-only."
+        "path": "examples/javascript/21-eval-ci-gate"
       },
       "java": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: library eval runner (EvalRunner) with gates and baseline comparison; `gavio eval run` stays Python-only."
+        "path": "examples/java/21-eval-ci-gate"
       }
     },
     {
@@ -172,14 +163,8 @@
       "title": "Platform Feature Tour",
       "needsKey": "no",
       "python": { "path": "examples/python/22-platform-feature-tour" },
-      "javascript": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4 (last): umbrella tour; depends on the other JavaScript ports."
-      },
-      "java": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4 (last): umbrella tour; depends on the other Java ports."
-      }
+      "javascript": { "path": "examples/javascript/22-platform-feature-tour" },
+      "java": { "path": "examples/java/22-platform-feature-tour" }
     },
     {
       "id": "23",
@@ -187,12 +172,10 @@
       "needsKey": "no",
       "python": { "path": "examples/python/23-prompt-registry-v2" },
       "javascript": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: signed manifests, semver selectors, approvals, and diffs already ship in the JavaScript SDK; example only."
+        "path": "examples/javascript/23-prompt-registry-v2"
       },
       "java": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: signed manifests, semver selectors, approvals, and diffs already ship in the Java SDK; example only."
+        "path": "examples/java/23-prompt-registry-v2"
       }
     },
     {
@@ -200,13 +183,11 @@
       "title": "Enterprise Admin v2",
       "needsKey": "no",
       "python": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: start apps/control-plane and drive it from the Python SDK client."
+        "path": "examples/python/24-enterprise-admin-v2"
       },
       "javascript": { "path": "examples/javascript/24-enterprise-admin-v2" },
       "java": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: start apps/control-plane and drive it from the Java ControlPlaneClient."
+        "path": "examples/java/24-enterprise-admin-v2"
       }
     },
     {
@@ -218,12 +199,10 @@
         "cliOnly": ["gavio workflow release workflow.json --output workflow-release.json --pretty"]
       },
       "javascript": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: library API (runPlatformWorkflowReleaseFile) shipped with step 3; example port remains."
+        "path": "examples/javascript/25-platform-workflow-release"
       },
       "java": {
-        "status": "planned",
-        "reason": "F-DX-13 step 4: library API (PlatformWorkflow.runFile) shipped with step 3; example port remains."
+        "path": "examples/java/25-platform-workflow-release"
       }
     },
     {

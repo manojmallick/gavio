@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "simulatedDelayMs": 5,
+  "warmupIterations": 20,
+  "measuredIterations": 200,
+  "modes": {
+    "metadata": {
+      "steadyStateBudgetPct": 1,
+      "ciBudgetPct": 10
+    },
+    "full": {
+      "steadyStateBudgetPct": 5,
+      "ciBudgetPct": 25
+    }
+  }
+}

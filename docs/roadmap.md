@@ -61,14 +61,14 @@ Credible to a stranger: real integrations, honest numbers, full SDK parity, and 
 
 **Exit gate:** three adopters listed, one external benchmark rerun, parity CI green.
 
-**Progress (2026-10-20).** Releases `3.2.0` and `3.2.1` ship most of the slices, not all of
-them: `F-ADP-03` in all three SDKs (spec, shared vectors and the Python reference in `3.2.0`;
-the JavaScript and Java adapters in `3.2.1`), `F-REL-09` with its loop guard in all three SDKs
-and its runaway-agent demo (example `26-loop-guard`) in `3.2.1`, and the `F-TRUST-02`
-benchmark harness (the outside rerun is still pending). `F-DX-13` (more example ports) and
-`F-DOC-11` are not done, and `F-DOC-10` is only started: CI now checks the versions in docs, the
-spec schema list and the generated benchmark tables, but the Inspector overhead percentages are
-still typed by hand. So the v3.2 exit gate above is not met yet.
+**Progress (2026-12-07).** The remaining v3.2 implementation slice is complete in this branch:
+`F-DX-13` now has runnable Python, JavaScript and Java parity for examples 04, 05, 15, and 20–25;
+the matrix and both README tables are checked together. `F-DOC-10` now generates the Inspector
+settings and budget table from `benchmarks/inspector/spec.json`, checks that all three harnesses
+match it, and fails CI when the generated docs drift. `F-ADP-03` and `F-REL-09` were already
+shipped. The chain-overhead snapshot is refreshed from local 3.2.1 runs; an outside rerun is still
+pending. `F-DOC-11` still needs three named, verifiable adopters. The v3.2 exit gate is not met
+until those external evidence items are supplied and parity CI is green.
 
 ## v3.3: Semantic eval
 
