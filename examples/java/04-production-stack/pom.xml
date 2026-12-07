@@ -12,12 +12,12 @@
     <exec.mainClass>ProductionStackDemo</exec.mainClass>
   </properties>
   <dependencies>
-    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-core</artifactId><version>3.2.1</version></dependency>
-    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-audit</artifactId><version>3.2.1</version></dependency>
-    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-cache</artifactId><version>3.2.1</version></dependency>
-    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-governance</artifactId><version>3.2.1</version></dependency>
-    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-guardrails</artifactId><version>3.2.1</version></dependency>
-    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-pii</artifactId><version>3.2.1</version></dependency>
+    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-core</artifactId><version>3.2.2</version></dependency>
+    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-audit</artifactId><version>3.2.2</version></dependency>
+    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-cache</artifactId><version>3.2.2</version></dependency>
+    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-governance</artifactId><version>3.2.2</version></dependency>
+    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-guardrails</artifactId><version>3.2.2</version></dependency>
+    <dependency><groupId>io.github.manojmallick</groupId><artifactId>gavio-interceptor-pii</artifactId><version>3.2.2</version></dependency>
   </dependencies>
   <build><plugins>
     <plugin><groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.2.0</version>

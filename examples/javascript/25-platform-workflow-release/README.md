@@ -4,7 +4,7 @@ Generates trust and runtime-profile evidence, then builds a metadata-only
 platform-workflow release from the local manifest.
 
 ```bash
-npm install gavio@3.2.1
+npm install gavio@3.2.2
 node platform-workflow-release.mjs
 ```
 

@@ -4,5 +4,5 @@
   "private": true,
   "type": "module",
   "scripts": { "start": "node inspector.mjs" },
-  "dependencies": { "gavio": "^3.2.1" }
+  "dependencies": { "gavio": "^3.2.2" }
 }

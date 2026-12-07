@@ -140,7 +140,7 @@ public final class PlatformFeatureTourDemo {
         List<String> eventTypes = events.stream().map(event -> String.valueOf(event.get("type"))).toList();
         Map<String, Object> trust = ProductionTrust.builder("trust-platform-tour-2026-12-07")
                 .generatedAt("2026-12-07T12:00:00Z")
-                .release("3.2.1", "v3.2.1", "local-example")
+                .release("3.2.2", "v3.2.2", "local-example")
                 .runtime("dev", "example", false, "metadata_only")
                 .auditChain(auditRecords.size(), chainValid,
                         auditRecords.get(0).contentHash(), auditRecords.get(auditRecords.size() - 1).contentHash())
@@ -154,7 +154,7 @@ public final class PlatformFeatureTourDemo {
 
         Map<String, Object> profile = PlatformRuntime.builder("platform-feature-tour")
                 .generatedAt("2026-12-07T12:00:00Z")
-                .sdk("gavio", "3.2.1")
+                .sdk("gavio", "3.2.2")
                 .runtime(Map.of("environment", "dev", "provider", "mock", "model", first.model(),
                         "eventExportMode", "metadata_only", "controlPlaneEnabled", false, "policySource", "example"))
                 .surfaces(List.of("runtime_events", "audit_hashes", "policy_packs", "cost_governance", "tool_runtime", "trust_evidence",

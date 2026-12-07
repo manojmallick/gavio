@@ -11,30 +11,24 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ## [Unreleased]
 
+## [3.2.2] — 2026-12-07
+
+### Summary
+**CLI reliability and release-documentation consistency, with full v3.2 example parity.** This patch collects the CLI fixes and docs work merged since v3.2.1, adds runnable cross-SDK examples for the remaining v3.2 surfaces, and keeps release-facing version and benchmark documentation tied to their sources. The v3.2 external exit evidence remains open: three verifiable adopters and an independent benchmark rerun are still needed.
+
 ### Added
-- **Docs truth sync (F-DOC-10).** Docs no longer state facts the repository can compute.
-  `scripts/check-docs-truth.mjs` fails when the README status line or version map disagrees
-  with the package version and the CHANGELOG, when an install snippet or a
-  `stable_release_gate.py --version` call in the README, the docs trees, the package READMEs
-  or `examples/README.md` pins another version, when `spec/README.md` does not list exactly
-  the schemas in `spec/`, or when a doc mentions a schema file that does not exist (a line
-  can opt out with `docs-truth:ignore`; local-only files git ignores are not read).
-  `scripts/gen-benchmark-results.mjs` generates `benchmarks/RESULTS.md` (the overhead tables
-  per SDK) from `benchmarks/latest.json`, and `--check` fails when the two disagree. Both run
-  in a new `docs-truth` CI job with their own tests. A stale `benchmarks/latest.json`
-  (measured on an older release) is only a note, because refreshing it needs a rerun.
-  Remaining: the Inspector overhead percentages in the Inspector guide are still typed by
-  hand.
+- **Cross-SDK examples (F-DX-13).** Added or completed runnable Python, JavaScript, and Java examples for scenarios 04, 05, 15, and 20–25; synchronized the example matrix and README tables. JavaScript manifests and lockfiles target the same published SDK version.
+- **Docs truth sync (F-DOC-10).** CI verifies current version pins, the schema index and links, generated benchmark results, and Inspector budgets. The Inspector guide's settings and budget table now comes from `benchmarks/inspector/spec.json` and is checked against all three harnesses.
 
 ### Fixed
-- `spec/README.md` listed 31 of the 33 schemas; `EnterpriseAdminControl.schema.json` and
-  `InspectorEvent.schema.json` are in the table now.
-- Python CLI: `gavio cost report --since` accepts ISO 8601 timestamps with or without a time zone (a missing zone means UTC, `Z` is accepted) and relative durations such as `30m`, `1h`, `7d`, `2w`. A zone-less timestamp used to crash with a `TypeError` traceback, and an invalid value now gives a one-line error that lists the accepted forms. The same parsing applies to the Inspector's `since` query parameter.
-- Python CLI: `gavio inspect --bind 0.0.0.0` without `--token` prints `gavio inspect: inspector bind '0.0.0.0' is not loopback; ...` and exits `1` instead of a traceback.
-- Python CLI: `gavio cost report --group-by <dimension>` prints a warning on stderr when no record carries that dimension (for example `tenant` with files from the `jsonl://` audit sink), instead of silently reporting everything under `unknown`. The report itself is unchanged.
+- Python CLI `--since` accepts ISO 8601 timestamps with or without a timezone and relative durations; invalid input returns a concise usage error. The same parsing applies to the Inspector's `since` query.
+- `gavio inspect --bind 0.0.0.0` without `--token` returns a clear error and exits non-zero instead of printing a traceback.
+- `gavio cost report --group-by <dimension>` warns when no record has that dimension instead of silently grouping records as `unknown`.
 
-### Documentation
-- Added `docs/cli.md`, `docs/configuration.md` and `docs/troubleshooting.md`; clarified the run order in example `25-platform-workflow-release`.
+### Documentation and benchmarks
+- Added CLI, configuration, and troubleshooting references; clarified the run order for example 25.
+- Refreshed the chain-overhead results from local v3.2.2 runs and generated `benchmarks/RESULTS.md` from the recorded data. These local runs do not replace the required independent outside rerun.
+- Updated both roadmap copies to reflect the completed implementation and remaining external exit evidence.
 
 ---
 
@@ -1786,3 +1780,7 @@ Advanced features. Multimodal, cost optimisation, right to erasure, dashboard.
 [0.3.0]: https://github.com/manojmallick/gavio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/manojmallick/gavio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/manojmallick/gavio/releases/tag/v0.1.0
+[Unreleased]: https://github.com/manojmallick/gavio/compare/v3.2.2...HEAD
+[3.2.2]: https://github.com/manojmallick/gavio/compare/v3.2.1...v3.2.2
+[3.2.1]: https://github.com/manojmallick/gavio/compare/v3.2.0...v3.2.1
+[3.2.0]: https://github.com/manojmallick/gavio/compare/v2.7.0...v3.2.0

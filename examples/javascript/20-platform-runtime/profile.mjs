@@ -3,7 +3,7 @@ import { buildPlatformRuntimeProfile, verifyPlatformRuntimeProfile } from 'gavio
 const profile = buildPlatformRuntimeProfile({
   profileId: 'platform-prod-support',
   generatedAt: '2026-07-12T12:00:00Z',
-  sdk: { name: 'gavio', version: '3.2.1' },
+  sdk: { name: 'gavio', version: '3.2.2' },
   runtime: {
     environment: 'production',
     provider: 'openai',

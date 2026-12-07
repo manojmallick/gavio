@@ -18,7 +18,7 @@ const first = new AuditRecord({
 const trust = buildProductionTrustBundle({
   bundleId: 'trust-platform-workflow',
   generatedAt: '2026-07-12T12:00:00Z',
-  release: { version: '3.2.1', tag: 'v3.2.1', commit: 'local-example' },
+  release: { version: '3.2.2', tag: 'v3.2.2', commit: 'local-example' },
   runtime: { environment: 'production', policySource: 'project:prod-support', controlPlaneEnabled: true, eventExportMode: 'metadata_only' },
   auditRecords: [first],
   runtimeEvents: [
@@ -32,7 +32,7 @@ writeJson('trust.json', trust)
 const profile = buildPlatformRuntimeProfile({
   profileId: 'platform-prod-support',
   generatedAt: '2026-07-12T12:00:00Z',
-  sdk: { name: 'gavio', version: '3.2.1' },
+  sdk: { name: 'gavio', version: '3.2.2' },
   runtime: { environment: 'production', eventExportMode: 'metadata_only', controlPlaneEnabled: true, policySource: 'project:prod-support' },
   surfaces: ['runtime_events', 'audit_hashes', 'policy_packs', 'cost_governance', 'tool_runtime', 'trust_evidence'],
   controls: [{ id: 'support-policy', type: 'policy_pack', status: 'pass' }],

@@ -5,7 +5,7 @@ API key). Shows a semantic-cache hit skipping the provider while every other
 guarantee (PII redaction, rate limiting, guardrails, tamper-evident audit) still
 holds.
 
-    pip install "gavio>=3.2.1"
+    pip install "gavio>=3.2.2"
     python stack.py
 """
 
