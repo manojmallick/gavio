@@ -11,7 +11,8 @@
 //   * spec/*.schema.json: spec/README.md lists exactly the schemas on disk, and no doc links a
 //     schema file that does not exist.
 //
-// Benchmark numbers are generated, not checked here: see scripts/gen-benchmark-results.mjs.
+// Benchmark numbers and Inspector settings/budgets are generated and checked by
+// scripts/gen-benchmark-results.mjs and scripts/gen-inspector-docs.mjs.
 // A line that quotes an old version on purpose (a migration note, say) can carry
 // `docs-truth:ignore` anywhere on it. Only files git knows (tracked, or new and not ignored) are
 // read, so local-only plan files cannot fail the check.

@@ -14,32 +14,36 @@ configurations, identical across the three SDKs:
 | `metadata` | Bus + ring buffer + emitter, content-free events |
 | `full` | Same, plus content capture and mutation-diff computation |
 
-- The provider is a **MockProvider padded with a fixed 5 ms delay**, so
+- The provider is a **MockProvider padded with a fixed delay**, so
   overhead is measured against a realistic (if fast) provider call rather
   than a microsecond-scale mock.
 - One **mutating interceptor** runs in every configuration, so `full` mode
   pays for its diff computation and the baseline pays the same chain cost.
 - **No HTTP server** — the budget covers the request hot path (emit +
   assemble), not serving the UI.
-- 20 warmup iterations, 200 measured; p50/p95 reported in µs; overhead =
-  `p50(mode) − p50(disabled)`, expressed as a percentage of the simulated
-  5 ms call.
+- p50/p95 are reported in µs; overhead = `p50(mode) − p50(disabled)`, expressed
+  as a percentage of the simulated call.
 
 ## Budgets
 
-`INSPECTOR_PLAN.md` §13 sets the steady-state budgets: disabled ≈ 0,
-`metadata` < 1% p50, `full` < 5% (dev-only). The CI thresholds below are
-deliberately looser to absorb shared-runner noise — a breach means something
-structural regressed, not a noisy run:
+Disabled mode is the no-inspector baseline. The CI thresholds deliberately
+allow shared-runner noise; a breach indicates a structural regression. The
+settings and budget table below are generated from `spec.json`; CI checks the
+generated block against that file and the three executable harnesses.
 
-| Mode | Steady-state budget | CI threshold (harness exit code) |
-|---|---|---|
-| `metadata` | < 1% p50 | **< 10%** of the simulated call (500 µs) |
-| `full` | < 5% p50 | **< 25%** of the simulated call (1250 µs) |
+<!-- BEGIN GENERATED INSPECTOR BENCHMARK CONFIG -->
+Harness settings: fixed simulated provider delay 5 ms; 20 warm-up requests and 200 measured requests per mode.
+The steady-state targets and looser CI thresholds are sourced from [`benchmarks/inspector/spec.json`](./spec.json) and checked against the Python, JavaScript, and Java harness constants. The CI threshold is a share of the 5000 µs simulated provider call.
 
-Latest local release-prep check (2026-07-12): Python metadata 2.45% / full
-6.32%, JavaScript metadata 1.49% / full 1.58%, Java metadata 2.18% / full
-1.58%. All are below the CI thresholds above.
+| Mode | Steady-state target | CI threshold |
+|---|---:|---:|
+| `metadata` | < 1% p50 | < 10% (500 µs) |
+| `full` | < 5% p50 | < 25% (1250 µs) |
+<!-- END GENERATED INSPECTOR BENCHMARK CONFIG -->
+
+Each harness prints the measured results as JSON and exits non-zero on a
+threshold breach. Use that run's output for current measurements; this guide
+does not carry a hand-copied local benchmark snapshot.
 
 ## Running
 

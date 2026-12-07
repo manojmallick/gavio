@@ -33,11 +33,13 @@ jobs:
         with:
           node-version: "22"
       - name: Tests for the checks
-        run: node --test scripts/check-docs-truth.test.mjs scripts/gen-benchmark-results.test.mjs
+        run: node --test scripts/check-docs-truth.test.mjs scripts/gen-benchmark-results.test.mjs scripts/gen-inspector-docs.test.mjs
       - name: Docs agree with the package version and spec/
         run: node scripts/check-docs-truth.mjs
       - name: benchmarks/RESULTS.md matches benchmarks/latest.json
         run: node scripts/gen-benchmark-results.mjs --check
+      - name: Inspector budget docs match spec and harnesses
+        run: node scripts/gen-inspector-docs.mjs --check
 
   python:
     name: Python SDK

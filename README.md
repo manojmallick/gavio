@@ -261,8 +261,8 @@ compared side by side.
 | 01 | Quickstart — PII redact + restore, audit, cost | [py](./examples/python/01-quickstart/) | [js](./examples/javascript/01-quickstart/) | [java](./examples/java/01-quickstart/) | no |
 | 02 | Production gateway — audit, PII guard, timeout, retry | [py](./examples/python/02-production-gateway/) | [js](./examples/javascript/02-production-gateway/) | [java](./examples/java/02-production-gateway/) | optional |
 | 03 | Custom scanner — write and test a `PiiScanner` | [py](./examples/python/03-custom-scanner/) | [js](./examples/javascript/03-custom-scanner/) | [java](./examples/java/03-custom-scanner/) | no |
-| 04 | Production core stack — audit chain, PII, rate limit, guardrails, cache | [py](./examples/python/04-production-stack/) | — | — | no |
-| 05 | Inspector & multi-agent tracing — waterfall, PII diff, agent DAG, sessions | [py](./examples/python/05-inspector/) | [js](./examples/javascript/05-inspector/) | — | no |
+| 04 | Production core stack — audit chain, PII, rate limit, guardrails, cache | [py](./examples/python/04-production-stack/) | [js](./examples/javascript/04-production-stack/) | [java](./examples/java/04-production-stack/) | no |
+| 05 | Inspector & multi-agent tracing — waterfall, PII diff, agent DAG, sessions | [py](./examples/python/05-inspector/) | [js](./examples/javascript/05-inspector/) | [java](./examples/java/05-inspector/) | no |
 | 06 | Policy Packs — core PII + FinTech + custom regex pack | [py](./examples/python/06-policy-packs/) | [js](./examples/javascript/06-policy-packs/) | [java](./examples/java/06-policy-packs/) | no |
 | 07 | Tool Runtime — schema, freshness, conflicts, permissions, approvals, replay | [py](./examples/python/07-tool-runtime/) | [js](./examples/javascript/07-tool-runtime/) | [java](./examples/java/07-tool-runtime/) | no |
 | 08 | Runtime Export — metadata-safe runtime events and JSONL export | [py](./examples/python/08-runtime-export/) | [js](./examples/javascript/08-runtime-export/) | [java](./examples/java/08-runtime-export/) | no |
@@ -270,13 +270,13 @@ compared side by side.
 | 12 | Domain Policy Pack Catalog — signed packs, overrides, suppression | [py](./examples/python/12-domain-policy-packs/) | [js](./examples/javascript/12-domain-policy-packs/) | [java](./examples/java/12-domain-policy-packs/) | no |
 | 13 | Self-hosted Control Plane — UX v2, demo seed, runtime config, cached fallback | [py](./examples/python/13-control-plane/) | [js](./examples/javascript/13-control-plane/) | [java](./examples/java/13-control-plane/) | no |
 | 14 | Production Trust Package — metadata-only release evidence bundle and verifier | [py](./examples/python/14-production-trust/) | [js](./examples/javascript/14-production-trust/) | [java](./examples/java/14-production-trust/) | no |
-| 15 | Ecosystem integrations — compatibility matrix, metadata labels, adapter payloads, generated trust matrix, sample production apps | [py](./examples/integrations/) | — | — | no |
-| 20 | Platform Runtime Profile — metadata-only readiness profile and deterministic gaps | [py](./examples/python/20-platform-runtime/) | — | — | no |
-| 21 | Eval CI Gate — `gavio eval run`, prompt/eval links, baseline comparison, JSON/JUnit reports | [py](./examples/python/21-eval-ci-gate/) | — | — | no |
-| 22 | Platform Feature Tour — all major v2.x surfaces in one offline project | [py](./examples/python/22-platform-feature-tour/) | — | — | no |
-| 23 | Prompt Registry v2 — signed manifests, semver selectors, approvals, metadata-safe diffs | [py](./examples/python/23-prompt-registry-v2/) | — | — | no |
-| 24 | Enterprise Admin v2 — scoped admin keys, rollout approvals, audit export, retention controls | — | [js](./examples/javascript/24-enterprise-admin-v2/) | — | no |
-| 25 | Platform Workflow Release — unified prompt/eval/policy/trust/runtime-profile release artifact | [py](./examples/python/25-platform-workflow-release/) | — | — | no |
+| 15 | Ecosystem integrations — compatibility matrix, metadata labels, adapter payloads, generated trust matrix, sample production apps | [py](./examples/integrations/) | [js](./examples/javascript/15-ecosystem-integrations/) | [java](./examples/java/15-ecosystem-integrations/) | no |
+| 20 | Platform Runtime Profile — metadata-only readiness profile and deterministic gaps | [py](./examples/python/20-platform-runtime/) | [js](./examples/javascript/20-platform-runtime/) | [java](./examples/java/20-platform-runtime/) | no |
+| 21 | Eval CI Gate — `gavio eval run`, prompt/eval links, baseline comparison, JSON/JUnit reports | [py](./examples/python/21-eval-ci-gate/) | [js](./examples/javascript/21-eval-ci-gate/) | [java](./examples/java/21-eval-ci-gate/) | no |
+| 22 | Platform Feature Tour — privacy policy packs, cost governance, JSONL/OTel/metrics, prompt evals, tool runtime, trust/profile | [py](./examples/python/22-platform-feature-tour/) | [js](./examples/javascript/22-platform-feature-tour/) | [java](./examples/java/22-platform-feature-tour/) | no |
+| 23 | Prompt Registry v2 — signed manifests, semver selectors, approvals, metadata-safe diffs | [py](./examples/python/23-prompt-registry-v2/) | [js](./examples/javascript/23-prompt-registry-v2/) | [java](./examples/java/23-prompt-registry-v2/) | no |
+| 24 | Enterprise Admin v2 — scoped admin keys, rollout approvals, audit export, retention controls | [py](./examples/python/24-enterprise-admin-v2/) | [js](./examples/javascript/24-enterprise-admin-v2/) | [java](./examples/java/24-enterprise-admin-v2/) | no |
+| 25 | Platform Workflow Release — unified prompt/eval/policy/trust/runtime-profile release artifact | [py](./examples/python/25-platform-workflow-release/) | [js](./examples/javascript/25-platform-workflow-release/) | [java](./examples/java/25-platform-workflow-release/) | no |
 | 26 | Loop Guard — stop a runaway agent at 25 steps or a cost cap | [py](./examples/python/26-loop-guard/) | [js](./examples/javascript/26-loop-guard/) | [java](./examples/java/26-loop-guard/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
