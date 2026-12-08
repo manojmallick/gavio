@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/CriteriaJudge.v1.json",
+  "title": "CriteriaJudge",
+  "description": "Versioned criteria judge policy, transient adapter contract, and metadata-only result.",
+  "oneOf": [
+    { "$ref": "#/$defs/policy" },
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" },
+    { "$ref": "#/$defs/result" }
+  ],
+  "$defs": {
+    "criterion": {
+      "type": "object",
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+        "text": { "type": "string", "minLength": 1, "pattern": "\\S" }
+      },
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "required": ["type", "criteria"],
+      "properties": {
+        "type": { "const": "criteria" },
+        "criteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/criterion" },
+          "description": "Unique criterion IDs are required. Criterion text is sent to the judge and omitted from reports."
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "required": ["schemaVersion", "caseId", "templateId", "templateVersion", "messages", "criteria", "response"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.criteria-judge-request.v1" },
+        "caseId": { "type": "string" },
+        "templateId": { "type": "string" },
+        "templateVersion": { "type": "string" },
+        "messages": { "type": "array", "items": { "type": "object" } },
+        "criteria": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/criterion" } },
+        "response": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "required": ["schemaVersion", "results"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.criteria-judge-response.v1" },
+        "results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/responseVerdict" } }
+      },
+      "additionalProperties": false,
+      "description": "The adapter must return every requested criterion exactly once and no unrequested IDs."
+    },
+    "responseVerdict": {
+      "type": "object",
+      "required": ["criterionId", "verdict", "reason"],
+      "properties": {
+        "criterionId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+        "verdict": { "type": "string", "enum": ["pass", "fail"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 240, "pattern": "\\S" }
+      },
+      "additionalProperties": false
+    },
+    "resultVerdict": {
+      "type": "object",
+      "required": ["criterionId", "verdict", "passed", "reason"],
+      "properties": {
+        "criterionId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+        "verdict": { "type": "string", "enum": ["pass", "fail", "unavailable"] },
+        "passed": { "type": "boolean" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 240, "pattern": "\\S" }
+      },
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "description": "Metadata only: criterion IDs and short verdict reasons. Never includes request prompts, raw responses, or criterion text.",
+      "required": ["schemaVersion", "results", "passed", "availability", "attempts", "adapter", "flags"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.criteria-judge-result.v1" },
+        "results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/resultVerdict" } },
+        "passed": { "type": "boolean" },
+        "availability": { "type": "string", "enum": ["available", "unavailable"] },
+        "attempts": { "type": "integer", "minimum": 0 },
+        "adapter": { "type": ["string", "null"] },
+        "flags": { "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["judge_unavailable"] } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

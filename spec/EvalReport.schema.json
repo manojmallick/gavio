@@ -49,6 +49,10 @@
           "$ref": "ClassifierJudge.v1.json#/$defs/result",
           "description": "Classifier decision metadata. Raw judge input is never included."
         },
+        "criteriaJudge": {
+          "$ref": "CriteriaJudge.v1.json#/$defs/result",
+          "description": "Per-criterion verdicts and short reasons. Raw prompts, responses, and criterion text are never included."
+        },
         "triage": {
           "type": "object",
           "description": "Routing metadata for a failed case (category, severity, owner, action, notes); present only when the case failed and defined triage. Content-bearing metadata keys are replaced by <key>Hash.",

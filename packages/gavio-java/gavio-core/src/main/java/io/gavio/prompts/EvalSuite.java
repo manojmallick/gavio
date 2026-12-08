@@ -33,7 +33,7 @@ public record EvalSuite(String id, List<EvalCase> cases) {
         for (EvalCase c : cases) {
             RenderedPrompt prompt = registry.render(c.templateId(), c.variables(), c.templateVersion());
             String output = complete.apply(prompt, c);
-            results.add(toResult(c, prompt, output, null));
+            results.add(toResult(c, prompt, output, null, null));
         }
         return new EvalReport(id, results);
     }
@@ -43,17 +43,38 @@ public record EvalSuite(String id, List<EvalCase> cases) {
             PromptRegistry registry,
             BiFunction<RenderedPrompt, EvalCase, String> complete,
             ClassifierJudge judge) {
+        return runAsync(registry, complete, judge, null);
+    }
+
+    /** Run classifier and criteria judge cases asynchronously. */
+    public CompletableFuture<EvalReport> runAsync(
+            PromptRegistry registry,
+            BiFunction<RenderedPrompt, EvalCase, String> complete,
+            ClassifierJudge judge,
+            CriteriaJudge criteriaJudge) {
         List<EvalCaseResult> results = new ArrayList<>();
         ClassifierJudge activeJudge = judge == null ? new ClassifierJudge(List.of()) : judge;
+        CriteriaJudge activeCriteriaJudge = criteriaJudge == null ? new CriteriaJudge(List.of()) : criteriaJudge;
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
         for (EvalCase testCase : cases) {
             chain = chain.thenCompose(ignored -> {
                 RenderedPrompt prompt = registry.render(
                         testCase.templateId(), testCase.variables(), testCase.templateVersion());
                 String output = complete.apply(prompt, testCase);
-                if (testCase.judge() == null) {
-                    results.add(toResult(testCase, prompt, output, null));
+                if (testCase.judge() == null && testCase.criteriaJudge() == null) {
+                    results.add(toResult(testCase, prompt, output, null, null));
                     return CompletableFuture.completedFuture(null);
+                }
+                if (testCase.criteriaJudge() != null) {
+                    CriteriaJudgeRequest request = new CriteriaJudgeRequest(
+                            testCase.id(),
+                            testCase.templateId(),
+                            prompt.lineage().templateVersion(),
+                            prompt.messages(),
+                            testCase.criteriaJudge().criteria(),
+                            output);
+                    return activeCriteriaJudge.evaluate(request, testCase.criteriaJudge())
+                            .thenAccept(result -> results.add(toResult(testCase, prompt, output, null, result)));
                 }
                 JudgeRequest request = new JudgeRequest(
                         testCase.id(),
@@ -63,7 +84,7 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                         testCase.judge().criteria(),
                         output);
                 return activeJudge.evaluate(request, testCase.judge())
-                        .thenAccept(result -> results.add(toResult(testCase, prompt, output, result)));
+                        .thenAccept(result -> results.add(toResult(testCase, prompt, output, result, null)));
             });
         }
         return chain.thenApply(ignored -> new EvalReport(id, results));
@@ -73,7 +94,8 @@ public record EvalSuite(String id, List<EvalCase> cases) {
             EvalCase testCase,
             RenderedPrompt prompt,
             String output,
-            ClassifierJudgeResult judge) {
+            ClassifierJudgeResult judge,
+            CriteriaJudgeResult criteriaJudge) {
         List<EvalAssertionResult> assertions = new ArrayList<>();
         for (EvalAssertion assertion : testCase.assertions()) {
             assertions.add(assertion.check(output));
@@ -84,11 +106,23 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                 passedCount++;
             }
         }
-        boolean passed = passedCount == assertions.size() && (judge == null || judge.passed());
-        int checks = assertions.size() + (judge == null ? 0 : 1);
+        int passedCriteria = 0;
+        if (criteriaJudge != null) {
+            for (CriteriaJudgeOutcome result : criteriaJudge.results()) {
+                if (result.passed()) {
+                    passedCriteria++;
+                }
+            }
+        }
+        boolean passed = passedCount == assertions.size()
+                && (judge == null || judge.passed())
+                && (criteriaJudge == null || criteriaJudge.passed());
+        int checks = assertions.size() + (criteriaJudge == null ? 0 : criteriaJudge.results().size())
+                + (judge == null ? 0 : 1);
         double score = checks == 0
                 ? 0.0
-                : EvalReport.round8((double) (passedCount + (judge != null && judge.passed() ? 1 : 0)) / checks);
+                : EvalReport.round8((double) (passedCount + passedCriteria
+                        + (judge != null && judge.passed() ? 1 : 0)) / checks);
         return new EvalCaseResult(
                 testCase.id(),
                 testCase.templateId(),
@@ -99,7 +133,8 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                 assertions,
                 prompt.lineage(),
                 passed ? null : testCase.triage(),
-                judge);
+                judge,
+                criteriaJudge);
     }
 
     private static String sha256(String value) {
