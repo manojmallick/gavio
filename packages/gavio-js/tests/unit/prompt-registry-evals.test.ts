@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  ClassifierJudge,
+  ClassifierJudgeConfig,
+  ClassifierJudgeResponse,
   EvalSuite,
+  JudgeRequest,
+  JudgeUnavailableError,
   PromptRegistry,
   PromptTemplate,
   buildPromptReleaseBundle,
@@ -14,6 +19,7 @@ import {
   signPromptManifest,
   verifyPromptManifestSignature,
 } from '../../src/prompts/index.js'
+import type { JudgeAdapter } from '../../src/prompts/index.js'
 import type { PromptManifest } from '../../src/prompts/index.js'
 
 interface Vector {
@@ -91,12 +97,42 @@ interface WorkflowVector {
   }
 }
 
+interface ClassifierJudgeVector {
+  schemaVersion: string
+  request: {
+    templateId: string
+    templateVersion: string
+    messages: Array<{ role: string; content: string }>
+    criteria: string
+    response: string
+  }
+  cases: Array<{
+    id: string
+    config: {
+      type: 'classifier'
+      criteria: string
+      confidenceThreshold: number
+      onLowConfidence: 'escalate' | 'fail' | 'pass_with_flag'
+      onUnavailable: 'fail' | 'pass_with_flag'
+      onEscalationExhausted: 'fail' | 'pass_with_flag'
+    }
+    adapterResults: Array<{
+      name: string
+      unavailable?: boolean
+      response?: { schemaVersion: string; label: 'pass' | 'fail'; confidence: number }
+    }>
+    expected: Record<string, unknown>
+  }>
+}
+
 const url = new URL('../../../../test-vectors/prompts/registry-evals.json', import.meta.url)
 const vectors = JSON.parse(readFileSync(fileURLToPath(url), 'utf8')) as Vector
 const v2Url = new URL('../../../../test-vectors/prompts/registry-v2.json', import.meta.url)
 const v2 = JSON.parse(readFileSync(fileURLToPath(v2Url), 'utf8')) as RegistryV2Vector
 const workflowUrl = new URL('../../../../test-vectors/prompts/workflow.json', import.meta.url)
 const workflow = JSON.parse(readFileSync(fileURLToPath(workflowUrl), 'utf8')) as WorkflowVector
+const classifierUrl = new URL('../../../../test-vectors/prompts/classifier-judge.json', import.meta.url)
+const classifierVectors = JSON.parse(readFileSync(fileURLToPath(classifierUrl), 'utf8')) as ClassifierJudgeVector
 
 function expectWorkflowContentSafe(serialized: string): void {
   for (const content of workflow.contentKeys) {
@@ -210,6 +246,100 @@ describe('EvalSuite vectors', () => {
     const serialized = JSON.stringify(report)
     for (const contentKey of vectors.contentKeys) expect(serialized).not.toContain(`"${contentKey}"`)
     for (const testCase of vectors.suite.cases) expect(serialized).not.toContain(testCase.mockOutput)
+  })
+})
+
+describe('Classifier judge vectors', () => {
+  it('uses shared threshold, escalation, and unavailable-backend behavior', async () => {
+    const rawRequest = classifierVectors.request
+    for (const vector of classifierVectors.cases) {
+      const request = new JudgeRequest({
+        caseId: vector.id,
+        templateId: rawRequest.templateId,
+        templateVersion: rawRequest.templateVersion,
+        messages: rawRequest.messages,
+        criteria: rawRequest.criteria,
+        response: rawRequest.response,
+      })
+      expect(request.toJSON()).toMatchObject({
+        schemaVersion: 'gavio.classifier-judge-request.v1',
+        labels: ['pass', 'fail'],
+      })
+      expect(new ClassifierJudgeConfig(vector.config).toJSON()).toEqual(vector.config)
+      const responseVector = vector.adapterResults.find((step) => step.response)?.response
+      if (responseVector !== undefined) {
+        expect(new ClassifierJudgeResponse(responseVector).toJSON()).toEqual(responseVector)
+      }
+      const adapters: JudgeAdapter[] = vector.adapterResults.map((item) => ({
+        name: item.name,
+        async judge() {
+          if (item.unavailable) throw new JudgeUnavailableError('fixture unavailable')
+          return new ClassifierJudgeResponse(item.response!)
+        },
+      }))
+
+      const result = await new ClassifierJudge(adapters).evaluate(
+        request,
+        new ClassifierJudgeConfig(vector.config),
+      )
+
+      expect(result).toEqual(vector.expected)
+      const serialized = JSON.stringify(result)
+      expect(serialized).not.toContain(rawRequest.criteria)
+      expect(serialized).not.toContain(rawRequest.response)
+      expect(serialized).not.toContain(rawRequest.messages[0]!.content)
+    }
+  })
+
+  it('does not call judges for deterministic cases and keeps judge reports metadata-only', async () => {
+    const registry = new PromptRegistry(vectors.templates)
+    let calls = 0
+    const adapter: JudgeAdapter = {
+      name: 'counting',
+      async judge() {
+        calls += 1
+        return new ClassifierJudgeResponse({ label: 'pass', confidence: 1 })
+      },
+    }
+    const deterministic = new EvalSuite(vectors.suite)
+    await deterministic.run(
+      registry,
+      (_prompt, testCase) => vectors.suite.cases.find((item) => item.id === testCase.id)?.mockOutput ?? '',
+      { judge: new ClassifierJudge([adapter]) },
+    )
+    expect(calls).toBe(0)
+
+    const rawRequest = classifierVectors.request
+    const report = await new EvalSuite({
+      id: 'semantic',
+      cases: [{
+        id: 'semantic-refund',
+        templateId: vectors.templates[0]!.id,
+        templateVersion: vectors.templates[0]!.version,
+        variables: vectors.templates[0]!.variables,
+        assertions: [],
+        judge: {
+          type: 'classifier',
+          criteria: rawRequest.criteria,
+          confidenceThreshold: 0.8,
+          onLowConfidence: 'fail',
+          onUnavailable: 'fail',
+          onEscalationExhausted: 'fail',
+        },
+      }],
+    }).run(
+      registry,
+      () => rawRequest.response,
+      { judge: new ClassifierJudge([adapter]) },
+    )
+    const serialized = JSON.stringify(report)
+    expect(calls).toBe(1)
+    expect(report.cases[0]!.passed).toBe(true)
+    expect(report.cases[0]!.score).toBe(1)
+    expect(report.cases[0]!.judge).toBeDefined()
+    expect(serialized).not.toContain(rawRequest.criteria)
+    expect(serialized).not.toContain(rawRequest.response)
+    expect(serialized).not.toContain(rawRequest.messages[0]!.content)
   })
 })
 

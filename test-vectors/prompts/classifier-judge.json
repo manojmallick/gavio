@@ -1,0 +1,87 @@
+{
+  "$schema": "../../spec/ClassifierJudgeVectors.schema.json",
+  "schemaVersion": "gavio.classifier-judge-vectors.v1",
+  "request": {
+    "templateId": "support.reply",
+    "templateVersion": "1.0.0",
+    "messages": [
+      { "role": "user", "content": "Judge prompt secret: does this answer refund the customer?" }
+    ],
+    "criteria": "Judge criteria secret: the answer must accurately explain the refund outcome.",
+    "response": "Judge output secret: the refund was approved."
+  },
+  "cases": [
+    {
+      "id": "below-threshold-fail",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "fail", "onUnavailable": "fail", "onEscalationExhausted": "fail" },
+      "adapterResults": [{ "name": "primary", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "pass", "confidence": 0.79 } }],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": "pass", "confidence": 0.79, "confidenceThreshold": 0.8, "action": "fail", "availability": "available", "passed": false, "attempts": 1, "adapter": "primary", "escalated": false, "flags": ["low_confidence"] }
+    },
+    {
+      "id": "at-threshold-pass",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "fail", "onUnavailable": "fail", "onEscalationExhausted": "fail" },
+      "adapterResults": [{ "name": "primary", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "pass", "confidence": 0.8 } }],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": "pass", "confidence": 0.8, "confidenceThreshold": 0.8, "action": "pass", "availability": "available", "passed": true, "attempts": 1, "adapter": "primary", "escalated": false, "flags": [] }
+    },
+    {
+      "id": "above-threshold-fail-label",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "fail", "onUnavailable": "fail", "onEscalationExhausted": "fail" },
+      "adapterResults": [{ "name": "primary", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "fail", "confidence": 0.81 } }],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": "fail", "confidence": 0.81, "confidenceThreshold": 0.8, "action": "fail", "availability": "available", "passed": false, "attempts": 1, "adapter": "primary", "escalated": false, "flags": [] }
+    },
+    {
+      "id": "below-threshold-pass-with-flag",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "pass_with_flag", "onUnavailable": "fail", "onEscalationExhausted": "fail" },
+      "adapterResults": [{ "name": "primary", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "fail", "confidence": 0.4 } }],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": "fail", "confidence": 0.4, "confidenceThreshold": 0.8, "action": "pass_with_flag", "availability": "available", "passed": true, "attempts": 1, "adapter": "primary", "escalated": false, "flags": ["low_confidence"] }
+    },
+    {
+      "id": "low-confidence-escalates",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "escalate", "onUnavailable": "fail", "onEscalationExhausted": "fail" },
+      "adapterResults": [
+        { "name": "small", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "fail", "confidence": 0.55 } },
+        { "name": "frontier", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "pass", "confidence": 0.91 } }
+      ],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": "pass", "confidence": 0.91, "confidenceThreshold": 0.8, "action": "escalate", "availability": "available", "passed": true, "attempts": 2, "adapter": "frontier", "escalated": true, "flags": [] }
+    },
+    {
+      "id": "unavailable-primary-uses-fallback",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "fail", "onUnavailable": "fail", "onEscalationExhausted": "fail" },
+      "adapterResults": [
+        { "name": "primary", "unavailable": true },
+        { "name": "secondary", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "pass", "confidence": 0.88 } }
+      ],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": "pass", "confidence": 0.88, "confidenceThreshold": 0.8, "action": "pass", "availability": "available", "passed": true, "attempts": 2, "adapter": "secondary", "escalated": false, "flags": ["judge_unavailable"] }
+    },
+    {
+      "id": "unavailable-pass-with-flag",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "fail", "onUnavailable": "pass_with_flag", "onEscalationExhausted": "fail" },
+      "adapterResults": [{ "name": "primary", "unavailable": true }, { "name": "secondary", "unavailable": true }],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": null, "confidence": null, "confidenceThreshold": 0.8, "action": "pass_with_flag", "availability": "unavailable", "passed": true, "attempts": 2, "adapter": null, "escalated": false, "flags": ["judge_unavailable"] }
+    },
+    {
+      "id": "unavailable-fails-case-without-failing-run",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "fail", "onUnavailable": "fail", "onEscalationExhausted": "fail" },
+      "adapterResults": [{ "name": "primary", "unavailable": true }],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": null, "confidence": null, "confidenceThreshold": 0.8, "action": "fail", "availability": "unavailable", "passed": false, "attempts": 1, "adapter": null, "escalated": false, "flags": ["judge_unavailable"] }
+    },
+    {
+      "id": "unavailable-during-escalation-is-reported",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "escalate", "onUnavailable": "pass_with_flag", "onEscalationExhausted": "fail" },
+      "adapterResults": [
+        { "name": "small", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "pass", "confidence": 0.55 } },
+        { "name": "frontier", "unavailable": true }
+      ],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": "pass", "confidence": 0.55, "confidenceThreshold": 0.8, "action": "fail", "availability": "available", "passed": false, "attempts": 2, "adapter": "small", "escalated": true, "flags": ["low_confidence", "judge_unavailable"] }
+    },
+    {
+      "id": "escalation-exhausted-pass-with-flag",
+      "config": { "type": "classifier", "criteria": "refund outcome", "confidenceThreshold": 0.8, "onLowConfidence": "escalate", "onUnavailable": "fail", "onEscalationExhausted": "pass_with_flag" },
+      "adapterResults": [
+        { "name": "small", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "pass", "confidence": 0.55 } },
+        { "name": "frontier", "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "fail", "confidence": 0.7 } }
+      ],
+      "expected": { "schemaVersion": "gavio.classifier-judge-result.v1", "label": "fail", "confidence": 0.7, "confidenceThreshold": 0.8, "action": "pass_with_flag", "availability": "available", "passed": true, "attempts": 2, "adapter": "frontier", "escalated": true, "flags": ["low_confidence"] }
+    }
+  ]
+}

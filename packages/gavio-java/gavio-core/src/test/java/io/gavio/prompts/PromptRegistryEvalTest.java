@@ -12,6 +12,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class PromptRegistryEvalTest {
@@ -92,6 +94,109 @@ class PromptRegistryEvalTest {
         for (Map<String, Object> c : expectedCases) {
             assertFalse(serialized.contains((String) c.get("mockOutput")));
         }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void classifierJudgeRunsSharedThresholdAndFallbackVectorsWithoutPersistingInput() throws Exception {
+        Map<String, Object> vectors = loadClassifierJudgeVector();
+        Map<String, Object> rawRequest = (Map<String, Object>) vectors.get("request");
+        for (Map<String, Object> vector : (List<Map<String, Object>>) vectors.get("cases")) {
+            List<JudgeAdapter> adapters = new ArrayList<>();
+            for (Map<String, Object> step : (List<Map<String, Object>>) vector.get("adapterResults")) {
+                adapters.add(vectorAdapter(step));
+            }
+            JudgeRequest request = new JudgeRequest(
+                    (String) vector.get("id"),
+                    (String) rawRequest.get("templateId"),
+                    (String) rawRequest.get("templateVersion"),
+                    messages(rawRequest.get("messages")),
+                    (String) rawRequest.get("criteria"),
+                    (String) rawRequest.get("response"));
+            assertEquals(JudgeRequest.SCHEMA_VERSION, request.toMap().get("schemaVersion"));
+            Map<String, Object> config = (Map<String, Object>) vector.get("config");
+            assertEquals(Json.write(config), Json.write(ClassifierJudgeConfig.fromMap(config).toMap()));
+            Map<String, Object> responseVector = ((List<Map<String, Object>>) vector.get("adapterResults")).stream()
+                    .filter(step -> step.containsKey("response"))
+                    .map(step -> (Map<String, Object>) step.get("response"))
+                    .findFirst()
+                    .orElse(null);
+            if (responseVector != null) {
+                assertEquals(
+                        Json.write(responseVector),
+                        Json.write(ClassifierJudgeResponse.fromMap(responseVector).toMap()));
+            }
+
+            ClassifierJudgeResult result = new ClassifierJudge(adapters)
+                    .evaluate(request, ClassifierJudgeConfig.fromMap(config))
+                    .join();
+
+            Map<String, Object> expected = (Map<String, Object>) vector.get("expected");
+            assertEquals(Json.write(expected), Json.write(result.toMap()));
+            String serialized = Json.write(result.toMap());
+            assertFalse(serialized.contains((String) rawRequest.get("criteria")));
+            assertFalse(serialized.contains((String) rawRequest.get("response")));
+            assertFalse(serialized.contains((String) ((Map<String, Object>) ((List<Object>) rawRequest.get("messages")).get(0)).get("content")));
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void evalSuiteOnlyInvokesClassifierForOptedInCases() throws Exception {
+        Map<String, Object> vectors = loadVector();
+        List<Map<String, Object>> templateVectors = (List<Map<String, Object>>) vectors.get("templates");
+        PromptRegistry registry = new PromptRegistry();
+        for (Map<String, Object> template : templateVectors) {
+            registry.register(PromptTemplate.fromMap(template));
+        }
+        Map<String, Object> suiteVector = (Map<String, Object>) vectors.get("suite");
+        EvalSuite deterministic = EvalSuite.fromMap(suiteVector);
+        AtomicInteger calls = new AtomicInteger();
+        JudgeAdapter counting = new JudgeAdapter() {
+            @Override
+            public String name() {
+                return "counting";
+            }
+
+            @Override
+            public CompletableFuture<ClassifierJudgeResponse> judge(JudgeRequest request) {
+                calls.incrementAndGet();
+                return CompletableFuture.completedFuture(new ClassifierJudgeResponse("pass", 1.0));
+            }
+        };
+        Map<String, String> outputs = new java.util.HashMap<>();
+        for (Map<String, Object> c : (List<Map<String, Object>>) suiteVector.get("cases")) {
+            outputs.put((String) c.get("id"), (String) c.get("mockOutput"));
+        }
+        deterministic.runAsync(registry, (_prompt, testCase) -> outputs.get(testCase.id()), new ClassifierJudge(List.of(counting))).join();
+        assertEquals(0, calls.get());
+
+        Map<String, Object> classifierVectors = loadClassifierJudgeVector();
+        Map<String, Object> rawRequest = (Map<String, Object>) classifierVectors.get("request");
+        Map<String, Object> caseMap = new java.util.LinkedHashMap<>();
+        caseMap.put("id", "semantic-refund");
+        caseMap.put("templateId", templateVectors.get(0).get("id"));
+        caseMap.put("templateVersion", templateVectors.get(0).get("version"));
+        caseMap.put("variables", templateVectors.get(0).get("variables"));
+        caseMap.put("assertions", List.of());
+        caseMap.put("judge", Map.of(
+                "type", "classifier",
+                "criteria", rawRequest.get("criteria"),
+                "confidenceThreshold", 0.8,
+                "onLowConfidence", "fail",
+                "onUnavailable", "fail",
+                "onEscalationExhausted", "fail"));
+        EvalSuite semantic = EvalSuite.fromMap(Map.of("id", "semantic", "cases", List.of(caseMap)));
+        ClassifierJudge judge = new ClassifierJudge(List.of(counting));
+        EvalReport report = semantic.runAsync(registry, (_prompt, _case) -> (String) rawRequest.get("response"), judge).join();
+        String serialized = Json.write(report.toMap());
+        assertEquals(1, calls.get());
+        assertTrue(report.cases().get(0).passed());
+        assertEquals(1.0, report.cases().get(0).score(), 1e-9);
+        assertTrue(report.cases().get(0).judge() != null);
+        assertFalse(serialized.contains((String) rawRequest.get("criteria")));
+        assertFalse(serialized.contains((String) rawRequest.get("response")));
+        assertFalse(serialized.contains((String) ((Map<String, Object>) ((List<Object>) rawRequest.get("messages")).get(0)).get("content")));
     }
 
     @Test
@@ -295,6 +400,29 @@ class PromptRegistryEvalTest {
 
     private static Map<String, Object> loadWorkflowVector() throws Exception {
         return Json.parseObject(Files.readString(repoRoot().resolve("test-vectors/prompts/workflow.json")));
+    }
+
+    private static Map<String, Object> loadClassifierJudgeVector() throws Exception {
+        return Json.parseObject(Files.readString(repoRoot().resolve("test-vectors/prompts/classifier-judge.json")));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JudgeAdapter vectorAdapter(Map<String, Object> step) {
+        return new JudgeAdapter() {
+            @Override
+            public String name() {
+                return (String) step.get("name");
+            }
+
+            @Override
+            public CompletableFuture<ClassifierJudgeResponse> judge(JudgeRequest request) {
+                if (Boolean.TRUE.equals(step.get("unavailable"))) {
+                    return CompletableFuture.failedFuture(new JudgeUnavailableException("fixture unavailable"));
+                }
+                return CompletableFuture.completedFuture(
+                        ClassifierJudgeResponse.fromMap((Map<String, Object>) step.get("response")));
+            }
+        };
     }
 
     private static Path repoRoot() {

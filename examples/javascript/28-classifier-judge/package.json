@@ -1,0 +1,7 @@
+{
+  "name": "gavio-example-classifier-judge",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node classifier-judge.mjs" },
+  "dependencies": { "gavio": "file:../../../packages/gavio-js" }
+}

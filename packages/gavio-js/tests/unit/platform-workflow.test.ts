@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  ClassifierJudge,
+  ClassifierJudgeResponse,
   canonicalJson,
   platformWorkflowReleaseHash,
   runEvalFile,
@@ -149,6 +151,51 @@ describe('platform workflow release', () => {
       expect(result.passed).toBe(false)
       expect(result.gate.reasons).toContain('1 eval case(s) failed')
       expect(JSON.stringify(result.toJSON())).not.toContain('secret card number')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('file-backed eval runner accepts a classifier judge for opted-in cases', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'gavio-judge-eval-'))
+    try {
+      const rawResponse = 'Avery refund was approved.'
+      writeFileSync(
+        join(root, 'suite.json'),
+        JSON.stringify({
+          id: 'semantic-gate',
+          templates: [
+            { id: 'hello', version: '1.0.0', messages: [{ role: 'user', content: 'Hi Avery' }] },
+          ],
+          cases: [{
+            id: 'refund-explained',
+            templateId: 'hello',
+            mockOutput: rawResponse,
+            assertions: [],
+            judge: {
+              type: 'classifier',
+              criteria: 'The answer accurately explains the refund result.',
+              confidenceThreshold: 0.8,
+              onLowConfidence: 'fail',
+              onUnavailable: 'fail',
+              onEscalationExhausted: 'fail',
+            },
+          }],
+        }),
+      )
+
+      const result = await runEvalFile(join(root, 'suite.json'), {
+        judge: new ClassifierJudge([{
+          name: 'mock',
+          async judge() {
+            return new ClassifierJudgeResponse({ label: 'pass', confidence: 0.9 })
+          },
+        }]),
+      })
+
+      expect(result.report.cases[0]!.passed).toBe(true)
+      expect(result.report.cases[0]!.judge?.adapter).toBe('mock')
+      expect(JSON.stringify(result.toJSON())).not.toContain(rawResponse)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

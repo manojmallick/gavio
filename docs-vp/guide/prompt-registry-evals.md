@@ -2,12 +2,13 @@
 
 > Since v1.4.0: `F-EVAL-01` and `F-EVAL-02`. Since v2.1.0: `F-EVAL-03`.
 > Since v2.2.0: `F-EVAL-04`. Since v2.4.0: `F-EVAL-05`.
+> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`) and `F-EVAL-07` (classifier fallback).
 
 The Prompt Registry stores versioned chat templates and renders them into Gavio
 messages with `PromptLineage` attached. Eval suites run deterministic cases
-against a supplied completion function and return metadata-safe reports with
-pass/fail, score, assertion details, and output hashes instead of raw model
-output.
+against a supplied completion function and can opt into classifier judgments
+for semantic checks. Reports keep pass/fail, score, assertion and judge
+metadata, and output hashes instead of raw model output.
 
 ## Prompt Registry v2
 
@@ -60,6 +61,11 @@ suite = EvalSuite.from_dict({
 
 report = await suite.run(registry, lambda _prompt, _case: "Avery refund approved")
 ```
+
+The Python `run_eval_file`, JavaScript `runEvalFile`, and Java
+`EvalRunner.Options` APIs accept an optional in-process `ClassifierJudge` for
+cases with a `judge` policy. File-backed outputs remain deterministic fixtures;
+applications supply generated outputs and judge adapters.
 
 ## Eval Runner + CI Gates
 
@@ -218,11 +224,45 @@ EvalSuite suite = new EvalSuite("support-smoke", List.of(new EvalCase(
 EvalReport report = suite.run(registry, (prompt, testCase) -> "Avery refund approved");
 ```
 
+## Classifier Judge (v3.3 preview)
+
+Add a `judge` object to a case to classify its meaning. Adapters receive the
+rendered messages, generated response, and criteria, then return `pass` or
+`fail` with confidence from `0` to `1`. A confidence equal to the threshold is
+decisive. Lower confidence can fail, pass with a flag, or escalate to the next
+adapter. Unavailable adapters use the ordered fallback chain; if no backend
+answers, `onUnavailable` records a case result and the suite continues.
+
+```python
+{
+    "type": "classifier",
+    "criteria": "The answer accurately explains whether the refund was approved.",
+    "confidenceThreshold": 0.8,
+    "onLowConfidence": "escalate",
+    "onUnavailable": "pass_with_flag",
+    "onEscalationExhausted": "fail",
+}
+```
+
+Python passes the chain with `judge=ClassifierJudge([...])`. JavaScript passes
+`{ judge: new ClassifierJudge([...]) }` as the third `suite.run` argument. Java
+uses `suite.runAsync(registry, complete, new ClassifierJudge(primary, fallbacks))`.
+Each SDK skips judges for deterministic cases without a `judge` field.
+
+The report stores the label, confidence, threshold, applied action, availability,
+attempt count, adapter name, escalation flag, and machine-readable flags. It
+does not store prompt text, criteria, or model output. A classifier counts as
+one score check alongside deterministic assertions. See
+`spec/ClassifierJudge.schema.json` and
+`spec/ClassifierJudgeVectors.schema.json` plus
+`test-vectors/prompts/classifier-judge.json` for the shared contract.
+
 Shared vectors live in `test-vectors/prompts/registry-evals.json`,
 `test-vectors/prompts/registry-v2.json`, and
-`test-vectors/prompts/workflow.json`, with schemas in
+`test-vectors/prompts/workflow.json`, and
+`test-vectors/prompts/classifier-judge.json`, with schemas in
 `spec/PromptTemplate.schema.json`, `spec/PromptManifest.schema.json`, and
-`spec/EvalReport.schema.json`.
+`spec/EvalReport.schema.json`, and `spec/ClassifierJudge.schema.json`.
 
 ## Examples
 
@@ -234,3 +274,6 @@ Shared vectors live in `test-vectors/prompts/registry-evals.json`,
   evidence, and JSON/JUnit reports.
 - `examples/python/23-prompt-registry-v2` shows signed manifest loading,
   semver selectors, approval metadata, and metadata-safe prompt diffs.
+- `examples/python/28-classifier-judge`,
+  `examples/javascript/28-classifier-judge`, and
+  `examples/java/28-classifier-judge` show fallback behavior in all SDKs.

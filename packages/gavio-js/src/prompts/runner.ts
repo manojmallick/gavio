@@ -19,6 +19,7 @@ import {
   promptEvalLink,
 } from './index.js'
 import type {
+  ClassifierJudge,
   EvalCaseInit,
   EvalReport,
   PromptEvalLink,
@@ -52,6 +53,7 @@ export interface RunEvalFileOptions {
   failUnder?: number | null
   baselinePath?: string | null
   maxRegression?: number
+  judge?: ClassifierJudge
 }
 
 export class EvalRunResult {
@@ -113,7 +115,11 @@ export async function runEvalFile(
   const registry = new PromptRegistry(templates)
   const suite = buildSuite(suitePayload(payload))
   const outputs = outputMap(payload, suite)
-  const report = await suite.run(registry, (_prompt, testCase) => outputs.get(testCase.id) as string)
+  const report = await suite.run(
+    registry,
+    (_prompt, testCase) => outputs.get(testCase.id) as string,
+    options.judge === undefined ? {} : { judge: options.judge },
+  )
   const baselineScore =
     options.baselinePath === undefined || options.baselinePath === null
       ? null
@@ -185,6 +191,7 @@ function caseInit(data: Record<string, unknown>): EvalCaseInit {
     metadata: asRecord(data.metadata),
   }
   if (isRecord(data.triage)) init.triage = data.triage
+  if (isRecord(data.judge)) init.judge = data.judge as unknown as EvalCaseInit['judge']
   return init
 }
 
