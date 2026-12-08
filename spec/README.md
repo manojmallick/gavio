@@ -14,6 +14,8 @@ serialise to shapes valid against these schemas.
 | [`PromptTemplate.schema.json`](./PromptTemplate.schema.json) | Versioned prompt template registered in the Prompt Registry |
 | [`PromptManifest.schema.json`](./PromptManifest.schema.json) | Signed file-backed Prompt Registry manifest with semver template versions |
 | [`EvalReport.schema.json`](./EvalReport.schema.json) | Metadata-safe Prompt Registry eval report |
+| [`ClassifierJudge.schema.json`](./ClassifierJudge.schema.json) | Versioned classifier judge request, response, policy, and metadata-only result |
+| [`ClassifierJudgeVectors.schema.json`](./ClassifierJudgeVectors.schema.json) | Shared cross-SDK classifier confidence and fallback fixtures |
 | [`ToolDefinition.schema.json`](./ToolDefinition.schema.json) | Tool Runtime v2 registry entry with schemas, permissions, risk, and MCP metadata |
 | [`ToolPermission.schema.json`](./ToolPermission.schema.json) | Tool Runtime v2 permission scope |
 | [`ToolCallRecord.schema.json`](./ToolCallRecord.schema.json) | Tool Runtime v2 observed tool-call input/output record |

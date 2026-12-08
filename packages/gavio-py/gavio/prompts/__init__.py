@@ -1,5 +1,17 @@
 """Prompt Registry and eval helpers (F-EVAL-01/F-EVAL-02)."""
 
+from .judge import (
+    CLASSIFIER_REQUEST_SCHEMA_VERSION,
+    CLASSIFIER_RESPONSE_SCHEMA_VERSION,
+    CLASSIFIER_RESULT_SCHEMA_VERSION,
+    ClassifierJudge,
+    ClassifierJudgeConfig,
+    ClassifierJudgeResponse,
+    ClassifierJudgeResult,
+    JudgeAdapter,
+    JudgeRequest,
+    JudgeUnavailableError,
+)
 from .registry import (
     PROMPT_MANIFEST_SCHEMA_VERSION,
     PROMPT_MANIFEST_SIGNATURE_ALGORITHM,
@@ -65,6 +77,16 @@ __all__ = [
     "EvalFailureTriage",
     "EvalReport",
     "EvalSuite",
+    "ClassifierJudge",
+    "ClassifierJudgeConfig",
+    "ClassifierJudgeResponse",
+    "ClassifierJudgeResult",
+    "JudgeAdapter",
+    "JudgeRequest",
+    "JudgeUnavailableError",
+    "CLASSIFIER_REQUEST_SCHEMA_VERSION",
+    "CLASSIFIER_RESPONSE_SCHEMA_VERSION",
+    "CLASSIFIER_RESULT_SCHEMA_VERSION",
     "PromptEvalLink",
     "PromptVersionGate",
     "PromptWorkflowResult",

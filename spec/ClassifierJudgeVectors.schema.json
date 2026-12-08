@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ClassifierJudgeVectors.v1.json",
+  "title": "ClassifierJudgeVectors",
+  "description": "Shared cross-SDK fixtures for classifier responses, confidence boundaries, escalation, and unavailable backends.",
+  "type": "object",
+  "required": ["schemaVersion", "request", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": "gavio.classifier-judge-vectors.v1" },
+    "request": {
+      "type": "object",
+      "required": ["templateId", "templateVersion", "messages", "criteria", "response"],
+      "properties": {
+        "templateId": { "type": "string" },
+        "templateVersion": { "type": "string" },
+        "messages": { "type": "array", "items": { "type": "object" } },
+        "criteria": { "type": "string", "minLength": 1 },
+        "response": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "config", "adapterResults", "expected"],
+        "properties": {
+          "id": { "type": "string" },
+          "config": { "$ref": "ClassifierJudge.v1.json#/$defs/policy" },
+          "adapterResults": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": ["name", "unavailable"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "unavailable": { "const": true }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": ["name", "response"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "response": { "$ref": "ClassifierJudge.v1.json#/$defs/response" }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "expected": { "$ref": "ClassifierJudge.v1.json#/$defs/result" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

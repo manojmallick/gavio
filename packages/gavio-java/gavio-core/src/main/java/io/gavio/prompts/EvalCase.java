@@ -12,7 +12,8 @@ public record EvalCase(
         Map<String, Object> variables,
         List<EvalAssertion> assertions,
         Map<String, Object> metadata,
-        EvalFailureTriage triage) {
+        EvalFailureTriage triage,
+        ClassifierJudgeConfig judge) {
 
     public EvalCase {
         variables = Map.copyOf(variables == null ? Map.of() : variables);
@@ -27,7 +28,18 @@ public record EvalCase(
             Map<String, Object> variables,
             List<EvalAssertion> assertions,
             Map<String, Object> metadata) {
-        this(id, templateId, templateVersion, variables, assertions, metadata, null);
+        this(id, templateId, templateVersion, variables, assertions, metadata, null, null);
+    }
+
+    public EvalCase(
+            String id,
+            String templateId,
+            String templateVersion,
+            Map<String, Object> variables,
+            List<EvalAssertion> assertions,
+            Map<String, Object> metadata,
+            EvalFailureTriage triage) {
+        this(id, templateId, templateVersion, variables, assertions, metadata, triage, null);
     }
 
     @SuppressWarnings("unchecked")
@@ -50,6 +62,9 @@ public record EvalCase(
                 metadata,
                 rawTriage instanceof Map<?, ?> t
                         ? EvalFailureTriage.fromMap((Map<String, Object>) t)
+                        : null,
+                data.get("judge") instanceof Map<?, ?> judge
+                        ? ClassifierJudgeConfig.fromMap((Map<String, Object>) judge)
                         : null);
     }
 }

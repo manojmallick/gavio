@@ -7,6 +7,12 @@ from xml.etree import ElementTree as ET
 import pytest
 
 from gavio.cli import main as cli_main
+from gavio.prompts import (
+    ClassifierJudge,
+    ClassifierJudgeResponse,
+    JudgeRequest,
+    run_eval_file,
+)
 
 
 def _template() -> dict:
@@ -122,6 +128,35 @@ def test_eval_run_cli_writes_json_and_junit_reports(
     assert junit.tag == "testsuite"
     assert junit.attrib["tests"] == "1"
     assert junit.attrib["failures"] == "0"
+
+
+def test_eval_run_file_accepts_classifier_judge_adapter(tmp_path: Path) -> None:
+    templates = tmp_path / "templates.json"
+    templates.write_text(json.dumps({"templates": [_template()]}), encoding="utf-8")
+    suite_payload = _suite()
+    suite_payload["templatesFile"] = "templates.json"
+    suite_payload["cases"][0]["judge"] = {
+        "type": "classifier",
+        "criteria": "The answer accurately explains the refund outcome.",
+        "confidenceThreshold": 0.8,
+        "onLowConfidence": "fail",
+        "onUnavailable": "fail",
+        "onEscalationExhausted": "fail",
+    }
+    suite = tmp_path / "suite.json"
+    suite.write_text(json.dumps(suite_payload), encoding="utf-8")
+
+    class MockJudge:
+        name = "mock"
+
+        async def judge(self, _request: JudgeRequest) -> ClassifierJudgeResponse:
+            return ClassifierJudgeResponse("pass", 0.9)
+
+    result = run_eval_file(suite, judge=ClassifierJudge([MockJudge()]))
+
+    assert result.report.cases[0].passed
+    assert result.report.cases[0].judge is not None
+    assert "Avery refund approved" not in json.dumps(result.to_dict())
 
 
 def test_eval_run_cli_reports_prompt_workflow_and_triage(
