@@ -16,6 +16,8 @@ serialise to shapes valid against these schemas.
 | [`EvalReport.schema.json`](./EvalReport.schema.json) | Metadata-safe Prompt Registry eval report |
 | [`ClassifierJudge.schema.json`](./ClassifierJudge.schema.json) | Versioned classifier judge request, response, policy, and metadata-only result |
 | [`ClassifierJudgeVectors.schema.json`](./ClassifierJudgeVectors.schema.json) | Shared cross-SDK classifier confidence and fallback fixtures |
+| [`CriteriaJudge.schema.json`](./CriteriaJudge.schema.json) | Versioned criteria judge request, response, policy, and per-criterion result |
+| [`CriteriaJudgeVectors.schema.json`](./CriteriaJudgeVectors.schema.json) | Shared cross-SDK criteria verdict, validation, fallback, and privacy fixtures |
 | [`ToolDefinition.schema.json`](./ToolDefinition.schema.json) | Tool Runtime v2 registry entry with schemas, permissions, risk, and MCP metadata |
 | [`ToolPermission.schema.json`](./ToolPermission.schema.json) | Tool Runtime v2 permission scope |
 | [`ToolCallRecord.schema.json`](./ToolCallRecord.schema.json) | Tool Runtime v2 observed tool-call input/output record |

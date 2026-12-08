@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/CriteriaJudgeVectors.v1.json",
+  "title": "CriteriaJudgeVectors",
+  "type": "object",
+  "required": ["schemaVersion", "request", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": "gavio.criteria-judge-vectors.v1" },
+    "request": { "$ref": "https://gavio.io/schema/CriteriaJudge.v1.json#/$defs/request" },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "adapterResults"],
+        "properties": {
+          "id": { "type": "string" },
+          "adapterResults": { "type": "array", "items": { "type": "object" } },
+          "expected": { "$ref": "https://gavio.io/schema/CriteriaJudge.v1.json#/$defs/result" },
+          "expectedError": { "type": "string" }
+        },
+        "oneOf": [
+          { "required": ["expected"] },
+          { "required": ["expectedError"] }
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

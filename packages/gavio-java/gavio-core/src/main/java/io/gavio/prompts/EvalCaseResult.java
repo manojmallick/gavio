@@ -17,7 +17,8 @@ public record EvalCaseResult(
         List<EvalAssertionResult> assertions,
         PromptLineage lineage,
         EvalFailureTriage triage,
-        ClassifierJudgeResult judge) {
+        ClassifierJudgeResult judge,
+        CriteriaJudgeResult criteriaJudge) {
 
     public EvalCaseResult {
         assertions = List.copyOf(assertions);
@@ -32,7 +33,7 @@ public record EvalCaseResult(
             String outputHash,
             List<EvalAssertionResult> assertions,
             PromptLineage lineage) {
-        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, null, null);
+        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, null, null, null);
     }
 
     public EvalCaseResult(
@@ -45,7 +46,21 @@ public record EvalCaseResult(
             List<EvalAssertionResult> assertions,
             PromptLineage lineage,
             EvalFailureTriage triage) {
-        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, triage, null);
+        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, triage, null, null);
+    }
+
+    public EvalCaseResult(
+            String id,
+            String templateId,
+            String templateVersion,
+            boolean passed,
+            double score,
+            String outputHash,
+            List<EvalAssertionResult> assertions,
+            PromptLineage lineage,
+            EvalFailureTriage triage,
+            ClassifierJudgeResult judge) {
+        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, triage, judge, null);
     }
 
     public Map<String, Object> toMap() {
@@ -67,6 +82,9 @@ public record EvalCaseResult(
         }
         if (judge != null) {
             out.put("judge", judge.toMap());
+        }
+        if (criteriaJudge != null) {
+            out.put("criteriaJudge", criteriaJudge.toMap());
         }
         return out;
     }

@@ -7,6 +7,10 @@ import {
   ClassifierJudge,
   ClassifierJudgeConfig,
   ClassifierJudgeResponse,
+  CriteriaJudge,
+  CriteriaJudgeConfig,
+  CriteriaJudgeRequest,
+  CriteriaJudgeResponse,
   EvalSuite,
   JudgeRequest,
   JudgeUnavailableError,
@@ -19,7 +23,9 @@ import {
   signPromptManifest,
   verifyPromptManifestSignature,
 } from '../../src/prompts/index.js'
+import { runEvalFile } from '../../src/prompts/runner.js'
 import type { JudgeAdapter } from '../../src/prompts/index.js'
+import type { CriteriaJudgeAdapter } from '../../src/prompts/index.js'
 import type { PromptManifest } from '../../src/prompts/index.js'
 
 interface Vector {
@@ -125,6 +131,31 @@ interface ClassifierJudgeVector {
   }>
 }
 
+interface CriteriaJudgeVector {
+  schemaVersion: string
+  request: {
+    caseId: string
+    templateId: string
+    templateVersion: string
+    messages: Array<{ role: string; content: string }>
+    criteria: Array<{ id: string; text: string }>
+    response: string
+  }
+  cases: Array<{
+    id: string
+    adapterResults: Array<{
+      name: string
+      unavailable?: boolean
+      response?: {
+        schemaVersion: 'gavio.criteria-judge-response.v1'
+        results: Array<{ criterionId: string; verdict: 'pass' | 'fail'; reason: string }>
+      }
+    }>
+    expected?: Record<string, unknown>
+    expectedError?: string
+  }>
+}
+
 const url = new URL('../../../../test-vectors/prompts/registry-evals.json', import.meta.url)
 const vectors = JSON.parse(readFileSync(fileURLToPath(url), 'utf8')) as Vector
 const v2Url = new URL('../../../../test-vectors/prompts/registry-v2.json', import.meta.url)
@@ -133,6 +164,8 @@ const workflowUrl = new URL('../../../../test-vectors/prompts/workflow.json', im
 const workflow = JSON.parse(readFileSync(fileURLToPath(workflowUrl), 'utf8')) as WorkflowVector
 const classifierUrl = new URL('../../../../test-vectors/prompts/classifier-judge.json', import.meta.url)
 const classifierVectors = JSON.parse(readFileSync(fileURLToPath(classifierUrl), 'utf8')) as ClassifierJudgeVector
+const criteriaUrl = new URL('../../../../test-vectors/prompts/criteria-judge.json', import.meta.url)
+const criteriaVectors = JSON.parse(readFileSync(fileURLToPath(criteriaUrl), 'utf8')) as CriteriaJudgeVector
 
 function expectWorkflowContentSafe(serialized: string): void {
   for (const content of workflow.contentKeys) {
@@ -340,6 +373,85 @@ describe('Classifier judge vectors', () => {
     expect(serialized).not.toContain(rawRequest.criteria)
     expect(serialized).not.toContain(rawRequest.response)
     expect(serialized).not.toContain(rawRequest.messages[0]!.content)
+  })
+})
+
+describe('Criteria judge vectors', () => {
+  it('uses shared per-criterion results, validation, and unavailable fallback cases', async () => {
+    const rawRequest = criteriaVectors.request
+    const config = new CriteriaJudgeConfig({ type: 'criteria', criteria: rawRequest.criteria })
+    const request = new CriteriaJudgeRequest({
+      caseId: rawRequest.caseId,
+      templateId: rawRequest.templateId,
+      templateVersion: rawRequest.templateVersion,
+      messages: rawRequest.messages,
+      criteria: config.criteria,
+      response: rawRequest.response,
+    })
+    expect(request.toJSON()).toMatchObject({ schemaVersion: 'gavio.criteria-judge-request.v1' })
+
+    for (const vector of criteriaVectors.cases) {
+      const adapters: CriteriaJudgeAdapter[] = vector.adapterResults.map((item) => ({
+        name: item.name,
+        judge: async () => {
+          if (item.unavailable) throw new JudgeUnavailableError('fixture unavailable')
+          return CriteriaJudgeResponse.from(item.response!)
+        },
+      }))
+      const judge = new CriteriaJudge(adapters)
+      if (vector.expectedError !== undefined) {
+        await expect(judge.evaluate(request, config)).rejects.toThrow(vector.expectedError)
+        continue
+      }
+
+      const result = await judge.evaluate(request, config)
+      expect(result).toEqual(vector.expected)
+      const serialized = JSON.stringify(result)
+      expect(serialized).not.toContain(rawRequest.response)
+      expect(serialized).not.toContain(rawRequest.messages[0]!.content)
+      for (const criterion of rawRequest.criteria) expect(serialized).not.toContain(criterion.text)
+    }
+  })
+
+  it('scores each criterion and runs criteria cases from a file-backed suite', async () => {
+    const rawRequest = criteriaVectors.request
+    const config = new CriteriaJudgeConfig({ type: 'criteria', criteria: rawRequest.criteria })
+    const mixedResponse = {
+      schemaVersion: 'gavio.criteria-judge-response.v1' as const,
+      results: [
+        { criterionId: 'refund-policy', verdict: 'pass' as const, reason: 'Explains the outcome.' },
+        { criterionId: 'next-step', verdict: 'fail' as const, reason: 'No next step is offered.' },
+      ],
+    }
+    const adapter: CriteriaJudgeAdapter = {
+      name: 'mixed',
+      async judge() { return CriteriaJudgeResponse.from(mixedResponse) },
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'gavio-criteria-'))
+    const suitePath = join(dir, 'suite.json')
+    writeFileSync(suitePath, JSON.stringify({
+      id: 'criteria-suite',
+      templates: [vectors.templates[0]],
+      cases: [{
+        id: 'criteria-case',
+        templateId: vectors.templates[0]!.id,
+        templateVersion: vectors.templates[0]!.version,
+        variables: vectors.templates[0]!.variables,
+        mockOutput: rawRequest.response,
+        assertions: [],
+        judge: config.toJSON(),
+      }],
+    }), 'utf8')
+
+    const run = await runEvalFile(suitePath, { criteriaJudge: new CriteriaJudge([adapter]) })
+    const result = run.report.cases[0]!
+    const serialized = JSON.stringify(run.toJSON())
+    expect(result.passed).toBe(false)
+    expect(result.score).toBe(0.5)
+    expect(result.criteriaJudge?.results[1]?.verdict).toBe('fail')
+    expect(serialized).not.toContain(rawRequest.response)
+    expect(serialized).not.toContain(rawRequest.messages[0]!.content)
+    for (const criterion of rawRequest.criteria) expect(serialized).not.toContain(criterion.text)
   })
 })
 

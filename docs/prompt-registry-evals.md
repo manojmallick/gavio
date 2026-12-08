@@ -1,7 +1,7 @@
 # Prompt Registry + Evals
 
 > Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0
-> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`) and `F-EVAL-07` (classifier fallback).
+> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), and `F-EVAL-08` (criteria judge).
 
 The Prompt Registry stores versioned chat templates and renders them into
 provider-agnostic Gavio messages. Rendering attaches the existing
@@ -390,6 +390,40 @@ versioned [Classifier Judge schema](../spec/ClassifierJudge.schema.json) and
 shared [classifier vectors](../test-vectors/prompts/classifier-judge.json),
 validated by `spec/ClassifierJudgeVectors.schema.json`.
 
+## Criteria Judge (v3.3 preview)
+
+A criteria judge returns one verdict for each named rubric point. IDs must be
+unique, and the adapter must return every requested ID exactly once. Each
+verdict is `pass` or `fail` with a short reason of at most 240 characters. If a
+backend is unavailable, the ordered adapter chain tries its fallback; when all
+backends are unavailable, each criterion is marked unavailable and the case
+fails. Malformed or incomplete responses are rejected.
+
+```json
+{
+  "type": "criteria",
+  "criteria": [
+    { "id": "refund-policy", "text": "Explain the refund policy." },
+    { "id": "next-step", "text": "Give a next step." }
+  ]
+}
+```
+
+Python injects `criteria_judge=CriteriaJudge([...])`. JavaScript passes
+`{ criteriaJudge: new CriteriaJudge([...]) }` to `EvalSuite.run`. Java passes a
+`CriteriaJudge` as the fourth argument to `EvalSuite.runAsync`; its file-backed
+runner accepts the same adapter through `EvalRunner.Options`. Each criterion is
+one score check, so a suite score reflects the fraction of rubric points that
+passed.
+
+The JSON report stores criterion IDs, verdicts, and short reasons under
+`criteriaJudge.results`; Python JUnit output includes each criterion as a
+testcase property and shows failed criterion reasons in the failure message.
+Reports omit criterion text, prompt messages, and raw responses. See the
+[Criteria Judge schema](../spec/CriteriaJudge.schema.json), shared
+[criteria vectors](../test-vectors/prompts/criteria-judge.json), and
+cross-SDK examples in `examples/{python,javascript,java}/29-criteria-judge`.
+
 ## Shared Contract
 
 - `spec/PromptTemplate.schema.json` defines the registered template shape.
@@ -404,6 +438,9 @@ validated by `spec/ClassifierJudgeVectors.schema.json`.
 - `test-vectors/prompts/workflow.json` verifies prompt-to-eval links,
   per-prompt regression gates, failure triage metadata, and prompt release
   bundles across Python, JavaScript, and Java.
+- `test-vectors/prompts/classifier-judge.json` and
+  `test-vectors/prompts/criteria-judge.json` verify both semantic judge
+  contracts, including fallback, result parity, and report privacy.
 
 ## Examples
 
@@ -420,3 +457,7 @@ validated by `spec/ClassifierJudgeVectors.schema.json`.
   [`examples/javascript/28-classifier-judge`](../examples/javascript/28-classifier-judge/),
   and [`examples/java/28-classifier-judge`](../examples/java/28-classifier-judge/)
   show the same unavailable-primary and mock-fallback flow in all three SDKs.
+- [`examples/python/29-criteria-judge`](../examples/python/29-criteria-judge/),
+  [`examples/javascript/29-criteria-judge`](../examples/javascript/29-criteria-judge/),
+  and [`examples/java/29-criteria-judge`](../examples/java/29-criteria-judge/)
+  show per-rubric verdicts, short reasons, and unavailable-backend fallback.

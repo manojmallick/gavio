@@ -1,0 +1,203 @@
+{
+  "$schema": "../../spec/CriteriaJudgeVectors.schema.json",
+  "schemaVersion": "gavio.criteria-judge-vectors.v1",
+  "request": {
+    "schemaVersion": "gavio.criteria-judge-request.v1",
+    "caseId": "criteria-secret-case",
+    "templateId": "support.reply",
+    "templateVersion": "1.0.0",
+    "messages": [
+      { "role": "user", "content": "Criteria judge prompt secret." }
+    ],
+    "criteria": [
+      { "id": "refund-policy", "text": "The response accurately explains the refund policy secret." },
+      { "id": "next-step", "text": "The response gives the customer a clear next step." }
+    ],
+    "response": "Criteria judge output secret: refund approved; contact support for processing."
+  },
+  "cases": [
+    {
+      "id": "all-pass",
+      "adapterResults": [
+        {
+          "name": "primary",
+          "response": {
+            "schemaVersion": "gavio.criteria-judge-response.v1",
+            "results": [
+              { "criterionId": "refund-policy", "verdict": "pass", "reason": "Explains the outcome." },
+              { "criterionId": "next-step", "verdict": "pass", "reason": "Gives a clear action." }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "schemaVersion": "gavio.criteria-judge-result.v1",
+        "results": [
+          { "criterionId": "refund-policy", "verdict": "pass", "passed": true, "reason": "Explains the outcome." },
+          { "criterionId": "next-step", "verdict": "pass", "passed": true, "reason": "Gives a clear action." }
+        ],
+        "passed": true,
+        "availability": "available",
+        "attempts": 1,
+        "adapter": "primary",
+        "flags": []
+      }
+    },
+    {
+      "id": "mixed-verdicts",
+      "adapterResults": [
+        {
+          "name": "primary",
+          "response": {
+            "schemaVersion": "gavio.criteria-judge-response.v1",
+            "results": [
+              { "criterionId": "next-step", "verdict": "fail", "reason": "No next step is offered." },
+              { "criterionId": "refund-policy", "verdict": "pass", "reason": "Explains the outcome." }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "schemaVersion": "gavio.criteria-judge-result.v1",
+        "results": [
+          { "criterionId": "refund-policy", "verdict": "pass", "passed": true, "reason": "Explains the outcome." },
+          { "criterionId": "next-step", "verdict": "fail", "passed": false, "reason": "No next step is offered." }
+        ],
+        "passed": false,
+        "availability": "available",
+        "attempts": 1,
+        "adapter": "primary",
+        "flags": []
+      }
+    },
+    {
+      "id": "unavailable-primary-uses-fallback",
+      "adapterResults": [
+        { "name": "primary", "unavailable": true },
+        {
+          "name": "secondary",
+          "response": {
+            "schemaVersion": "gavio.criteria-judge-response.v1",
+            "results": [
+              { "criterionId": "refund-policy", "verdict": "pass", "reason": "Outcome is clear." },
+              { "criterionId": "next-step", "verdict": "pass", "reason": "Action is explicit." }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "schemaVersion": "gavio.criteria-judge-result.v1",
+        "results": [
+          { "criterionId": "refund-policy", "verdict": "pass", "passed": true, "reason": "Outcome is clear." },
+          { "criterionId": "next-step", "verdict": "pass", "passed": true, "reason": "Action is explicit." }
+        ],
+        "passed": true,
+        "availability": "available",
+        "attempts": 2,
+        "adapter": "secondary",
+        "flags": ["judge_unavailable"]
+      }
+    },
+    {
+      "id": "all-adapters-unavailable",
+      "adapterResults": [
+        { "name": "primary", "unavailable": true },
+        { "name": "secondary", "unavailable": true }
+      ],
+      "expected": {
+        "schemaVersion": "gavio.criteria-judge-result.v1",
+        "results": [
+          { "criterionId": "refund-policy", "verdict": "unavailable", "passed": false, "reason": "Judge backend unavailable" },
+          { "criterionId": "next-step", "verdict": "unavailable", "passed": false, "reason": "Judge backend unavailable" }
+        ],
+        "passed": false,
+        "availability": "unavailable",
+        "attempts": 2,
+        "adapter": null,
+        "flags": ["judge_unavailable"]
+      }
+    },
+    {
+      "id": "content-echoes-redacted-from-reasons",
+      "adapterResults": [
+        {
+          "name": "primary",
+          "response": {
+            "schemaVersion": "gavio.criteria-judge-response.v1",
+            "results": [
+              {
+                "criterionId": "refund-policy",
+                "verdict": "pass",
+                "reason": "The response accurately explains the refund policy secret. Criteria judge output secret: refund approved; contact support for processing."
+              },
+              {
+                "criterionId": "next-step",
+                "verdict": "pass",
+                "reason": "Criteria judge prompt secret."
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "schemaVersion": "gavio.criteria-judge-result.v1",
+        "results": [
+          { "criterionId": "refund-policy", "verdict": "pass", "passed": true, "reason": "[redacted] [redacted]" },
+          { "criterionId": "next-step", "verdict": "pass", "passed": true, "reason": "[redacted]" }
+        ],
+        "passed": true,
+        "availability": "available",
+        "attempts": 1,
+        "adapter": "primary",
+        "flags": []
+      }
+    },
+    {
+      "id": "missing-criterion-rejected",
+      "adapterResults": [
+        {
+          "name": "primary",
+          "response": {
+            "schemaVersion": "gavio.criteria-judge-response.v1",
+            "results": [
+              { "criterionId": "refund-policy", "verdict": "pass", "reason": "Outcome is clear." }
+            ]
+          }
+        }
+      ],
+      "expectedError": "criteria judge response must include each requested criterion exactly once"
+    },
+    {
+      "id": "unknown-criterion-rejected",
+      "adapterResults": [
+        {
+          "name": "primary",
+          "response": {
+            "schemaVersion": "gavio.criteria-judge-response.v1",
+            "results": [
+              { "criterionId": "refund-policy", "verdict": "pass", "reason": "Outcome is clear." },
+              { "criterionId": "invented", "verdict": "pass", "reason": "No matching request." }
+            ]
+          }
+        }
+      ],
+      "expectedError": "criteria judge response must include each requested criterion exactly once"
+    },
+    {
+      "id": "duplicate-criterion-rejected",
+      "adapterResults": [
+        {
+          "name": "primary",
+          "response": {
+            "schemaVersion": "gavio.criteria-judge-response.v1",
+            "results": [
+              { "criterionId": "refund-policy", "verdict": "pass", "reason": "First result." },
+              { "criterionId": "refund-policy", "verdict": "fail", "reason": "Duplicate result." }
+            ]
+          }
+        }
+      ],
+      "expectedError": "criteria judge response contains duplicate criterion ids"
+    }
+  ]
+}

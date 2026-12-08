@@ -25,6 +25,8 @@ implemented per SDK, so you can compare the APIs side by side.
 | 24 | **Enterprise Admin v2** — scoped admin keys, rollout approvals, audit export, retention controls | [py](./python/24-enterprise-admin-v2/) | [js](./javascript/24-enterprise-admin-v2/) | [java](./java/24-enterprise-admin-v2/) | no |
 | 25 | **Platform Workflow Release** — unified prompt/eval/policy/trust/runtime-profile release artifact | [py](./python/25-platform-workflow-release/) | [js](./javascript/25-platform-workflow-release/) | [java](./java/25-platform-workflow-release/) | no |
 | 26 | **Loop Guard** — stop a runaway agent at 25 steps or a cost cap, per root run | [py](./python/26-loop-guard/) | [js](./javascript/26-loop-guard/) | [java](./java/26-loop-guard/) | no |
+| 28 | **Classifier Judge + Fallback** — confidence-gated semantic eval and unavailable-backend fallback | [py](./python/28-classifier-judge/) | [js](./javascript/28-classifier-judge/) | [java](./java/28-classifier-judge/) | no |
+| 29 | **Criteria Judge + Rubric Results** — per-criterion verdicts, reasons, and fallback | [py](./python/29-criteria-judge/) | [js](./javascript/29-criteria-judge/) | [java](./java/29-criteria-judge/) | no |
 
 Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set, and otherwise falls back to the mock provider so it
@@ -41,6 +43,7 @@ smallest runnable project for one feature family.
 | Privacy, secrets, prompt injection, policy packs | `01`, `03`, `06`, `12` | `22` |
 | Reliability, timeout, retry, guardrails, cache | `02`, `04` | `22` |
 | Runaway-agent protection: loop guard with step and cost caps per root run | `26` | — |
+| Prompt eval: classifier and criteria judge tiers | `28`, `29` | — |
 | Cost governance, runtime labels, budget reporting | `04`, `08`, `13` | `22` |
 | Runtime events, JSONL export, OTel spans, metrics | `05`, `08`, `15` | `22` |
 | Prompt registry, eval reports, CI-style gates, release bundles | `09`, `21`, `23` | `22` |
