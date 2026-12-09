@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/PairwiseJudge.v1.json",
+  "title": "PairwiseJudge",
+  "description": "Pairwise prompt-version judge policy, transient adapter contract, and metadata-only result.",
+  "oneOf": [
+    { "$ref": "#/$defs/policy" },
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" },
+    { "$ref": "#/$defs/result" }
+  ],
+  "$defs": {
+    "policy": {
+      "type": "object",
+      "required": ["type", "criteria"],
+      "properties": {
+        "type": { "const": "pairwise" },
+        "criteria": { "type": "string", "minLength": 1, "pattern": "\\S", "description": "Sent to the judge and omitted from eval reports." }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "required": ["schemaVersion", "caseId", "templateId", "messages", "criteria", "firstResponse", "secondResponse"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.pairwise-judge-request.v1" },
+        "caseId": { "type": "string" },
+        "templateId": { "type": "string" },
+        "messages": { "type": "array", "items": { "type": "object" } },
+        "criteria": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "firstResponse": { "type": "string" },
+        "secondResponse": { "type": "string" }
+      },
+      "additionalProperties": false,
+      "description": "Transient request with randomly ordered responses and no candidate/baseline labels. Never store it in reports or logs."
+    },
+    "response": {
+      "type": "object",
+      "required": ["schemaVersion", "preference"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.pairwise-judge-response.v1" },
+        "preference": { "type": "string", "enum": ["first", "second", "tie"] }
+      },
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "description": "Metadata only. Never includes request messages, responses, or criteria text.",
+      "required": ["schemaVersion", "candidateVersion", "baselineVersion", "winner", "candidateOrder", "passed", "availability", "attempts", "adapter", "flags"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.pairwise-judge-result.v1" },
+        "candidateVersion": { "type": "string", "minLength": 1 },
+        "baselineVersion": { "type": "string", "minLength": 1 },
+        "winner": { "type": ["string", "null"], "enum": ["candidate", "baseline", "tie", null] },
+        "candidateOrder": { "type": "string", "enum": ["first", "second"] },
+        "passed": { "type": "boolean" },
+        "availability": { "type": "string", "enum": ["available", "unavailable"] },
+        "attempts": { "type": "integer", "minimum": 0 },
+        "adapter": { "type": ["string", "null"] },
+        "flags": { "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["judge_unavailable"] } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -2,7 +2,7 @@
 
 > Since v1.4.0: `F-EVAL-01` and `F-EVAL-02`. Since v2.1.0: `F-EVAL-03`.
 > Since v2.2.0: `F-EVAL-04`. Since v2.4.0: `F-EVAL-05`.
-> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), and `F-EVAL-08` (criteria judge).
+> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), `F-EVAL-08` (criteria judge), and `F-EVAL-09` (pairwise prompt comparison).
 
 The Prompt Registry stores versioned chat templates and renders them into Gavio
 messages with `PromptLineage` attached. Eval suites run deterministic cases
@@ -298,6 +298,41 @@ Reports omit criterion text, prompt messages, and raw responses. See the
 [criteria vectors](../../test-vectors/prompts/criteria-judge.json), and
 cross-SDK examples in `examples/{python,javascript,java}/29-criteria-judge`.
 
+## Pairwise Judge (v3.3 preview)
+
+A pairwise judge compares the selected candidate prompt version with the
+immediately preceding registered version. Both prompts run with the same case
+variables. The judge receives candidate and baseline responses in randomized
+`firstResponse` / `secondResponse` order without version labels, then returns
+`first`, `second`, or `tie`. A candidate win or tie passes the comparison; a
+baseline win fails it. Evaluation reports a clear configuration error when no
+previous registered version exists.
+
+```json
+{
+  "judge": {
+    "type": "pairwise",
+    "criteria": "Prefer the more correct and helpful answer."
+  }
+}
+```
+
+File-backed runs provide deterministic outputs as
+`outputs[caseId] = {"candidate": "...", "baseline": "..."}`. Python accepts
+`pairwise_judge=PairwiseJudge([...])`; JavaScript passes
+`{ pairwiseJudge: new PairwiseJudge([...]) }` to `EvalSuite.run`; Java passes a
+`PairwiseJudge` as the fifth argument to `EvalSuite.runAsync`. Unavailable
+backends try the ordered fallback chain; if all are unavailable the case fails.
+Each pairwise comparison is one score check and contributes to the existing
+prompt version gates.
+
+The `pairwiseJudge` report field stores candidate/baseline versions, candidate
+position, winner, availability, attempts, adapter, and flags. It omits response
+and prompt content. Python JUnit output includes the verdict metadata as
+testcase properties. See the [Pairwise Judge schema](../../spec/PairwiseJudge.schema.json),
+shared [pairwise vectors](../../test-vectors/prompts/pairwise-judge.json), and
+cross-SDK examples in `examples/{python,javascript,java}/30-pairwise-prompt-gate`.
+
 ## Examples
 
 - `examples/python/09-prompt-registry-evals` shows the minimal
@@ -314,3 +349,6 @@ cross-SDK examples in `examples/{python,javascript,java}/29-criteria-judge`.
 - `examples/python/29-criteria-judge`,
   `examples/javascript/29-criteria-judge`, and
   `examples/java/29-criteria-judge` show per-rubric verdicts and reasons.
+- `examples/python/30-pairwise-prompt-gate`,
+  `examples/javascript/30-pairwise-prompt-gate`, and
+  `examples/java/30-pairwise-prompt-gate` show version comparison and gating.

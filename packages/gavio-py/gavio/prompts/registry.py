@@ -31,6 +31,7 @@ from .judge import (
     CriteriaJudgeResult,
     JudgeRequest,
 )
+from .pairwise import PairwiseJudge, PairwiseJudgeConfig, PairwiseJudgeResult
 
 _PLACEHOLDER = re.compile(r"{{\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*}}")
 _SEMVER = re.compile(
@@ -415,7 +416,7 @@ class EvalCase:
     template_version: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     triage: EvalFailureTriage | None = None
-    judge: ClassifierJudgeConfig | CriteriaJudgeConfig | None = None
+    judge: ClassifierJudgeConfig | CriteriaJudgeConfig | PairwiseJudgeConfig | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> EvalCase:
@@ -429,6 +430,8 @@ class EvalCase:
             judge = (
                 CriteriaJudgeConfig.from_dict(raw_judge)
                 if raw_judge.get("type") == "criteria"
+                else PairwiseJudgeConfig.from_dict(raw_judge)
+                if raw_judge.get("type") == "pairwise"
                 else ClassifierJudgeConfig.from_dict(raw_judge)
             )
         return cls(
@@ -495,6 +498,7 @@ class EvalCaseResult:
     triage: EvalFailureTriage | None = None
     judge: ClassifierJudgeResult | None = None
     criteria_judge: CriteriaJudgeResult | None = None
+    pairwise_judge: PairwiseJudgeResult | None = None
 
     def to_dict(self) -> dict[str, Any]:
         data = {
@@ -513,6 +517,8 @@ class EvalCaseResult:
             data["judge"] = self.judge.to_dict()
         if self.criteria_judge is not None:
             data["criteriaJudge"] = self.criteria_judge.to_dict()
+        if self.pairwise_judge is not None:
+            data["pairwiseJudge"] = self.pairwise_judge.to_dict()
         return data
 
 
@@ -575,6 +581,7 @@ class EvalSuite:
         *,
         judge: ClassifierJudge | None = None,
         criteria_judge: CriteriaJudge | None = None,
+        pairwise_judge: PairwiseJudge | None = None,
     ) -> EvalReport:
         results = []
         for case in self.cases:
@@ -592,6 +599,7 @@ class EvalSuite:
             assertion_results = tuple(assertion.check(str(output)) for assertion in case.assertions)
             judge_result = None
             criteria_judge_result = None
+            pairwise_judge_result = None
             if case.judge is not None:
                 if isinstance(case.judge, CriteriaJudgeConfig):
                     active_criteria_judge = (
@@ -607,6 +615,46 @@ class EvalSuite:
                             response=str(output),
                         ),
                         case.judge,
+                    )
+                elif isinstance(case.judge, PairwiseJudgeConfig):
+                    candidate_version = rendered.lineage.template_version or ""
+                    versions = registry.versions(case.template_id)
+                    try:
+                        version_index = versions.index(candidate_version)
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"pairwise judge could not resolve candidate version "
+                            f"{case.template_id}@{candidate_version}"
+                        ) from exc
+                    if version_index == 0:
+                        raise ValueError(
+                            "pairwise judge requires a previous registered prompt version for "
+                            f"{case.template_id}@{candidate_version}"
+                        )
+                    baseline_version = versions[version_index - 1]
+                    baseline_prompt = registry.render(
+                        case.template_id,
+                        case.variables,
+                        version=baseline_version,
+                    )
+                    baseline_output_or_awaitable = complete(baseline_prompt, case)
+                    baseline_output = (
+                        await baseline_output_or_awaitable
+                        if inspect.isawaitable(baseline_output_or_awaitable)
+                        else baseline_output_or_awaitable
+                    )
+                    active_pairwise_judge = (
+                        pairwise_judge if pairwise_judge is not None else PairwiseJudge()
+                    )
+                    pairwise_judge_result = await active_pairwise_judge.evaluate(
+                        case_id=case.id,
+                        template_id=case.template_id,
+                        messages=tuple(dict(message) for message in rendered.messages),
+                        config=case.judge,
+                        candidate_response=str(output),
+                        baseline_response=str(baseline_output),
+                        candidate_version=candidate_version,
+                        baseline_version=baseline_version,
                     )
                 else:
                     active_judge = judge if judge is not None else ClassifierJudge()
@@ -625,6 +673,7 @@ class EvalSuite:
             passed = all(result.passed for result in assertion_results) and (
                 (judge_result is None or judge_result.passed)
                 and (criteria_judge_result is None or criteria_judge_result.passed)
+                and (pairwise_judge_result is None or pairwise_judge_result.passed)
             )
             criteria_count = (
                 len(criteria_judge_result.results) if criteria_judge_result is not None else 0
@@ -633,19 +682,19 @@ class EvalSuite:
                 len(assertion_results)
                 + criteria_count
                 + (1 if judge_result is not None else 0)
+                + (1 if pairwise_judge_result is not None else 0)
             )
-            passed_checks = passed_assertions + (
-                1 if judge_result is not None and judge_result.passed else 0
-            ) + (
-                sum(1 for result in criteria_judge_result.results if result.verdict == "pass")
-                if criteria_judge_result is not None
-                else 0
+            passed_checks = (
+                passed_assertions
+                + (1 if judge_result is not None and judge_result.passed else 0)
+                + (
+                    sum(1 for result in criteria_judge_result.results if result.verdict == "pass")
+                    if criteria_judge_result is not None
+                    else 0
+                )
+                + (1 if pairwise_judge_result is not None and pairwise_judge_result.passed else 0)
             )
-            score = (
-                _round8(passed_checks / check_count)
-                if check_count
-                else 0.0
-            )
+            score = _round8(passed_checks / check_count) if check_count else 0.0
             results.append(
                 EvalCaseResult(
                     id=case.id,
@@ -659,6 +708,7 @@ class EvalSuite:
                     triage=case.triage if not passed else None,
                     judge=judge_result,
                     criteria_judge=criteria_judge_result,
+                    pairwise_judge=pairwise_judge_result,
                 )
             )
         return EvalReport(self.id, tuple(results))
@@ -670,9 +720,16 @@ class EvalSuite:
         *,
         judge: ClassifierJudge | None = None,
         criteria_judge: CriteriaJudge | None = None,
+        pairwise_judge: PairwiseJudge | None = None,
     ) -> EvalReport:
         return asyncio.run(
-            self.run(registry, complete, judge=judge, criteria_judge=criteria_judge)
+            self.run(
+                registry,
+                complete,
+                judge=judge,
+                criteria_judge=criteria_judge,
+                pairwise_judge=pairwise_judge,
+            )
         )
 
 

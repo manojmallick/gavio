@@ -424,6 +424,54 @@ Reports omit criterion text, prompt messages, and raw responses. See the
 [criteria vectors](../test-vectors/prompts/criteria-judge.json), and
 cross-SDK examples in `examples/{python,javascript,java}/29-criteria-judge`.
 
+## Pairwise Judge (v3.3 preview)
+
+A pairwise judge compares the selected candidate prompt version with the
+immediately preceding registered version. Both prompts run with the same case
+variables. The judge receives the candidate and baseline responses in a
+randomized `firstResponse` / `secondResponse` order without version labels, then
+returns `first`, `second`, or `tie`. A candidate win or tie passes the
+comparison; a baseline win fails it. If the candidate has no previous
+registered version, evaluation stops with a clear configuration error.
+
+```json
+{
+  "judge": {
+    "type": "pairwise",
+    "criteria": "Prefer the more correct and helpful answer."
+  }
+}
+```
+
+For deterministic file-backed runs, provide both generated answers:
+
+```json
+{
+  "outputs": {
+    "password-reset": {
+      "candidate": "Use account settings to reset the password.",
+      "baseline": "Use the reset link."
+    }
+  }
+}
+```
+
+Python accepts `pairwise_judge=PairwiseJudge([...])`. JavaScript passes
+`{ pairwiseJudge: new PairwiseJudge([...]) }` to `EvalSuite.run`. Java passes a
+`PairwiseJudge` as the fifth argument to `EvalSuite.runAsync`; the file-backed
+runners accept candidate/baseline outputs in the object shape above. Unavailable
+backends use the ordered adapter fallback chain; when every backend is
+unavailable, the case fails. Pairwise preference is one score check and feeds
+the existing prompt version gates.
+
+The report stores the candidate and baseline versions, randomized candidate
+position, winner, availability, and adapter metadata under `pairwiseJudge`.
+It omits both responses, prompt messages, and comparison criteria. Python JUnit
+includes the same metadata as testcase properties. See the [Pairwise Judge
+schema](../spec/PairwiseJudge.schema.json), shared
+[pairwise vectors](../test-vectors/prompts/pairwise-judge.json), and cross-SDK
+examples in `examples/{python,javascript,java}/30-pairwise-prompt-gate`.
+
 ## Shared Contract
 
 - `spec/PromptTemplate.schema.json` defines the registered template shape.
@@ -438,9 +486,11 @@ cross-SDK examples in `examples/{python,javascript,java}/29-criteria-judge`.
 - `test-vectors/prompts/workflow.json` verifies prompt-to-eval links,
   per-prompt regression gates, failure triage metadata, and prompt release
   bundles across Python, JavaScript, and Java.
-- `test-vectors/prompts/classifier-judge.json` and
-  `test-vectors/prompts/criteria-judge.json` verify both semantic judge
-  contracts, including fallback, result parity, and report privacy.
+- `test-vectors/prompts/classifier-judge.json`,
+  `test-vectors/prompts/criteria-judge.json`, and
+  `test-vectors/prompts/pairwise-judge.json` verify semantic judge contracts,
+  including fallback, result parity, randomized winner mapping, and report
+  privacy.
 
 ## Examples
 
