@@ -279,6 +279,7 @@ compared side by side.
 | 24 | Enterprise Admin v2 — scoped admin keys, rollout approvals, audit export, retention controls | [py](./examples/python/24-enterprise-admin-v2/) | [js](./examples/javascript/24-enterprise-admin-v2/) | [java](./examples/java/24-enterprise-admin-v2/) | no |
 | 25 | Platform Workflow Release — unified prompt/eval/policy/trust/runtime-profile release artifact | [py](./examples/python/25-platform-workflow-release/) | [js](./examples/javascript/25-platform-workflow-release/) | [java](./examples/java/25-platform-workflow-release/) | no |
 | 26 | Loop Guard — stop a runaway agent at 25 steps or a cost cap | [py](./examples/python/26-loop-guard/) | [js](./examples/javascript/26-loop-guard/) | [java](./examples/java/26-loop-guard/) | no |
+| 28 | Classifier Judge + Fallback — rubric-based classification, fallback, and metadata-only audit evidence | [py](./examples/python/28-classifier-judge/) | [js](./examples/javascript/28-classifier-judge/) | [java](./examples/java/28-classifier-judge/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. All other examples run with

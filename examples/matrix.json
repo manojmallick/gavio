@@ -212,6 +212,14 @@
       "python": { "path": "examples/python/26-loop-guard" },
       "javascript": { "path": "examples/javascript/26-loop-guard" },
       "java": { "path": "examples/java/26-loop-guard" }
+    },
+    {
+      "id": "28",
+      "title": "Classifier Judge + Fallback",
+      "needsKey": "no",
+      "python": { "path": "examples/python/28-classifier-judge" },
+      "javascript": { "path": "examples/javascript/28-classifier-judge" },
+      "java": { "path": "examples/java/28-classifier-judge" }
     }
   ]
 }
