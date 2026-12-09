@@ -404,24 +404,42 @@ export class EvalSuite {
     complete: CompletionFn,
     options: { judge?: ClassifierJudge } = {},
   ): Promise<EvalReport> {
-    const cases: EvalCaseResult[] = []
+    const prepared: Array<{
+      testCase: EvalCase
+      prompt: RenderedPrompt
+      output: string
+      assertions: EvalAssertionResult[]
+      judgeIndex?: number
+    }> = []
+    const requests: JudgeRequest[] = []
+    const configs: ClassifierJudgeConfig[] = []
     for (const testCase of this.cases) {
       const prompt = registry.render(testCase.templateId, testCase.variables, testCase.templateVersion)
       const output = await complete(prompt, testCase)
       const assertions = testCase.assertions.map((assertion) => assertion.check(output))
-      let judgeResult: ClassifierJudgeResult | undefined
+      const preparedCase: (typeof prepared)[number] = { testCase, prompt, output, assertions }
       if (testCase.judge !== null) {
-        const request = new JudgeRequest({
+        preparedCase.judgeIndex = requests.length
+        requests.push(new JudgeRequest({
           caseId: testCase.id,
           templateId: testCase.templateId,
           templateVersion: prompt.lineage.templateVersion ?? '',
           messages: prompt.messages,
           criteria: testCase.judge.criteria,
           response: output,
-        })
-        const activeJudge = options.judge ?? new ClassifierJudge()
-        judgeResult = await activeJudge.evaluate(request, testCase.judge)
+        }))
+        configs.push(testCase.judge)
       }
+      prepared.push(preparedCase)
+    }
+
+    const judgeResults = requests.length > 0
+      ? await (options.judge ?? new ClassifierJudge()).evaluateBatch(requests, configs)
+      : []
+    const cases: EvalCaseResult[] = []
+    for (const item of prepared) {
+      const judgeResult = item.judgeIndex === undefined ? undefined : judgeResults[item.judgeIndex]
+      const { testCase, prompt, output, assertions } = item
       const passedAssertions = assertions.filter((assertion) => assertion.passed).length
       const passed = assertions.every((assertion) => assertion.passed) && (judgeResult?.passed ?? true)
       const checkCount = assertions.length + (judgeResult === undefined ? 0 : 1)
@@ -533,8 +551,15 @@ export function promptEvalLink(init: PromptEvalLinkInit): PromptEvalLink {
   return link
 }
 
-export { ClassifierJudge, ClassifierJudgeConfig, JudgeRequest }
 export {
+  ClassifierJudge,
+  ClassifierJudgeBatchResponse,
+  ClassifierJudgeBatchResult,
+  ClassifierJudgeConfig,
+  JudgeRequest,
+} from './judge.js'
+export {
+  CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION,
   CLASSIFIER_REQUEST_SCHEMA_VERSION,
   CLASSIFIER_RESPONSE_SCHEMA_VERSION,
   CLASSIFIER_RESULT_SCHEMA_VERSION,
@@ -542,7 +567,11 @@ export {
   JudgeUnavailableError,
 } from './judge.js'
 export type {
+  BatchJudgeAdapter,
+  ClassifierJudgeAdapter,
   ClassifierAction,
+  ClassifierJudgeBatchResponseInit,
+  ClassifierJudgeBatchResultInit,
   ClassifierFallbackAction,
   ClassifierJudgeResponseInit,
   JudgeAdapter,

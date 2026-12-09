@@ -43,31 +43,41 @@ public record EvalSuite(String id, List<EvalCase> cases) {
             PromptRegistry registry,
             BiFunction<RenderedPrompt, EvalCase, String> complete,
             ClassifierJudge judge) {
-        List<EvalCaseResult> results = new ArrayList<>();
-        ClassifierJudge activeJudge = judge == null ? new ClassifierJudge(List.of()) : judge;
-        CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+        List<PreparedCase> prepared = new ArrayList<>();
+        List<JudgeRequest> requests = new ArrayList<>();
+        List<ClassifierJudgeConfig> configs = new ArrayList<>();
         for (EvalCase testCase : cases) {
-            chain = chain.thenCompose(ignored -> {
-                RenderedPrompt prompt = registry.render(
-                        testCase.templateId(), testCase.variables(), testCase.templateVersion());
-                String output = complete.apply(prompt, testCase);
-                if (testCase.judge() == null) {
-                    results.add(toResult(testCase, prompt, output, null));
-                    return CompletableFuture.completedFuture(null);
-                }
-                JudgeRequest request = new JudgeRequest(
+            RenderedPrompt prompt = registry.render(
+                    testCase.templateId(), testCase.variables(), testCase.templateVersion());
+            String output = complete.apply(prompt, testCase);
+            Integer judgeIndex = null;
+            if (testCase.judge() != null) {
+                judgeIndex = requests.size();
+                requests.add(new JudgeRequest(
                         testCase.id(),
                         testCase.templateId(),
                         prompt.lineage().templateVersion(),
                         prompt.messages(),
                         testCase.judge().criteria(),
-                        output);
-                return activeJudge.evaluate(request, testCase.judge())
-                        .thenAccept(result -> results.add(toResult(testCase, prompt, output, result)));
-            });
+                        output));
+                configs.add(testCase.judge());
+            }
+            prepared.add(new PreparedCase(testCase, prompt, output, judgeIndex));
         }
-        return chain.thenApply(ignored -> new EvalReport(id, results));
+        ClassifierJudge activeJudge = judge == null ? new ClassifierJudge(List.of()) : judge;
+        return activeJudge.evaluateBatch(requests, configs).thenApply(judgeResults -> {
+            List<EvalCaseResult> results = new ArrayList<>();
+            for (PreparedCase item : prepared) {
+                ClassifierJudgeResult judgeResult = item.judgeIndex() == null
+                        ? null
+                        : judgeResults.get(item.judgeIndex());
+                results.add(toResult(item.testCase(), item.prompt(), item.output(), judgeResult));
+            }
+            return new EvalReport(id, results);
+        });
     }
+
+    private record PreparedCase(EvalCase testCase, RenderedPrompt prompt, String output, Integer judgeIndex) {}
 
     private static EvalCaseResult toResult(
             EvalCase testCase,

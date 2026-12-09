@@ -1,7 +1,7 @@
 # Prompt Registry + Evals
 
 > Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0
-> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`) and `F-EVAL-07` (classifier fallback).
+> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), and `F-EVAL-10` (batch classifier judge).
 
 The Prompt Registry stores versioned chat templates and renders them into
 provider-agnostic Gavio messages. Rendering attaches the existing
@@ -390,6 +390,45 @@ versioned [Classifier Judge schema](../spec/ClassifierJudge.schema.json) and
 shared [classifier vectors](../test-vectors/prompts/classifier-judge.json),
 validated by `spec/ClassifierJudgeVectors.schema.json`.
 
+## Batched Classifier Judge (F-EVAL-10 preview)
+
+`EvalSuite` collects the generated requests for classifier cases before it
+calls the judge. If an adapter implements `judge_batch` (Python) or
+`judgeBatch` (JavaScript and Java), the suite sends all eligible requests in
+one adapter call. Each result carries its `caseId`, so responses can arrive in
+any order. The batch must return exactly one result for every requested case;
+missing, duplicate, or unknown IDs make that adapter unavailable for the batch
+and trigger the next fallback. Low confidence escalates only the affected
+cases. Existing single-request `JudgeAdapter` implementations remain
+supported and are called once per case.
+
+The batch response wire shape is:
+
+```json
+{
+  "schemaVersion": "gavio.classifier-judge-batch-response.v1",
+  "results": [
+    {
+      "caseId": "refund-pass",
+      "response": {
+        "schemaVersion": "gavio.classifier-judge-response.v1",
+        "label": "pass",
+        "confidence": 0.96
+      }
+    }
+  ]
+}
+```
+
+Batch adapters receive the same transient prompt and response content as
+single-request adapters. The suite report still contains only per-case judge
+metadata and output hashes. See the
+[batch response schema](../spec/ClassifierJudgeBatchResponse.schema.json),
+[shared batch vectors](../test-vectors/prompts/classifier-judge-batch.json),
+and the [reproducible benchmark](../benchmarks/eval-judge-batch/README.md).
+The benchmark compares adapter calls and fixed-delay latency; it does not
+model provider token billing.
+
 ## Shared Contract
 
 - `spec/PromptTemplate.schema.json` defines the registered template shape.
@@ -404,6 +443,8 @@ validated by `spec/ClassifierJudgeVectors.schema.json`.
 - `test-vectors/prompts/workflow.json` verifies prompt-to-eval links,
   per-prompt regression gates, failure triage metadata, and prompt release
   bundles across Python, JavaScript, and Java.
+- `test-vectors/prompts/classifier-judge-batch.json` verifies batch response
+  mapping by case ID across Python, JavaScript, and Java.
 
 ## Examples
 

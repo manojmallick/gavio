@@ -5,6 +5,7 @@ import type { Message } from '../types.js'
 export const CLASSIFIER_REQUEST_SCHEMA_VERSION = 'gavio.classifier-judge-request.v1'
 export const CLASSIFIER_RESPONSE_SCHEMA_VERSION = 'gavio.classifier-judge-response.v1'
 export const CLASSIFIER_RESULT_SCHEMA_VERSION = 'gavio.classifier-judge-result.v1'
+export const CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION = 'gavio.classifier-judge-batch-response.v1'
 
 export type ClassifierAction = 'escalate' | 'fail' | 'pass_with_flag'
 export type ClassifierFallbackAction = 'fail' | 'pass_with_flag'
@@ -155,9 +156,71 @@ export class ClassifierJudgeResponse {
   }
 }
 
-export interface JudgeAdapter {
+export interface ClassifierJudgeAdapter {
   readonly name: string
+}
+
+export interface JudgeAdapter extends ClassifierJudgeAdapter {
   judge(request: JudgeRequest): Promise<ClassifierJudgeResponse | ClassifierJudgeResponseInit>
+}
+
+export interface BatchJudgeAdapter extends ClassifierJudgeAdapter {
+  judgeBatch(requests: JudgeRequest[]): Promise<ClassifierJudgeBatchResponse | ClassifierJudgeBatchResponseInit>
+}
+
+export interface ClassifierJudgeBatchResultInit {
+  caseId: string
+  response: ClassifierJudgeResponse | ClassifierJudgeResponseInit
+}
+
+export class ClassifierJudgeBatchResult {
+  readonly caseId: string
+  readonly response: ClassifierJudgeResponse
+
+  constructor(init: ClassifierJudgeBatchResultInit) {
+    if (typeof init.caseId !== 'string' || init.caseId.trim().length === 0) {
+      throw new Error('classifier batch result caseId must not be empty')
+    }
+    this.caseId = init.caseId
+    this.response = ClassifierJudgeResponse.from(init.response)
+  }
+
+  toJSON(): Record<string, unknown> {
+    return { caseId: this.caseId, response: this.response.toJSON() }
+  }
+}
+
+export interface ClassifierJudgeBatchResponseInit {
+  schemaVersion: typeof CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION
+  results: ClassifierJudgeBatchResultInit[]
+}
+
+export class ClassifierJudgeBatchResponse {
+  readonly schemaVersion = CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION
+  readonly results: ClassifierJudgeBatchResult[]
+
+  constructor(init: ClassifierJudgeBatchResponseInit) {
+    if (init.schemaVersion !== CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION) {
+      throw new Error(`unsupported classifier batch response schema: ${init.schemaVersion}`)
+    }
+    if (!Array.isArray(init.results)) {
+      throw new Error('classifier batch response results must be an array')
+    }
+    this.results = init.results.map((result) =>
+      result instanceof ClassifierJudgeBatchResult ? result : new ClassifierJudgeBatchResult(result))
+  }
+
+  static from(value: ClassifierJudgeBatchResponse | ClassifierJudgeBatchResponseInit): ClassifierJudgeBatchResponse {
+    if (value instanceof ClassifierJudgeBatchResponse) return value
+    return new ClassifierJudgeBatchResponse(value)
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      schemaVersion: this.schemaVersion,
+      results: this.results.map((result) => result.toJSON()),
+    }
+  }
 }
 
 export class JudgeUnavailableError extends Error {
@@ -182,97 +245,184 @@ export interface ClassifierJudgeResult {
 }
 
 export class ClassifierJudge {
-  private readonly adapters: JudgeAdapter[]
+  private readonly adapters: ClassifierJudgeAdapter[]
 
-  constructor(adapters: JudgeAdapter[] = []) {
+  constructor(adapters: Array<JudgeAdapter | BatchJudgeAdapter> = []) {
     this.adapters = [...adapters]
     for (const adapter of this.adapters) {
       if (typeof adapter.name !== 'string' || adapter.name.trim().length === 0) {
         throw new Error('judge adapters require a non-empty name')
       }
+      if (!isBatchJudgeAdapter(adapter) && typeof (adapter as JudgeAdapter).judge !== 'function') {
+        throw new Error('judge adapters require judge or judgeBatch')
+      }
     }
   }
 
   async evaluate(request: JudgeRequest, config: ClassifierJudgeConfig): Promise<ClassifierJudgeResult> {
-    let attempts = 0
-    let escalated = false
-    let hadUnavailable = false
-    let lastResponse: ClassifierJudgeResponse | null = null
-    let lastAdapter: string | null = null
+    const results = await this.evaluateBatch([request], [config])
+    return results[0]!
+  }
 
-    for (let index = 0; index < this.adapters.length; index += 1) {
-      const adapter = this.adapters[index]!
-      attempts += 1
-      let rawResponse: ClassifierJudgeResponse | ClassifierJudgeResponseInit
-      try {
-        rawResponse = await adapter.judge(request)
-      } catch (error) {
-        if (error instanceof JudgeUnavailableError) {
-          hadUnavailable = true
+  async evaluateBatch(
+    requests: JudgeRequest[],
+    configs: ClassifierJudgeConfig[],
+  ): Promise<ClassifierJudgeResult[]> {
+    if (requests.length !== configs.length) {
+      throw new Error('classifier batch requests and configs must have the same length')
+    }
+    if (new Set(requests.map((request) => request.caseId)).size !== requests.length) {
+      throw new Error('classifier batch request case IDs must be unique')
+    }
+    if (requests.length === 0) return []
+
+    const states = requests.map((request, index) => ({
+      request,
+      config: configs[index]!,
+      attempts: 0,
+      escalated: false,
+      hadUnavailable: false,
+      lastResponse: null as ClassifierJudgeResponse | null,
+      lastAdapter: null as string | null,
+      result: undefined as ClassifierJudgeResult | undefined,
+    }))
+
+    for (const adapter of this.adapters) {
+      const pending = states.filter((state) => state.result === undefined)
+      if (pending.length === 0) break
+
+      if (isBatchJudgeAdapter(adapter)) {
+        pending.forEach((state) => { state.attempts += 1 })
+        let rawResponse: ClassifierJudgeBatchResponse | ClassifierJudgeBatchResponseInit
+        try {
+          rawResponse = await adapter.judgeBatch(pending.map((state) => state.request))
+        } catch (error) {
+          if (!(error instanceof JudgeUnavailableError)) throw error
+          pending.forEach((state) => { state.hadUnavailable = true })
           continue
         }
-        throw error
+        let responseMap: Map<string, ClassifierJudgeResponse>
+        try {
+          responseMap = classifierBatchResponseMap(rawResponse, new Set(pending.map((state) => state.request.caseId)))
+        } catch {
+          pending.forEach((state) => { state.hadUnavailable = true })
+          continue
+        }
+        pending.forEach((state) => {
+          applyClassifierResponse(state, responseMap.get(state.request.caseId)!, adapter.name)
+        })
+        continue
       }
 
-      const response = ClassifierJudgeResponse.from(rawResponse)
-      lastResponse = response
-      lastAdapter = adapter.name
+      const singleAdapter = adapter as JudgeAdapter
+      for (const state of pending) {
+        state.attempts += 1
+        let rawResponse: ClassifierJudgeResponse | ClassifierJudgeResponseInit
+        try {
+          rawResponse = await singleAdapter.judge(state.request)
+        } catch (error) {
+          if (!(error instanceof JudgeUnavailableError)) throw error
+          state.hadUnavailable = true
+          continue
+        }
+        applyClassifierResponse(state, ClassifierJudgeResponse.from(rawResponse), adapter.name)
+      }
+    }
 
-      // Equality is decisive: confidence at the configured threshold is accepted.
-      if (response.confidence >= config.confidenceThreshold) {
-        return result({
-          label: response.label,
-          confidence: response.confidence,
-          confidenceThreshold: config.confidenceThreshold,
-          action: escalated ? 'escalate' : response.label,
-          availability: 'available',
-          passed: response.label === 'pass',
-          attempts,
-          adapter: lastAdapter,
-          escalated,
-          flags: hadUnavailable ? ['judge_unavailable'] : [],
+    for (const state of states) {
+      if (state.result !== undefined) continue
+      if (state.lastResponse !== null) {
+        state.result = lowConfidenceResult(
+          state.lastResponse,
+          state.config,
+          state.config.onEscalationExhausted,
+          state.attempts,
+          state.lastAdapter,
+          state.escalated,
+          state.hadUnavailable,
+        )
+      } else {
+        const action = state.config.onUnavailable
+        state.result = result({
+          label: null,
+          confidence: null,
+          confidenceThreshold: state.config.confidenceThreshold,
+          action,
+          availability: 'unavailable',
+          passed: action === 'pass_with_flag',
+          attempts: state.attempts,
+          adapter: null,
+          escalated: state.escalated,
+          flags: ['judge_unavailable'],
         })
       }
-
-      if (config.onLowConfidence !== 'escalate') {
-        return lowConfidenceResult(
-          response,
-          config,
-          config.onLowConfidence,
-          attempts,
-          lastAdapter,
-          escalated,
-          hadUnavailable,
-        )
-      }
-      escalated = true
     }
+    return states.map((state) => state.result!)
+  }
+}
 
-    if (lastResponse !== null) {
-      return lowConfidenceResult(
-        lastResponse,
-        config,
-        config.onEscalationExhausted,
-        attempts,
-        lastAdapter,
-        escalated,
-        hadUnavailable,
-      )
+function isBatchJudgeAdapter(adapter: ClassifierJudgeAdapter): adapter is BatchJudgeAdapter {
+  return typeof (adapter as BatchJudgeAdapter).judgeBatch === 'function'
+}
+
+function classifierBatchResponseMap(
+  raw: ClassifierJudgeBatchResponse | ClassifierJudgeBatchResponseInit,
+  expectedCaseIds: Set<string>,
+): Map<string, ClassifierJudgeResponse> {
+  const batch = ClassifierJudgeBatchResponse.from(raw)
+  const responseMap = new Map<string, ClassifierJudgeResponse>()
+  for (const item of batch.results) {
+    if (!expectedCaseIds.has(item.caseId) || responseMap.has(item.caseId)) {
+      throw new Error('classifier batch response case IDs do not match requests')
     }
+    responseMap.set(item.caseId, item.response)
+  }
+  if (responseMap.size !== expectedCaseIds.size) {
+    throw new Error('classifier batch response case IDs do not match requests')
+  }
+  return responseMap
+}
 
-    const action = config.onUnavailable
-    return result({
-      label: null,
-      confidence: null,
-      confidenceThreshold: config.confidenceThreshold,
-      action,
-      availability: 'unavailable',
-      passed: action === 'pass_with_flag',
-      attempts,
-      adapter: null,
-      escalated,
-      flags: ['judge_unavailable'],
+function applyClassifierResponse(
+  state: {
+    config: ClassifierJudgeConfig
+    attempts: number
+    escalated: boolean
+    hadUnavailable: boolean
+    lastResponse: ClassifierJudgeResponse | null
+    lastAdapter: string | null
+    result: ClassifierJudgeResult | undefined
+  },
+  response: ClassifierJudgeResponse,
+  adapter: string,
+): void {
+  state.lastResponse = response
+  state.lastAdapter = adapter
+  if (response.confidence >= state.config.confidenceThreshold) {
+    state.result = result({
+      label: response.label,
+      confidence: response.confidence,
+      confidenceThreshold: state.config.confidenceThreshold,
+      action: state.escalated ? 'escalate' : response.label,
+      availability: 'available',
+      passed: response.label === 'pass',
+      attempts: state.attempts,
+      adapter,
+      escalated: state.escalated,
+      flags: state.hadUnavailable ? ['judge_unavailable'] : [],
     })
+  } else if (state.config.onLowConfidence !== 'escalate') {
+    state.result = lowConfidenceResult(
+      response,
+      state.config,
+      state.config.onLowConfidence,
+      state.attempts,
+      adapter,
+      state.escalated,
+      state.hadUnavailable,
+    )
+  } else {
+    state.escalated = true
   }
 }
 
