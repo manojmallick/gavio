@@ -2,7 +2,7 @@
 
 > Since v1.4.0: `F-EVAL-01` and `F-EVAL-02`. Since v2.1.0: `F-EVAL-03`.
 > Since v2.2.0: `F-EVAL-04`. Since v2.4.0: `F-EVAL-05`.
-> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`) and `F-EVAL-07` (classifier fallback).
+> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), and `F-EVAL-10` (batch classifier judge).
 
 The Prompt Registry stores versioned chat templates and renders them into Gavio
 messages with `PromptLineage` attached. Eval suites run deterministic cases
@@ -256,6 +256,22 @@ one score check alongside deterministic assertions. See
 `spec/ClassifierJudge.schema.json` and
 `spec/ClassifierJudgeVectors.schema.json` plus
 `test-vectors/prompts/classifier-judge.json` for the shared contract.
+
+## Batched Classifier Judge (F-EVAL-10 preview)
+
+`EvalSuite` gathers classifier requests for a suite before invoking a
+batch-capable adapter. Python adapters implement `judge_batch(requests)`;
+JavaScript and Java adapters implement `judgeBatch(requests)`. Each response
+includes a `caseId`, so the adapter may return results in any order. The SDK
+requires exactly one result per requested case. Missing, duplicate, or
+unexpected IDs mark the batch adapter unavailable and use the next fallback.
+Only low-confidence cases continue to another tier. Existing single-request
+adapters remain supported and are called once per case.
+
+The response contract is in `spec/ClassifierJudgeBatchResponse.schema.json`,
+with shared vectors in `test-vectors/prompts/classifier-judge-batch.json`.
+`benchmarks/eval-judge-batch/README.md` publishes adapter-call and fixed-delay
+latency comparisons; it does not estimate provider token billing.
 
 Shared vectors live in `test-vectors/prompts/registry-evals.json`,
 `test-vectors/prompts/registry-v2.json`, and

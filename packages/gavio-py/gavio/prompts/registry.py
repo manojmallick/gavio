@@ -564,7 +564,11 @@ class EvalSuite:
         *,
         judge: ClassifierJudge | None = None,
     ) -> EvalReport:
-        results = []
+        prepared: list[
+            tuple[EvalCase, RenderedPrompt, str, tuple[EvalAssertionResult, ...], int | None]
+        ] = []
+        judge_requests: list[JudgeRequest] = []
+        judge_configs: list[ClassifierJudgeConfig] = []
         for case in self.cases:
             rendered = registry.render(
                 case.template_id,
@@ -578,10 +582,10 @@ class EvalSuite:
                 else output_or_awaitable
             )
             assertion_results = tuple(assertion.check(str(output)) for assertion in case.assertions)
-            judge_result = None
+            judge_index = None
             if case.judge is not None:
-                active_judge = judge if judge is not None else ClassifierJudge()
-                judge_result = await active_judge.evaluate(
+                judge_index = len(judge_requests)
+                judge_requests.append(
                     JudgeRequest(
                         case_id=case.id,
                         template_id=case.template_id,
@@ -589,9 +593,19 @@ class EvalSuite:
                         messages=tuple(dict(message) for message in rendered.messages),
                         criteria=case.judge.criteria,
                         response=str(output),
-                    ),
-                    case.judge,
+                    )
                 )
+                judge_configs.append(case.judge)
+            prepared.append((case, rendered, str(output), assertion_results, judge_index))
+
+        judge_results: list[ClassifierJudgeResult] = []
+        if judge_requests:
+            active_judge = judge if judge is not None else ClassifierJudge()
+            judge_results = await active_judge.evaluate_batch(judge_requests, judge_configs)
+
+        results = []
+        for case, rendered, output, assertion_results, judge_index in prepared:
+            judge_result = judge_results[judge_index] if judge_index is not None else None
             passed_assertions = sum(1 for result in assertion_results if result.passed)
             passed = all(result.passed for result in assertion_results) and (
                 judge_result is None or judge_result.passed
@@ -612,7 +626,7 @@ class EvalSuite:
                     template_version=rendered.lineage.template_version or "",
                     passed=passed,
                     score=score,
-                    output_hash=hashlib.sha256(str(output).encode("utf-8")).hexdigest(),
+                    output_hash=hashlib.sha256(output.encode("utf-8")).hexdigest(),
                     assertions=assertion_results,
                     lineage=rendered.lineage,
                     triage=case.triage if not passed else None,

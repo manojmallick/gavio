@@ -1,22 +1,27 @@
 package io.gavio.prompts;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 
-/** Ordered classifier adapters with unavailable-backend fallback and confidence escalation. */
+/** Ordered classifier adapters with batching, unavailable-backend fallback, and confidence escalation. */
 public final class ClassifierJudge {
 
-    private final List<JudgeAdapter> adapters;
+    private final List<ClassifierJudgeAdapter> adapters;
 
-    public ClassifierJudge(List<JudgeAdapter> adapters) {
+    public ClassifierJudge(List<? extends ClassifierJudgeAdapter> adapters) {
         this.adapters = adapters == null ? List.of() : List.copyOf(adapters);
         validateAdapterNames(this.adapters);
     }
 
     public ClassifierJudge(JudgeAdapter primary, List<JudgeAdapter> fallbacks) {
-        java.util.ArrayList<JudgeAdapter> ordered = new java.util.ArrayList<>();
+        List<ClassifierJudgeAdapter> ordered = new ArrayList<>();
         if (primary != null) {
             ordered.add(primary);
         }
@@ -29,31 +34,218 @@ public final class ClassifierJudge {
 
     public CompletableFuture<ClassifierJudgeResult> evaluate(
             JudgeRequest request, ClassifierJudgeConfig config) {
-        return attempt(0, 0, false, false, null, null, request, config);
+        return evaluateBatch(List.of(request), List.of(config)).thenApply(results -> results.get(0));
     }
 
-    private CompletableFuture<ClassifierJudgeResult> attempt(
-            int index,
-            int attempts,
-            boolean escalated,
-            boolean hadUnavailable,
-            ClassifierJudgeResponse lastResponse,
-            String lastAdapter,
-            JudgeRequest request,
-            ClassifierJudgeConfig config) {
-        if (index >= adapters.size()) {
+    /** Evaluate suite classifier cases together, using one call for each batch-capable adapter tier. */
+    public CompletableFuture<List<ClassifierJudgeResult>> evaluateBatch(
+            List<JudgeRequest> requests, List<ClassifierJudgeConfig> configs) {
+        if (requests.size() != configs.size()) {
+            return CompletableFuture.failedFuture(
+                    new IllegalArgumentException("classifier batch requests and configs must have the same length"));
+        }
+        Set<String> caseIds = new HashSet<>();
+        for (JudgeRequest request : requests) {
+            if (!caseIds.add(request.caseId())) {
+                return CompletableFuture.failedFuture(
+                        new IllegalArgumentException("classifier batch request case IDs must be unique"));
+            }
+        }
+        if (requests.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        List<JudgeState> states = new ArrayList<>();
+        for (int i = 0; i < requests.size(); i++) {
+            states.add(new JudgeState(requests.get(i), configs.get(i)));
+        }
+        return evaluateAdapter(0, states).thenApply(ignored -> states.stream().map(JudgeState::finish).toList());
+    }
+
+    private CompletableFuture<Void> evaluateAdapter(int index, List<JudgeState> states) {
+        List<JudgeState> pending = states.stream().filter(state -> state.result == null).toList();
+        if (pending.isEmpty() || index >= adapters.size()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        ClassifierJudgeAdapter adapter = adapters.get(index);
+        if (adapter instanceof BatchJudgeAdapter batchAdapter) {
+            pending.forEach(state -> state.attempts++);
+            CompletableFuture<ClassifierJudgeBatchResponse> call;
+            try {
+                call = batchAdapter.judgeBatch(pending.stream().map(state -> state.request).toList());
+            } catch (Throwable error) {
+                return handleBatchFailure(error, index, pending, states);
+            }
+            if (call == null) {
+                return CompletableFuture.failedFuture(new IllegalStateException("judge adapter returned a null future"));
+            }
+            return call.handle((response, error) -> new BatchOutcome(response, error)).thenCompose(outcome -> {
+                if (outcome.error() != null) {
+                    return handleBatchFailure(unwrap(outcome.error()), index, pending, states);
+                }
+                Map<String, ClassifierJudgeResponse> byCase;
+                try {
+                    byCase = responseMap(outcome.response(), pending);
+                } catch (IllegalArgumentException error) {
+                    pending.forEach(state -> state.hadUnavailable = true);
+                    return evaluateAdapter(index + 1, states);
+                }
+                for (JudgeState state : pending) {
+                    state.apply(byCase.get(state.request.caseId()), adapter.name());
+                }
+                return evaluateAdapter(index + 1, states);
+            });
+        }
+        if (adapter instanceof JudgeAdapter singleAdapter) {
+            return evaluateSingleAdapter(singleAdapter, pending, 0).thenCompose(ignored -> evaluateAdapter(index + 1, states));
+        }
+        return CompletableFuture.failedFuture(new IllegalArgumentException("unsupported classifier judge adapter"));
+    }
+
+    private CompletableFuture<Void> handleBatchFailure(
+            Throwable error, int index, List<JudgeState> pending, List<JudgeState> states) {
+        Throwable cause = unwrap(error);
+        if (!(cause instanceof JudgeUnavailableException)) {
+            return CompletableFuture.failedFuture(cause);
+        }
+        pending.forEach(state -> state.hadUnavailable = true);
+        return evaluateAdapter(index + 1, states);
+    }
+
+    private CompletableFuture<Void> evaluateSingleAdapter(
+            JudgeAdapter adapter, List<JudgeState> pending, int position) {
+        if (position >= pending.size()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        JudgeState state = pending.get(position);
+        state.attempts++;
+        CompletableFuture<ClassifierJudgeResponse> call;
+        try {
+            call = adapter.judge(state.request);
+        } catch (Throwable error) {
+            return handleSingleFailure(error, adapter, state, pending, position);
+        }
+        if (call == null) {
+            return CompletableFuture.failedFuture(new IllegalStateException("judge adapter returned a null future"));
+        }
+        return call.handle((response, error) -> new SingleOutcome(response, error)).thenCompose(outcome -> {
+            if (outcome.error() != null) {
+                return handleSingleFailure(unwrap(outcome.error()), adapter, state, pending, position);
+            }
+            if (outcome.response() == null) {
+                return CompletableFuture.failedFuture(new IllegalStateException("judge adapter returned null"));
+            }
+            state.apply(outcome.response(), adapter.name());
+            return evaluateSingleAdapter(adapter, pending, position + 1);
+        });
+    }
+
+    private CompletableFuture<Void> handleSingleFailure(
+            Throwable error, JudgeAdapter adapter, JudgeState state, List<JudgeState> pending, int position) {
+        Throwable cause = unwrap(error);
+        if (!(cause instanceof JudgeUnavailableException)) {
+            return CompletableFuture.failedFuture(cause);
+        }
+        state.hadUnavailable = true;
+        return evaluateSingleAdapter(adapter, pending, position + 1);
+    }
+
+    private static Map<String, ClassifierJudgeResponse> responseMap(
+            ClassifierJudgeBatchResponse response, List<JudgeState> pending) {
+        if (response == null) {
+            throw new IllegalArgumentException("classifier batch response is required");
+        }
+        Set<String> expected = new HashSet<>();
+        pending.forEach(state -> expected.add(state.request.caseId()));
+        Map<String, ClassifierJudgeResponse> byCase = new HashMap<>();
+        for (ClassifierJudgeBatchResult result : response.results()) {
+            if (!expected.contains(result.caseId()) || byCase.putIfAbsent(result.caseId(), result.response()) != null) {
+                throw new IllegalArgumentException("classifier batch response case IDs do not match requests");
+            }
+        }
+        if (!byCase.keySet().equals(expected)) {
+            throw new IllegalArgumentException("classifier batch response case IDs do not match requests");
+        }
+        return byCase;
+    }
+
+    private static Throwable unwrap(Throwable error) {
+        Throwable current = error;
+        while ((current instanceof CompletionException || current instanceof ExecutionException)
+                && current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current;
+    }
+
+    private static void validateAdapterNames(List<ClassifierJudgeAdapter> adapters) {
+        for (ClassifierJudgeAdapter adapter : adapters) {
+            if (adapter.name() == null || adapter.name().isBlank()) {
+                throw new IllegalArgumentException("judge adapters require a non-empty name");
+            }
+            if (!(adapter instanceof JudgeAdapter) && !(adapter instanceof BatchJudgeAdapter)) {
+                throw new IllegalArgumentException("judge adapters require judge or judgeBatch");
+            }
+        }
+    }
+
+    private record BatchOutcome(ClassifierJudgeBatchResponse response, Throwable error) {}
+
+    private record SingleOutcome(ClassifierJudgeResponse response, Throwable error) {}
+
+    private static final class JudgeState {
+        private final JudgeRequest request;
+        private final ClassifierJudgeConfig config;
+        private int attempts;
+        private boolean escalated;
+        private boolean hadUnavailable;
+        private ClassifierJudgeResponse lastResponse;
+        private String lastAdapter;
+        private ClassifierJudgeResult result;
+
+        private JudgeState(JudgeRequest request, ClassifierJudgeConfig config) {
+            this.request = request;
+            this.config = config;
+        }
+
+        private void apply(ClassifierJudgeResponse response, String adapter) {
+            lastResponse = response;
+            lastAdapter = adapter;
+            if (response.confidence() >= config.confidenceThreshold()) {
+                result = new ClassifierJudgeResult(
+                        response.label(),
+                        response.confidence(),
+                        config.confidenceThreshold(),
+                        escalated ? "escalate" : response.label(),
+                        "available",
+                        "pass".equals(response.label()),
+                        attempts,
+                        adapter,
+                        escalated,
+                        hadUnavailable ? List.of("judge_unavailable") : List.of());
+            } else if (!"escalate".equals(config.onLowConfidence())) {
+                result = lowConfidence(
+                        response, config, config.onLowConfidence(), attempts, adapter, escalated, hadUnavailable);
+            } else {
+                escalated = true;
+            }
+        }
+
+        private ClassifierJudgeResult finish() {
+            if (result != null) {
+                return result;
+            }
             if (lastResponse != null) {
-                return CompletableFuture.completedFuture(lowConfidence(
+                return lowConfidence(
                         lastResponse,
                         config,
                         config.onEscalationExhausted(),
                         attempts,
                         lastAdapter,
                         escalated,
-                        hadUnavailable));
+                        hadUnavailable);
             }
             String action = config.onUnavailable();
-            return CompletableFuture.completedFuture(new ClassifierJudgeResult(
+            return new ClassifierJudgeResult(
                     null,
                     null,
                     config.confidenceThreshold(),
@@ -63,84 +255,8 @@ public final class ClassifierJudge {
                     attempts,
                     null,
                     escalated,
-                    List.of("judge_unavailable")));
+                    List.of("judge_unavailable"));
         }
-
-        JudgeAdapter adapter = adapters.get(index);
-        CompletableFuture<ClassifierJudgeResponse> call;
-        try {
-            call = adapter.judge(request);
-        } catch (Throwable error) {
-            return handleFailure(
-                    error, index, attempts + 1, escalated, hadUnavailable, lastResponse, lastAdapter, request, config);
-        }
-        if (call == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException("judge adapter returned a null future"));
-        }
-
-        return call.handle((response, error) -> new Outcome(response, error)).thenCompose(outcome -> {
-            if (outcome.error() != null) {
-                return handleFailure(
-                        outcome.error(),
-                        index,
-                        attempts + 1,
-                        escalated,
-                        hadUnavailable,
-                        lastResponse,
-                        lastAdapter,
-                        request,
-                        config);
-            }
-            if (outcome.response() == null) {
-                return CompletableFuture.failedFuture(new IllegalStateException("judge adapter returned null"));
-            }
-
-            ClassifierJudgeResponse response = outcome.response();
-            String name = adapter.name();
-            int nextAttempts = attempts + 1;
-            if (response.confidence() >= config.confidenceThreshold()) {
-                return CompletableFuture.completedFuture(new ClassifierJudgeResult(
-                        response.label(),
-                        response.confidence(),
-                        config.confidenceThreshold(),
-                        escalated ? "escalate" : response.label(),
-                        "available",
-                        "pass".equals(response.label()),
-                        nextAttempts,
-                        name,
-                        escalated,
-                        hadUnavailable ? List.of("judge_unavailable") : List.of()));
-            }
-
-            if (!"escalate".equals(config.onLowConfidence())) {
-                return CompletableFuture.completedFuture(lowConfidence(
-                        response,
-                        config,
-                        config.onLowConfidence(),
-                        nextAttempts,
-                        name,
-                        escalated,
-                        hadUnavailable));
-            }
-            return attempt(index + 1, nextAttempts, true, hadUnavailable, response, name, request, config);
-        });
-    }
-
-    private CompletableFuture<ClassifierJudgeResult> handleFailure(
-            Throwable error,
-            int index,
-            int attempts,
-            boolean escalated,
-            boolean hadUnavailable,
-            ClassifierJudgeResponse lastResponse,
-            String lastAdapter,
-            JudgeRequest request,
-            ClassifierJudgeConfig config) {
-        Throwable cause = unwrap(error);
-        if (cause instanceof JudgeUnavailableException) {
-            return attempt(index + 1, attempts, escalated, true, lastResponse, lastAdapter, request, config);
-        }
-        return CompletableFuture.failedFuture(cause);
     }
 
     private static ClassifierJudgeResult lowConfidence(
@@ -163,23 +279,4 @@ public final class ClassifierJudge {
                 escalated,
                 hadUnavailable ? List.of("low_confidence", "judge_unavailable") : List.of("low_confidence"));
     }
-
-    private static Throwable unwrap(Throwable error) {
-        Throwable current = error;
-        while ((current instanceof CompletionException || current instanceof ExecutionException)
-                && current.getCause() != null) {
-            current = current.getCause();
-        }
-        return current;
-    }
-
-    private static void validateAdapterNames(List<JudgeAdapter> adapters) {
-        for (JudgeAdapter adapter : adapters) {
-            if (adapter.name() == null || adapter.name().isBlank()) {
-                throw new IllegalArgumentException("judge adapters require a non-empty name");
-            }
-        }
-    }
-
-    private record Outcome(ClassifierJudgeResponse response, Throwable error) {}
 }
