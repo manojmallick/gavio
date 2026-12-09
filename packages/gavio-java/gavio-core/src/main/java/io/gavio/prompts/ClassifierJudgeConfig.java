@@ -9,7 +9,8 @@ public record ClassifierJudgeConfig(
         double confidenceThreshold,
         String onLowConfidence,
         String onUnavailable,
-        String onEscalationExhausted) {
+        String onEscalationExhausted,
+        String rubricVersion) {
 
     public ClassifierJudgeConfig {
         if (criteria == null || criteria.isBlank()) {
@@ -27,10 +28,22 @@ public record ClassifierJudgeConfig(
         if (!oneOf(onEscalationExhausted, "fail", "pass_with_flag")) {
             throw new IllegalArgumentException("onEscalationExhausted must be fail or pass_with_flag");
         }
+        if (rubricVersion != null && rubricVersion.isBlank()) {
+            throw new IllegalArgumentException("rubricVersion must not be empty");
+        }
+    }
+
+    public ClassifierJudgeConfig(
+            String criteria,
+            double confidenceThreshold,
+            String onLowConfidence,
+            String onUnavailable,
+            String onEscalationExhausted) {
+        this(criteria, confidenceThreshold, onLowConfidence, onUnavailable, onEscalationExhausted, null);
     }
 
     public ClassifierJudgeConfig(String criteria) {
-        this(criteria, 0.8, "fail", "fail", "fail");
+        this(criteria, 0.8, "fail", "fail", "fail", null);
     }
 
     public static ClassifierJudgeConfig fromMap(Map<String, Object> data) {
@@ -42,13 +55,18 @@ public record ClassifierJudgeConfig(
         if (!(rawCriteria instanceof String criteria)) {
             throw new IllegalArgumentException("classifier judge criteria must be a string");
         }
+        Object rawRubricVersion = data.getOrDefault("rubricVersion", data.get("rubric_version"));
+        if (rawRubricVersion != null && !(rawRubricVersion instanceof String)) {
+            throw new IllegalArgumentException("rubricVersion must be a string");
+        }
         return new ClassifierJudgeConfig(
                 criteria,
                 number(data.getOrDefault("confidenceThreshold", data.getOrDefault("confidence_threshold", 0.8))),
                 string(data.getOrDefault("onLowConfidence", data.getOrDefault("on_low_confidence", "fail"))),
                 string(data.getOrDefault("onUnavailable", data.getOrDefault("on_unavailable", "fail"))),
                 string(data.getOrDefault(
-                        "onEscalationExhausted", data.getOrDefault("on_escalation_exhausted", "fail"))));
+                        "onEscalationExhausted", data.getOrDefault("on_escalation_exhausted", "fail"))),
+                (String) rawRubricVersion);
     }
 
     public Map<String, Object> toMap() {
@@ -59,6 +77,9 @@ public record ClassifierJudgeConfig(
         out.put("onLowConfidence", onLowConfidence);
         out.put("onUnavailable", onUnavailable);
         out.put("onEscalationExhausted", onEscalationExhausted);
+        if (rubricVersion != null) {
+            out.put("rubricVersion", rubricVersion);
+        }
         return out;
     }
 

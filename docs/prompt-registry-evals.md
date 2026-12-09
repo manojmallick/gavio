@@ -1,7 +1,7 @@
 # Prompt Registry + Evals
 
 > Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0
-> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), and `F-EVAL-10` (batch classifier judge).
+> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), `F-EVAL-10` (batch classifier judge), and `F-EVAL-11` (judge result cache).
 
 The Prompt Registry stores versioned chat templates and renders them into
 provider-agnostic Gavio messages. Rendering attaches the existing
@@ -428,6 +428,29 @@ metadata and output hashes. See the
 and the [reproducible benchmark](../benchmarks/eval-judge-batch/README.md).
 The benchmark compares adapter calls and fixed-delay latency; it does not
 model provider token billing.
+
+## Classifier Judge Cache (F-EVAL-11 preview)
+
+`ClassifierJudge` keeps an in-memory cache with no default entry limit.
+Reuse the same judge across suite runs to get cache hits, or pass a shared
+`ClassifierJudgeCache` implementation when constructing multiple judges.
+`InMemoryClassifierJudgeCache` accepts an optional maximum capacity for
+long-lived processes. `clear_cache()` (Python) or `clearCache()` (JavaScript
+and Java) clears the configured cache.
+
+The versioned SHA-256 key covers the case ID, template ID and version, rendered
+messages, generated response, request criteria, rubric criteria and optional
+`rubricVersion`, adapter names and modes in fallback order, and classifier
+policy. When `rubricVersion` is omitted, rubric criteria contributes its own
+SHA-256 version. Cache keys contain only the digest; cache values contain
+metadata-only judge results. Adapter names are part of the cache identity, so
+change a name when its model or configuration changes. Cache only stores
+completed available verdicts without unavailable fallback flags. Batch
+adapters receive cache misses only; a fully cached suite makes zero judge
+adapter calls. Clear the cache to force fresh judgments.
+
+See the [cache key schema](../spec/ClassifierJudgeCacheKey.schema.json) and
+[shared key vector](../test-vectors/prompts/classifier-judge-cache-key.json).
 
 ## Shared Contract
 
