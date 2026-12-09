@@ -9,6 +9,8 @@ serialise to shapes valid against these schemas.
 | [`GavioRequest.schema.json`](./GavioRequest.schema.json) | The provider-agnostic request |
 | [`GavioResponse.schema.json`](./GavioResponse.schema.json) | The enriched response |
 | [`AuditRecord.schema.json`](./AuditRecord.schema.json) | The per-request audit entry (hashes only) |
+| [`ClassifierJudgeAudit.schema.json`](./ClassifierJudgeAudit.schema.json) | Metadata-only classifier verdict embedded in a hash-chained audit record |
+| [`EvalJudgeEvidence.schema.json`](./EvalJudgeEvidence.schema.json) | Recorded-fixture agreement and cost evidence for v3.3 judge tiers |
 | [`GavioRuntimeEvent.schema.json`](./GavioRuntimeEvent.schema.json) | The public runtime event/export envelope |
 | [`GavioOtelSpan.schema.json`](./GavioOtelSpan.schema.json) | OpenTelemetry-style span JSON produced from runtime events |
 | [`PromptTemplate.schema.json`](./PromptTemplate.schema.json) | Versioned prompt template registered in the Prompt Registry |

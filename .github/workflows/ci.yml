@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, "codex/**"]
 
 jobs:
   stable-release-gate:
@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: "22"
       - name: Tests for the checks
-        run: node --test scripts/check-docs-truth.test.mjs scripts/gen-benchmark-results.test.mjs scripts/gen-inspector-docs.test.mjs
+        run: node --test scripts/check-docs-truth.test.mjs scripts/gen-benchmark-results.test.mjs scripts/gen-inspector-docs.test.mjs benchmarks/eval-judge-evidence/generate.test.mjs
       - name: Docs agree with the package version and spec/
         run: node scripts/check-docs-truth.mjs
       - name: benchmarks/RESULTS.md matches benchmarks/latest.json

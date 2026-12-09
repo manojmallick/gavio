@@ -32,7 +32,8 @@ public record ClassifierRubric(
                 onLowConfidence,
                 onUnavailable,
                 onEscalationExhausted,
-                version);
+                version,
+                id);
     }
 
     public ClassifierRubric(
@@ -47,7 +48,8 @@ public record ClassifierRubric(
                 onLowConfidence,
                 onUnavailable,
                 onEscalationExhausted,
-                version);
+                version,
+                id);
     }
 
     @SuppressWarnings("unchecked")

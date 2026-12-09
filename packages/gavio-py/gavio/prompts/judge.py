@@ -39,6 +39,7 @@ class ClassifierJudgeConfig:
     on_unavailable: ClassifierFallbackAction = "fail"
     on_escalation_exhausted: ClassifierFallbackAction = "fail"
     rubric_version: str | None = None
+    rubric_id: str | None = None
 
     def __post_init__(self) -> None:
         if not self.criteria.strip():
@@ -57,6 +58,8 @@ class ClassifierJudgeConfig:
             raise ValueError("onEscalationExhausted must be fail or pass_with_flag")
         if self.rubric_version is not None and not self.rubric_version.strip():
             raise ValueError("rubricVersion must not be empty")
+        if self.rubric_id is not None and not self.rubric_id.strip():
+            raise ValueError("rubricId must not be empty")
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ClassifierJudgeConfig:
@@ -71,6 +74,9 @@ class ClassifierJudgeConfig:
         rubric_version = data.get("rubricVersion", data.get("rubric_version"))
         if rubric_version is not None and not isinstance(rubric_version, str):
             raise ValueError("rubricVersion must be a string")
+        rubric_id = data.get("rubricId", data.get("rubric_id"))
+        if rubric_id is not None and not isinstance(rubric_id, str):
+            raise ValueError("rubricId must be a string")
         return cls(
             criteria=criteria,
             confidence_threshold=float(threshold),
@@ -85,6 +91,7 @@ class ClassifierJudgeConfig:
                 data.get("on_escalation_exhausted", "fail"),
             )),  # type: ignore[arg-type]
             rubric_version=rubric_version,
+            rubric_id=rubric_id,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -98,6 +105,8 @@ class ClassifierJudgeConfig:
         }
         if self.rubric_version is not None:
             data["rubricVersion"] = self.rubric_version
+        if self.rubric_id is not None:
+            data["rubricId"] = self.rubric_id
         return data
 
 
@@ -275,6 +284,33 @@ class ClassifierJudgeResult:
         }
 
 
+@dataclass(frozen=True)
+class ClassifierJudgeAuditEntry:
+    """Hash references plus metadata only; prompt and response content are never retained."""
+
+    case_id: str
+    rubric_id: str | None
+    rubric_version: str | None
+    prompt_hash: str
+    response_hash: str
+    result: ClassifierJudgeResult
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schemaVersion": "gavio.classifier-judge-audit.v1",
+            "caseId": self.case_id,
+            "rubricId": self.rubric_id,
+            "rubricVersion": self.rubric_version,
+            "result": self.result.to_dict(),
+        }
+
+
+class ClassifierJudgeAuditSink(Protocol):
+    """Receives completed classifier decisions for metadata-only audit storage."""
+
+    async def record_judge_verdict(self, entry: ClassifierJudgeAuditEntry) -> None: ...
+
+
 class ClassifierJudgeCache(Protocol):
     """Store metadata-only classifier results under opaque cache keys."""
 
@@ -449,6 +485,7 @@ class ClassifierRubric:
             on_unavailable=self.on_unavailable,
             on_escalation_exhausted=self.on_escalation_exhausted,
             rubric_version=self.version,
+            rubric_id=self.id,
         )
 
     @classmethod
@@ -576,9 +613,11 @@ class ClassifierJudge:
         adapters: Iterable[ClassifierJudgeAdapter] = (),
         *,
         cache: ClassifierJudgeCache | None = None,
+        audit_sink: ClassifierJudgeAuditSink | None = None,
     ) -> None:
         self.adapters = tuple(adapters)
         self.cache = cache if cache is not None else InMemoryClassifierJudgeCache()
+        self.audit_sink = audit_sink
         for adapter in self.adapters:
             name = getattr(adapter, "name", None)
             if not isinstance(name, str) or not name.strip():
@@ -749,6 +788,23 @@ class ClassifierJudge:
                     )
             if state.result is not None and _cacheable_result(state.result):
                 self.cache.set(state.cache_key, state.result)
+        if self.audit_sink is not None:
+            for state in states:
+                assert state.result is not None
+                await self.audit_sink.record_judge_verdict(
+                    ClassifierJudgeAuditEntry(
+                        case_id=state.request.case_id,
+                        rubric_id=state.config.rubric_id,
+                        rubric_version=state.config.rubric_version,
+                        prompt_hash=hashlib.sha256(
+                            _canonical_json(state.request.to_dict()).encode("utf-8")
+                        ).hexdigest(),
+                        response_hash=hashlib.sha256(
+                            _canonical_json(state.result.to_dict()).encode("utf-8")
+                        ).hexdigest(),
+                        result=state.result,
+                    )
+                )
         return [state.result for state in states if state.result is not None]
 
 

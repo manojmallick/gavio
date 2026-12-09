@@ -262,6 +262,42 @@ def test_audit_schema_accepts_tool_name_and_hash_only() -> None:
     assert not audit.is_valid(record)
 
 
+def test_audit_schema_accepts_only_metadata_for_classifier_judge_verdicts() -> None:
+    audit = _validators()("AuditRecord")
+    record = {
+        "traceId": "judge-trace",
+        "provider": "classifier_judge",
+        "model": "fixture-classifier",
+        "timestampUtc": "2026-01-01T00:00:00+00:00",
+        "promptHash": "a" * 64,
+        "responseHash": "b" * 64,
+        "tokenUsage": {"promptTokens": 0, "completionTokens": 0, "totalTokens": 0},
+        "schemaVersion": "1.0",
+        "classifierJudge": {
+            "schemaVersion": "gavio.classifier-judge-audit.v1",
+            "caseId": "case-1",
+            "rubricId": "rubric-1",
+            "rubricVersion": "1.0.0",
+            "result": {
+                "schemaVersion": "gavio.classifier-judge-result.v1",
+                "label": "pass",
+                "confidence": 0.97,
+                "confidenceThreshold": 0.8,
+                "action": "pass",
+                "availability": "available",
+                "passed": True,
+                "attempts": 1,
+                "adapter": "fixture-classifier",
+                "escalated": False,
+                "flags": [],
+            },
+        },
+    }
+    audit.validate(record)
+    record["classifierJudge"]["result"]["criteria"] = "private criteria"
+    assert not audit.is_valid(record)
+
+
 # ---- types ------------------------------------------------------------------------
 
 
