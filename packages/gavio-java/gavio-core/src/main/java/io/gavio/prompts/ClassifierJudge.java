@@ -54,6 +54,46 @@ public final class ClassifierJudge {
         return evaluateBatch(List.of(request), List.of(config)).thenApply(results -> results.get(0));
     }
 
+    /** Run a rubric's labeled calibration set through this judge's adapters. */
+    public CompletableFuture<ClassifierRubricCalibrationReport> calibrate(ClassifierRubric rubric) {
+        List<JudgeRequest> requests = new ArrayList<>();
+        List<ClassifierJudgeConfig> configs = new ArrayList<>();
+        ClassifierJudgeConfig config = rubric.judgeConfig();
+        for (ClassifierRubricCalibrationCase calibrationCase : rubric.calibrationSet().cases()) {
+            requests.add(new JudgeRequest(
+                    calibrationCase.id(),
+                    rubric.id(),
+                    rubric.version(),
+                    calibrationCase.messages(),
+                    rubric.criteria(),
+                    calibrationCase.response()));
+            configs.add(config);
+        }
+        return evaluateBatch(requests, configs).thenApply(results -> {
+            List<ClassifierRubricCalibrationCaseResult> cases = new ArrayList<>();
+            for (int index = 0; index < results.size(); index++) {
+                ClassifierRubricCalibrationCase calibrationCase = rubric.calibrationSet().cases().get(index);
+                ClassifierJudgeResult result = results.get(index);
+                cases.add(new ClassifierRubricCalibrationCaseResult(
+                        calibrationCase.id(),
+                        calibrationCase.expectedLabel(),
+                        result.label(),
+                        result.confidence(),
+                        result.availability(),
+                        "available".equals(result.availability())
+                                && calibrationCase.expectedLabel().equals(result.label())
+                                && !result.flags().contains("low_confidence"),
+                        result.flags()));
+            }
+            return new ClassifierRubricCalibrationReport(
+                    rubric.id(),
+                    rubric.version(),
+                    rubric.calibrationSet().id(),
+                    rubric.calibrationSet().version(),
+                    cases);
+        });
+    }
+
     public void clearCache() {
         cache.clear();
     }

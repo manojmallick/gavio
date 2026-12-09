@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ClassifierRubric.v1.json",
+  "title": "ClassifierRubric",
+  "description": "A versioned classifier policy with labeled prompt/answer calibration cases and a metadata-only calibration report.",
+  "oneOf": [
+    { "$ref": "#/$defs/rubric" },
+    { "$ref": "#/$defs/calibrationSet" },
+    { "$ref": "#/$defs/calibrationCase" },
+    { "$ref": "#/$defs/report" }
+  ],
+  "$defs": {
+    "rubric": {
+      "type": "object",
+      "required": ["schemaVersion", "id", "version", "criteria", "calibrationSet"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.classifier-rubric.v1" },
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "criteria": { "type": "string", "minLength": 1, "description": "Judge instructions; never included in a calibration report." },
+        "confidenceThreshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.8 },
+        "onLowConfidence": { "type": "string", "enum": ["escalate", "fail", "pass_with_flag"], "default": "fail" },
+        "onUnavailable": { "type": "string", "enum": ["fail", "pass_with_flag"], "default": "fail" },
+        "onEscalationExhausted": { "type": "string", "enum": ["fail", "pass_with_flag"], "default": "fail" },
+        "calibrationSet": { "$ref": "#/$defs/calibrationSet" }
+      },
+      "additionalProperties": false
+    },
+    "calibrationSet": {
+      "type": "object",
+      "required": ["id", "version", "cases"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "cases": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/calibrationCase" },
+          "allOf": [
+            { "contains": { "properties": { "expectedLabel": { "const": "pass" } }, "required": ["expectedLabel"] } },
+            { "contains": { "properties": { "expectedLabel": { "const": "fail" } }, "required": ["expectedLabel"] } }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "calibrationCase": {
+      "type": "object",
+      "required": ["id", "messages", "response", "expectedLabel"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["role", "content"],
+            "properties": { "role": { "type": "string" }, "content": { "type": "string" } },
+            "additionalProperties": true
+          }
+        },
+        "response": { "type": "string" },
+        "expectedLabel": { "type": "string", "enum": ["pass", "fail"] }
+      },
+      "additionalProperties": false
+    },
+    "caseResult": {
+      "type": "object",
+      "required": ["id", "expectedLabel", "actualLabel", "confidence", "availability", "passed", "flags"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "expectedLabel": { "type": "string", "enum": ["pass", "fail"] },
+        "actualLabel": { "type": ["string", "null"], "enum": ["pass", "fail", null] },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "availability": { "type": "string", "enum": ["available", "unavailable"] },
+        "passed": { "type": "boolean" },
+        "flags": { "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["low_confidence", "judge_unavailable"] } }
+      },
+      "additionalProperties": false
+    },
+    "report": {
+      "type": "object",
+      "description": "Metadata only; excludes calibration prompts, candidate responses, and rubric criteria.",
+      "required": ["schemaVersion", "rubricId", "rubricVersion", "calibrationSetId", "calibrationSetVersion", "totalCases", "passedCases", "failedCases", "passed", "cases"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.classifier-rubric-calibration-report.v1" },
+        "rubricId": { "type": "string", "minLength": 1 },
+        "rubricVersion": { "type": "string", "minLength": 1 },
+        "calibrationSetId": { "type": "string", "minLength": 1 },
+        "calibrationSetVersion": { "type": "string", "minLength": 1 },
+        "totalCases": { "type": "integer", "minimum": 0 },
+        "passedCases": { "type": "integer", "minimum": 0 },
+        "failedCases": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "boolean" },
+        "cases": { "type": "array", "items": { "$ref": "#/$defs/caseResult" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}
