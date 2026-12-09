@@ -1,11 +1,15 @@
 /** Versioned classifier-judge contracts and confidence/fallback policy. */
 
+import { createHash } from 'node:crypto'
+
+import { canonicalJson } from '../canonical-json.js'
 import type { Message } from '../types.js'
 
 export const CLASSIFIER_REQUEST_SCHEMA_VERSION = 'gavio.classifier-judge-request.v1'
 export const CLASSIFIER_RESPONSE_SCHEMA_VERSION = 'gavio.classifier-judge-response.v1'
 export const CLASSIFIER_RESULT_SCHEMA_VERSION = 'gavio.classifier-judge-result.v1'
 export const CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION = 'gavio.classifier-judge-batch-response.v1'
+export const CLASSIFIER_JUDGE_CACHE_KEY_SCHEMA_VERSION = 'gavio.classifier-judge-cache-key.v1'
 
 export type ClassifierAction = 'escalate' | 'fail' | 'pass_with_flag'
 export type ClassifierFallbackAction = 'fail' | 'pass_with_flag'
@@ -18,6 +22,7 @@ export interface ClassifierJudgeConfigInit {
   onLowConfidence?: ClassifierAction
   onUnavailable?: ClassifierFallbackAction
   onEscalationExhausted?: ClassifierFallbackAction
+  rubricVersion?: string
 }
 
 export class ClassifierJudgeConfig {
@@ -27,6 +32,7 @@ export class ClassifierJudgeConfig {
   readonly onLowConfidence: ClassifierAction
   readonly onUnavailable: ClassifierFallbackAction
   readonly onEscalationExhausted: ClassifierFallbackAction
+  readonly rubricVersion: string | null
 
   constructor(init: ClassifierJudgeConfigInit) {
     if (init.type !== undefined && init.type !== 'classifier') {
@@ -51,11 +57,15 @@ export class ClassifierJudgeConfig {
     if (!['fail', 'pass_with_flag'].includes(onEscalationExhausted)) {
       throw new Error('onEscalationExhausted must be fail or pass_with_flag')
     }
+    if (init.rubricVersion !== undefined && (typeof init.rubricVersion !== 'string' || init.rubricVersion.trim().length === 0)) {
+      throw new Error('rubricVersion must be a non-empty string')
+    }
     this.criteria = init.criteria
     this.confidenceThreshold = threshold
     this.onLowConfidence = onLowConfidence
     this.onUnavailable = onUnavailable
     this.onEscalationExhausted = onEscalationExhausted
+    this.rubricVersion = init.rubricVersion ?? null
   }
 
   static from(init: ClassifierJudgeConfigInit): ClassifierJudgeConfig {
@@ -63,7 +73,7 @@ export class ClassifierJudgeConfig {
   }
 
   toJSON(): Record<string, unknown> {
-    return {
+    const data: Record<string, unknown> = {
       type: this.type,
       criteria: this.criteria,
       confidenceThreshold: this.confidenceThreshold,
@@ -71,6 +81,8 @@ export class ClassifierJudgeConfig {
       onUnavailable: this.onUnavailable,
       onEscalationExhausted: this.onEscalationExhausted,
     }
+    if (this.rubricVersion !== null) data.rubricVersion = this.rubricVersion
+    return data
   }
 }
 
@@ -244,10 +256,58 @@ export interface ClassifierJudgeResult {
   flags: string[]
 }
 
+export interface ClassifierJudgeCache {
+  get(key: string): ClassifierJudgeResult | undefined
+  set(key: string, value: ClassifierJudgeResult): void
+  clear(): void
+}
+
+/** LRU cache containing opaque hashes and judge result metadata only. */
+export class InMemoryClassifierJudgeCache implements ClassifierJudgeCache {
+  private readonly entries = new Map<string, ClassifierJudgeResult>()
+
+  constructor(readonly maxEntries: number | null = null) {
+    if (maxEntries !== null && (!Number.isInteger(maxEntries) || maxEntries < 1)) {
+      throw new Error('maxEntries must be a positive integer')
+    }
+  }
+
+  get size(): number {
+    return this.entries.size
+  }
+
+  get(key: string): ClassifierJudgeResult | undefined {
+    const value = this.entries.get(key)
+    if (value !== undefined) {
+      this.entries.delete(key)
+      this.entries.set(key, value)
+      return cloneJudgeResult(value)
+    }
+    return undefined
+  }
+
+  set(key: string, value: ClassifierJudgeResult): void {
+    this.entries.delete(key)
+    this.entries.set(key, cloneJudgeResult(value))
+    while (this.maxEntries !== null && this.entries.size > this.maxEntries) {
+      const oldest = this.entries.keys().next().value as string | undefined
+      if (oldest === undefined) break
+      this.entries.delete(oldest)
+    }
+  }
+
+  clear(): void {
+    this.entries.clear()
+  }
+}
+
 export class ClassifierJudge {
   private readonly adapters: ClassifierJudgeAdapter[]
 
-  constructor(adapters: Array<JudgeAdapter | BatchJudgeAdapter> = []) {
+  constructor(
+    adapters: Array<JudgeAdapter | BatchJudgeAdapter> = [],
+    private readonly cache: ClassifierJudgeCache = new InMemoryClassifierJudgeCache(),
+  ) {
     this.adapters = [...adapters]
     for (const adapter of this.adapters) {
       if (typeof adapter.name !== 'string' || adapter.name.trim().length === 0) {
@@ -264,6 +324,10 @@ export class ClassifierJudge {
     return results[0]!
   }
 
+  clearCache(): void {
+    this.cache.clear()
+  }
+
   async evaluateBatch(
     requests: JudgeRequest[],
     configs: ClassifierJudgeConfig[],
@@ -276,16 +340,21 @@ export class ClassifierJudge {
     }
     if (requests.length === 0) return []
 
-    const states = requests.map((request, index) => ({
-      request,
-      config: configs[index]!,
-      attempts: 0,
-      escalated: false,
-      hadUnavailable: false,
-      lastResponse: null as ClassifierJudgeResponse | null,
-      lastAdapter: null as string | null,
-      result: undefined as ClassifierJudgeResult | undefined,
-    }))
+    const states = requests.map((request, index) => {
+      const config = configs[index]!
+      const cacheKey = classifierJudgeCacheKey(request, config, this.adapters)
+      return {
+        request,
+        config,
+        cacheKey,
+        attempts: 0,
+        escalated: false,
+        hadUnavailable: false,
+        lastResponse: null as ClassifierJudgeResponse | null,
+        lastAdapter: null as string | null,
+        result: cloneJudgeResult(this.cache.get(cacheKey)),
+      }
+    })
 
     for (const adapter of this.adapters) {
       const pending = states.filter((state) => state.result === undefined)
@@ -356,6 +425,9 @@ export class ClassifierJudge {
           flags: ['judge_unavailable'],
         })
       }
+    }
+    for (const state of states) {
+      if (cacheableResult(state.result)) this.cache.set(state.cacheKey, cloneJudgeResult(state.result!))
     }
     return states.map((state) => state.result!)
   }
@@ -451,4 +523,45 @@ function lowConfidenceResult(
 
 function result(value: Omit<ClassifierJudgeResult, 'schemaVersion'>): ClassifierJudgeResult {
   return { schemaVersion: CLASSIFIER_RESULT_SCHEMA_VERSION, ...value }
+}
+
+function classifierJudgeCacheKey(
+  request: JudgeRequest,
+  config: ClassifierJudgeConfig,
+  adapters: ClassifierJudgeAdapter[],
+): string {
+  const criteriaDigest = createHash('sha256').update(config.criteria, 'utf8').digest('hex')
+  const payload = {
+    schemaVersion: CLASSIFIER_JUDGE_CACHE_KEY_SCHEMA_VERSION,
+    adapterNames: adapters.map((adapter) => adapter.name),
+    adapterModes: adapters.map((adapter) => isBatchJudgeAdapter(adapter) ? 'batch' : 'single'),
+    caseId: request.caseId,
+    templateId: request.templateId,
+    templateVersion: request.templateVersion,
+    messages: request.messages,
+    response: request.response,
+    criteria: request.criteria,
+    rubricCriteria: config.criteria,
+    rubricVersion: config.rubricVersion ?? `criteria-sha256:${criteriaDigest}`,
+    policy: {
+      confidenceThreshold: config.confidenceThreshold,
+      onLowConfidence: config.onLowConfidence,
+      onUnavailable: config.onUnavailable,
+      onEscalationExhausted: config.onEscalationExhausted,
+    },
+  }
+  return `sha256:${createHash('sha256').update(canonicalJson(payload), 'utf8').digest('hex')}`
+}
+
+function cacheableResult(value: ClassifierJudgeResult | undefined): value is ClassifierJudgeResult {
+  return value !== undefined
+    && value.availability === 'available'
+    && !value.flags.includes('judge_unavailable')
+}
+
+function cloneJudgeResult(value: ClassifierJudgeResult): ClassifierJudgeResult
+function cloneJudgeResult(value: undefined): undefined
+function cloneJudgeResult(value: ClassifierJudgeResult | undefined): ClassifierJudgeResult | undefined
+function cloneJudgeResult(value: ClassifierJudgeResult | undefined): ClassifierJudgeResult | undefined {
+  return value === undefined ? undefined : { ...value, flags: [...value.flags] }
 }

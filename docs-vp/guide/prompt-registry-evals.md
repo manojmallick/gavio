@@ -2,7 +2,7 @@
 
 > Since v1.4.0: `F-EVAL-01` and `F-EVAL-02`. Since v2.1.0: `F-EVAL-03`.
 > Since v2.2.0: `F-EVAL-04`. Since v2.4.0: `F-EVAL-05`.
-> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), and `F-EVAL-10` (batch classifier judge).
+> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), `F-EVAL-10` (batch classifier judge), and `F-EVAL-11` (judge result cache).
 
 The Prompt Registry stores versioned chat templates and renders them into Gavio
 messages with `PromptLineage` attached. Eval suites run deterministic cases
@@ -272,6 +272,29 @@ The response contract is in `spec/ClassifierJudgeBatchResponse.schema.json`,
 with shared vectors in `test-vectors/prompts/classifier-judge-batch.json`.
 `benchmarks/eval-judge-batch/README.md` publishes adapter-call and fixed-delay
 latency comparisons; it does not estimate provider token billing.
+
+## Classifier Judge Cache (F-EVAL-11 preview)
+
+`ClassifierJudge` has an in-memory cache with no default entry limit.
+Reuse the same judge object across `EvalSuite` runs, or pass the same
+`ClassifierJudgeCache` implementation to multiple judges. `InMemoryClassifierJudgeCache`
+accepts an optional maximum capacity for long-lived processes. Call
+`clear_cache()` in Python or `clearCache()` in JavaScript and Java to force
+fresh judgments.
+
+The versioned SHA-256 key includes case ID, template identity and version,
+rendered messages, generated response, request and rubric criteria, optional
+`rubricVersion`, adapter names and modes in fallback order, and classifier
+policy. If no rubric version is supplied, rubric criteria contributes a
+content hash. The cache stores only the digest as its key, and stores
+metadata-only judge output as its value.
+Change an adapter name when its model or configuration changes. Unavailable
+outcomes are not cached. Batch adapters receive only cache misses, so an
+unchanged rerun makes zero adapter calls once all verdicts are cached.
+
+See `spec/ClassifierJudgeCacheKey.schema.json` and
+`test-vectors/prompts/classifier-judge-cache-key.json` for the shared key
+contract.
 
 Shared vectors live in `test-vectors/prompts/registry-evals.json`,
 `test-vectors/prompts/registry-v2.json`, and

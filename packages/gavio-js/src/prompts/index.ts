@@ -556,10 +556,12 @@ export {
   ClassifierJudgeBatchResponse,
   ClassifierJudgeBatchResult,
   ClassifierJudgeConfig,
+  InMemoryClassifierJudgeCache,
   JudgeRequest,
 } from './judge.js'
 export {
   CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION,
+  CLASSIFIER_JUDGE_CACHE_KEY_SCHEMA_VERSION,
   CLASSIFIER_REQUEST_SCHEMA_VERSION,
   CLASSIFIER_RESPONSE_SCHEMA_VERSION,
   CLASSIFIER_RESULT_SCHEMA_VERSION,
@@ -568,6 +570,7 @@ export {
 } from './judge.js'
 export type {
   BatchJudgeAdapter,
+  ClassifierJudgeCache,
   ClassifierJudgeAdapter,
   ClassifierAction,
   ClassifierJudgeBatchResponseInit,

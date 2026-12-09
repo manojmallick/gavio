@@ -16,6 +16,7 @@
       "properties": {
         "type": { "const": "classifier", "default": "classifier" },
         "criteria": { "type": "string", "minLength": 1, "description": "Sent to the judge backend and never included in the eval report." },
+        "rubricVersion": { "type": "string", "minLength": 1, "description": "Optional rubric revision. When omitted, criteria content contributes to the cache key." },
         "confidenceThreshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.8 },
         "onLowConfidence": { "type": "string", "enum": ["escalate", "fail", "pass_with_flag"], "default": "fail" },
         "onUnavailable": { "type": "string", "enum": ["fail", "pass_with_flag"], "default": "fail" },
