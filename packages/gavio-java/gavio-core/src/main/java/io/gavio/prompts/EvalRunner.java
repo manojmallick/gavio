@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -35,14 +36,25 @@ public final class EvalRunner {
             Path baselinePath,
             double maxRegression,
             ClassifierJudge judge,
-            CriteriaJudge criteriaJudge) {
+            CriteriaJudge criteriaJudge,
+            PairwiseJudge pairwiseJudge) {
 
         public Options {
             templatePaths = List.copyOf(templatePaths == null ? List.of() : templatePaths);
         }
 
         public Options(List<Path> templatePaths, Double failUnder, Path baselinePath, double maxRegression) {
-            this(templatePaths, failUnder, baselinePath, maxRegression, null, null);
+            this(templatePaths, failUnder, baselinePath, maxRegression, null, null, null);
+        }
+
+        public Options(
+                List<Path> templatePaths,
+                Double failUnder,
+                Path baselinePath,
+                double maxRegression,
+                ClassifierJudge judge,
+                CriteriaJudge criteriaJudge) {
+            this(templatePaths, failUnder, baselinePath, maxRegression, judge, criteriaJudge, null);
         }
 
         public Options(
@@ -51,11 +63,11 @@ public final class EvalRunner {
                 Path baselinePath,
                 double maxRegression,
                 ClassifierJudge judge) {
-            this(templatePaths, failUnder, baselinePath, maxRegression, judge, null);
+            this(templatePaths, failUnder, baselinePath, maxRegression, judge, null, null);
         }
 
         public static Options defaults() {
-            return new Options(List.of(), null, null, 0.0, null, null);
+            return new Options(List.of(), null, null, 0.0, null, null, null);
         }
     }
 
@@ -74,17 +86,28 @@ public final class EvalRunner {
         }
         PromptRegistry registry = new PromptRegistry(parsed);
         EvalSuite suite = EvalSuite.fromMap(normalizeSuite(suitePayload(payload)));
-        Map<String, String> outputs = outputMap(payload, suite);
+        Map<String, EvalOutput> outputs = outputMap(payload, suite);
+        Map<String, Integer> outputCalls = new HashMap<>();
+        java.util.function.BiFunction<RenderedPrompt, EvalCase, String> complete = (prompt, testCase) -> {
+            EvalOutput output = outputs.get(testCase.id());
+            if (!output.pairwise()) return output.output();
+            int call = outputCalls.getOrDefault(testCase.id(), 0);
+            outputCalls.put(testCase.id(), call + 1);
+            return call == 0 ? output.candidate() : output.baseline();
+        };
         boolean hasJudgeCases = suite.cases().stream()
-                .anyMatch(testCase -> testCase.judge() != null || testCase.criteriaJudge() != null);
+                .anyMatch(testCase -> testCase.judge() != null
+                        || testCase.criteriaJudge() != null
+                        || testCase.pairwiseJudge() != null);
         EvalReport report = hasJudgeCases
                 ? suite.runAsync(
                                 registry,
-                                (prompt, testCase) -> outputs.get(testCase.id()),
+                                complete,
                                 options.judge(),
-                                options.criteriaJudge())
+                                options.criteriaJudge(),
+                                options.pairwiseJudge())
                         .join()
-                : suite.run(registry, (prompt, testCase) -> outputs.get(testCase.id()));
+                : suite.run(registry, complete);
         Double baselineScore = options.baselinePath() == null ? null : loadBaselineScore(options.baselinePath());
         EvalGate gate = evaluateGate(report, options.failUnder(), baselineScore, options.maxRegression());
         List<PromptEvalLink> links = workflowLinks(payload, templates, suite.id());
@@ -301,8 +324,27 @@ public final class EvalRunner {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, String> outputMap(Map<String, Object> payload, EvalSuite suite) {
-        Map<String, String> outputs = new LinkedHashMap<>();
+    private record EvalOutput(String output, String candidate, String baseline) {
+        boolean pairwise() {
+            return candidate != null && baseline != null;
+        }
+    }
+
+    private static EvalOutput parseOutput(Object value, String caseId) {
+        if (!(value instanceof Map<?, ?> map)) {
+            return new EvalOutput(String.valueOf(value), null, null);
+        }
+        Object candidate = map.get("candidate");
+        Object baseline = map.get("baseline");
+        if (!(candidate instanceof String) || !(baseline instanceof String)) {
+            throw new IllegalArgumentException(
+                    "pairwise outputs for case " + caseId + " require string candidate and baseline values");
+        }
+        return new EvalOutput(null, (String) candidate, (String) baseline);
+    }
+
+    private static Map<String, EvalOutput> outputMap(Map<String, Object> payload, EvalSuite suite) {
+        Map<String, EvalOutput> outputs = new LinkedHashMap<>();
         Object rawOutputs = truthy(payload.get("outputs"));
         if (rawOutputs == null) {
             rawOutputs = truthy(payload.get("mockOutputs"));
@@ -312,7 +354,8 @@ public final class EvalRunner {
         }
         if (rawOutputs instanceof Map<?, ?> map) {
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                outputs.put(String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
+                String caseId = String.valueOf(entry.getKey());
+                outputs.put(caseId, parseOutput(entry.getValue(), caseId));
             }
         }
         for (Object raw : asList(suitePayload(payload).get("cases"))) {
@@ -323,7 +366,7 @@ public final class EvalRunner {
             String caseId = String.valueOf(data.getOrDefault("id", ""));
             for (String key : OUTPUT_KEYS) {
                 if (data.containsKey(key)) {
-                    outputs.put(caseId, String.valueOf(data.get(key)));
+                    outputs.put(caseId, parseOutput(data.get(key), caseId));
                     break;
                 }
             }
@@ -337,6 +380,23 @@ public final class EvalRunner {
         if (!missing.isEmpty()) {
             throw new IllegalArgumentException(
                     "deterministic eval runner requires outputs for case(s): " + String.join(", ", missing));
+        }
+        List<String> missingPairs = new ArrayList<>();
+        List<String> unexpectedPairs = new ArrayList<>();
+        for (EvalCase testCase : suite.cases()) {
+            boolean pairOutput = outputs.get(testCase.id()).pairwise();
+            if (testCase.pairwiseJudge() != null && !pairOutput) missingPairs.add(testCase.id());
+            if (testCase.pairwiseJudge() == null && pairOutput) unexpectedPairs.add(testCase.id());
+        }
+        if (!missingPairs.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "pairwise deterministic runner requires candidate and baseline outputs for case(s): "
+                            + String.join(", ", missingPairs));
+        }
+        if (!unexpectedPairs.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "candidate/baseline outputs require a pairwise judge for case(s): "
+                            + String.join(", ", unexpectedPairs));
         }
         return outputs;
     }

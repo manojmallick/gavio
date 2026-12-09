@@ -14,13 +14,17 @@ public record EvalCase(
         Map<String, Object> metadata,
         EvalFailureTriage triage,
         ClassifierJudgeConfig judge,
-        CriteriaJudgeConfig criteriaJudge) {
+        CriteriaJudgeConfig criteriaJudge,
+        PairwiseJudgeConfig pairwiseJudge) {
 
     public EvalCase {
         variables = Map.copyOf(variables == null ? Map.of() : variables);
         assertions = List.copyOf(assertions == null ? List.of() : assertions);
         metadata = Map.copyOf(metadata == null ? Map.of() : EvalFailureTriage.sanitize(metadata));
-        if (judge != null && criteriaJudge != null) {
+        int judgePolicies = (judge == null ? 0 : 1)
+                + (criteriaJudge == null ? 0 : 1)
+                + (pairwiseJudge == null ? 0 : 1);
+        if (judgePolicies > 1) {
             throw new IllegalArgumentException("an eval case may use only one judge policy");
         }
     }
@@ -33,8 +37,21 @@ public record EvalCase(
             List<EvalAssertion> assertions,
             Map<String, Object> metadata,
             EvalFailureTriage triage,
+            ClassifierJudgeConfig judge,
+            CriteriaJudgeConfig criteriaJudge) {
+        this(id, templateId, templateVersion, variables, assertions, metadata, triage, judge, criteriaJudge, null);
+    }
+
+    public EvalCase(
+            String id,
+            String templateId,
+            String templateVersion,
+            Map<String, Object> variables,
+            List<EvalAssertion> assertions,
+            Map<String, Object> metadata,
+            EvalFailureTriage triage,
             ClassifierJudgeConfig judge) {
-        this(id, templateId, templateVersion, variables, assertions, metadata, triage, judge, null);
+        this(id, templateId, templateVersion, variables, assertions, metadata, triage, judge, null, null);
     }
 
     public EvalCase(
@@ -44,7 +61,7 @@ public record EvalCase(
             Map<String, Object> variables,
             List<EvalAssertion> assertions,
             Map<String, Object> metadata) {
-        this(id, templateId, templateVersion, variables, assertions, metadata, null, null);
+        this(id, templateId, templateVersion, variables, assertions, metadata, null, null, null, null);
     }
 
     public EvalCase(
@@ -55,7 +72,7 @@ public record EvalCase(
             List<EvalAssertion> assertions,
             Map<String, Object> metadata,
             EvalFailureTriage triage) {
-        this(id, templateId, templateVersion, variables, assertions, metadata, triage, null);
+        this(id, templateId, templateVersion, variables, assertions, metadata, triage, null, null, null);
     }
 
     @SuppressWarnings("unchecked")
@@ -72,10 +89,13 @@ public record EvalCase(
         Object rawJudge = data.get("judge");
         ClassifierJudgeConfig classifierJudge = null;
         CriteriaJudgeConfig criteriaJudge = null;
+        PairwiseJudgeConfig pairwiseJudge = null;
         if (rawJudge instanceof Map<?, ?> judgeMap) {
             Map<String, Object> parsedJudge = (Map<String, Object>) judgeMap;
             if ("criteria".equals(parsedJudge.get("type"))) {
                 criteriaJudge = CriteriaJudgeConfig.fromMap(parsedJudge);
+            } else if ("pairwise".equals(parsedJudge.get("type"))) {
+                pairwiseJudge = PairwiseJudgeConfig.fromMap(parsedJudge);
             } else {
                 classifierJudge = ClassifierJudgeConfig.fromMap(parsedJudge);
             }
@@ -91,6 +111,7 @@ public record EvalCase(
                         ? EvalFailureTriage.fromMap((Map<String, Object>) t)
                         : null,
                 classifierJudge,
-                criteriaJudge);
+                criteriaJudge,
+                pairwiseJudge);
     }
 }

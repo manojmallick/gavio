@@ -12,6 +12,7 @@ from typing import Any
 from xml.etree import ElementTree as ET
 
 from .judge import ClassifierJudge, CriteriaJudge
+from .pairwise import PairwiseJudge, PairwiseJudgeConfig
 from .registry import (
     EvalReport,
     EvalSuite,
@@ -86,6 +87,7 @@ def run_eval_file(
     max_regression: float = 0.0,
     judge: ClassifierJudge | None = None,
     criteria_judge: CriteriaJudge | None = None,
+    pairwise_judge: PairwiseJudge | None = None,
 ) -> EvalRunResult:
     """Run one deterministic eval suite file.
 
@@ -101,11 +103,22 @@ def run_eval_file(
     registry = PromptRegistry(templates)
     suite = EvalSuite.from_dict(_suite_payload(payload))
     outputs = _output_map(payload, suite)
+    output_calls: dict[str, int] = {}
+
+    def complete(_prompt: Any, case: Any) -> str:
+        value = outputs[case.id]
+        if isinstance(value, str):
+            return value
+        call = output_calls.get(case.id, 0)
+        output_calls[case.id] = call + 1
+        return value["candidate"] if call == 0 else value["baseline"]
+
     report = suite.run_sync(
         registry,
-        lambda _prompt, case: outputs[case.id],
+        complete,
         judge=judge,
         criteria_judge=criteria_judge,
+        pairwise_judge=pairwise_judge,
     )
     baseline_score = _load_baseline_score(baseline_path) if baseline_path is not None else None
     gate = evaluate_gate(
@@ -265,6 +278,36 @@ def junit_xml(result: EvalRunResult) -> str:
                         "value": result_item.reason,
                     },
                 )
+        if case.pairwise_judge is not None:
+            pairwise = case.pairwise_judge.to_dict()
+            for key in (
+                "candidateVersion",
+                "baselineVersion",
+                "winner",
+                "candidateOrder",
+                "passed",
+                "availability",
+                "attempts",
+                "adapter",
+                "flags",
+            ):
+                value = pairwise.get(key)
+                if value is None:
+                    value_text = "unavailable"
+                elif isinstance(value, bool):
+                    value_text = str(value).lower()
+                elif isinstance(value, list):
+                    value_text = ",".join(str(item) for item in value)
+                else:
+                    value_text = str(value)
+                ET.SubElement(
+                    case_props,
+                    "property",
+                    {
+                        "name": f"gavio.pairwise.{key}",
+                        "value": value_text,
+                    },
+                )
         if not case.passed:
             failed = [assertion for assertion in case.assertions if not assertion.passed]
             reasons = [assertion.reason for assertion in failed]
@@ -273,6 +316,12 @@ def junit_xml(result: EvalRunResult) -> str:
                     f"{item.criterion_id}: {item.reason}"
                     for item in case.criteria_judge.results
                     if item.verdict != "pass"
+                )
+            if case.pairwise_judge is not None and not case.pairwise_judge.passed:
+                reasons.append(
+                    "pairwise judge unavailable"
+                    if case.pairwise_judge.winner is None
+                    else "pairwise judge preferred baseline"
                 )
             message = "; ".join(reasons) or "eval failed"
             failure = ET.SubElement(testcase, "failure", {"message": message})
@@ -386,13 +435,27 @@ def _workflow_links(
     return tuple(deduped.values())
 
 
-def _output_map(payload: dict[str, Any], suite: EvalSuite) -> dict[str, str]:
-    outputs: dict[str, str] = {}
+def _output_map(payload: dict[str, Any], suite: EvalSuite) -> dict[str, str | dict[str, str]]:
+    outputs: dict[str, str | dict[str, str]] = {}
+
+    def parsed_output(value: Any, case_id: str) -> str | dict[str, str]:
+        if not isinstance(value, dict):
+            return str(value)
+        candidate = value.get("candidate")
+        baseline = value.get("baseline")
+        if not isinstance(candidate, str) or not isinstance(baseline, str):
+            raise ValueError(
+                f"pairwise outputs for case {case_id} require string candidate and baseline values"
+            )
+        return {"candidate": candidate, "baseline": baseline}
+
     raw_outputs = (
         payload.get("outputs") or payload.get("mockOutputs") or payload.get("mock_outputs")
     )
     if isinstance(raw_outputs, dict):
-        outputs.update({str(key): str(value) for key, value in raw_outputs.items()})
+        outputs.update(
+            {str(key): parsed_output(value, str(key)) for key, value in raw_outputs.items()}
+        )
 
     for raw_case in _suite_payload(payload).get("cases", []):
         if not isinstance(raw_case, dict):
@@ -400,14 +463,33 @@ def _output_map(payload: dict[str, Any], suite: EvalSuite) -> dict[str, str]:
         case_id = str(raw_case.get("id", ""))
         for key in _OUTPUT_KEYS:
             if key in raw_case:
-                outputs[case_id] = str(raw_case[key])
+                outputs[case_id] = parsed_output(raw_case[key], case_id)
                 break
 
     missing = [case.id for case in suite.cases if case.id not in outputs]
     if missing:
         raise ValueError(
-            "deterministic eval runner requires outputs for case(s): "
-            + ", ".join(missing)
+            "deterministic eval runner requires outputs for case(s): " + ", ".join(missing)
+        )
+    missing_pairs = [
+        case.id
+        for case in suite.cases
+        if isinstance(case.judge, PairwiseJudgeConfig) and isinstance(outputs[case.id], str)
+    ]
+    if missing_pairs:
+        raise ValueError(
+            "pairwise deterministic runner requires candidate and baseline outputs for case(s): "
+            + ", ".join(missing_pairs)
+        )
+    unexpected_pairs = [
+        case.id
+        for case in suite.cases
+        if not isinstance(case.judge, PairwiseJudgeConfig) and isinstance(outputs[case.id], dict)
+    ]
+    if unexpected_pairs:
+        raise ValueError(
+            "candidate/baseline outputs require a pairwise judge for case(s): "
+            + ", ".join(unexpected_pairs)
         )
     return outputs
 

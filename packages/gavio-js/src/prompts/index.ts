@@ -22,6 +22,15 @@ import type {
   CriteriaJudgeRequestInit,
   CriteriaVerdictValue,
 } from './judge.js'
+import {
+  PairwiseJudge,
+  PairwiseJudgeConfig,
+  PairwiseJudgeRequest,
+} from './pairwise-judge.js'
+import type {
+  PairwiseJudgeConfigInit,
+  PairwiseJudgeResult,
+} from './pairwise-judge.js'
 
 const PLACEHOLDER = /{{\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*}}/g
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
@@ -333,7 +342,7 @@ export interface EvalCaseInit {
   assertions: EvalAssertionInit[]
   metadata?: Record<string, unknown>
   triage?: EvalFailureTriageInit | null
-  judge?: ClassifierJudgeConfigInit | CriteriaJudgeConfigInit | null
+  judge?: ClassifierJudgeConfigInit | CriteriaJudgeConfigInit | PairwiseJudgeConfigInit | null
 }
 
 export interface EvalFailureTriageInit {
@@ -362,7 +371,7 @@ export class EvalCase {
   readonly assertions: EvalAssertion[]
   readonly metadata: Record<string, unknown>
   readonly triage: EvalFailureTriage | null
-  readonly judge: ClassifierJudgeConfig | CriteriaJudgeConfig | null
+  readonly judge: ClassifierJudgeConfig | CriteriaJudgeConfig | PairwiseJudgeConfig | null
 
   constructor(init: EvalCaseInit) {
     this.id = init.id
@@ -377,7 +386,9 @@ export class EvalCase {
       ? null
       : init.judge.type === 'criteria'
         ? new CriteriaJudgeConfig(init.judge)
-        : new ClassifierJudgeConfig(init.judge)
+        : init.judge.type === 'pairwise'
+          ? new PairwiseJudgeConfig(init.judge)
+          : new ClassifierJudgeConfig(init.judge as ClassifierJudgeConfigInit)
   }
 }
 
@@ -393,6 +404,7 @@ export interface EvalCaseResult {
   triage?: EvalFailureTriage
   judge?: ClassifierJudgeResult
   criteriaJudge?: CriteriaJudgeResult
+  pairwiseJudge?: PairwiseJudgeResult
 }
 
 export interface EvalReport {
@@ -421,7 +433,11 @@ export class EvalSuite {
   async run(
     registry: PromptRegistry,
     complete: CompletionFn,
-    options: { judge?: ClassifierJudge; criteriaJudge?: CriteriaJudge } = {},
+    options: {
+      judge?: ClassifierJudge
+      criteriaJudge?: CriteriaJudge
+      pairwiseJudge?: PairwiseJudge
+    } = {},
   ): Promise<EvalReport> {
     const cases: EvalCaseResult[] = []
     for (const testCase of this.cases) {
@@ -430,6 +446,7 @@ export class EvalSuite {
       const assertions = testCase.assertions.map((assertion) => assertion.check(output))
       let judgeResult: ClassifierJudgeResult | undefined
       let criteriaJudgeResult: CriteriaJudgeResult | undefined
+      let pairwiseJudgeResult: PairwiseJudgeResult | undefined
       if (testCase.judge !== null) {
         if (testCase.judge instanceof CriteriaJudgeConfig) {
           const request = new CriteriaJudgeRequest({
@@ -442,6 +459,30 @@ export class EvalSuite {
           })
           const activeJudge = options.criteriaJudge ?? new CriteriaJudge()
           criteriaJudgeResult = await activeJudge.evaluate(request, testCase.judge)
+        } else if (testCase.judge instanceof PairwiseJudgeConfig) {
+          const candidateVersion = prompt.lineage.templateVersion ?? ''
+          const versions = registry.versions(testCase.templateId)
+          const versionIndex = versions.indexOf(candidateVersion)
+          if (versionIndex < 0) {
+            throw new Error(`pairwise judge could not resolve candidate version ${testCase.templateId}@${candidateVersion}`)
+          }
+          if (versionIndex === 0) {
+            throw new Error(`pairwise judge requires a previous registered prompt version for ${testCase.templateId}@${candidateVersion}`)
+          }
+          const baselineVersion = versions[versionIndex - 1]!
+          const baselinePrompt = registry.render(testCase.templateId, testCase.variables, baselineVersion)
+          const baselineOutput = await complete(baselinePrompt, testCase)
+          const activeJudge = options.pairwiseJudge ?? new PairwiseJudge()
+          pairwiseJudgeResult = await activeJudge.evaluate({
+            caseId: testCase.id,
+            templateId: testCase.templateId,
+            messages: prompt.messages,
+            config: testCase.judge,
+            candidateResponse: output,
+            baselineResponse: baselineOutput,
+            candidateVersion,
+            baselineVersion,
+          })
         } else {
           const request = new JudgeRequest({
             caseId: testCase.id,
@@ -460,12 +501,15 @@ export class EvalSuite {
       const passed = assertions.every((assertion) => assertion.passed)
         && (judgeResult?.passed ?? true)
         && (criteriaJudgeResult?.passed ?? true)
+        && (pairwiseJudgeResult?.passed ?? true)
       const checkCount = assertions.length
         + (criteriaJudgeResult?.results.length ?? 0)
         + (judgeResult === undefined ? 0 : 1)
+        + (pairwiseJudgeResult === undefined ? 0 : 1)
       const score = checkCount === 0
         ? 0
-        : round8((passedAssertions + passedCriteria + (judgeResult?.passed ? 1 : 0)) / checkCount)
+        : round8((passedAssertions + passedCriteria + (judgeResult?.passed ? 1 : 0)
+          + (pairwiseJudgeResult?.passed ? 1 : 0)) / checkCount)
       const result: EvalCaseResult = {
         id: testCase.id,
         templateId: testCase.templateId,
@@ -479,6 +523,7 @@ export class EvalSuite {
       if (!passed && testCase.triage !== null) result.triage = testCase.triage
       if (judgeResult !== undefined) result.judge = judgeResult
       if (criteriaJudgeResult !== undefined) result.criteriaJudge = criteriaJudgeResult
+      if (pairwiseJudgeResult !== undefined) result.pairwiseJudge = pairwiseJudgeResult
       cases.push(result)
     }
     const passedCases = cases.filter((testCase) => testCase.passed).length
@@ -579,6 +624,9 @@ export {
   CriteriaJudgeConfig,
   CriteriaJudgeRequest,
   JudgeRequest,
+  PairwiseJudge,
+  PairwiseJudgeConfig,
+  PairwiseJudgeRequest,
 }
 export {
   CLASSIFIER_REQUEST_SCHEMA_VERSION,
@@ -612,6 +660,24 @@ export type {
   CriteriaJudgeRequestInit,
   CriteriaVerdictValue,
 }
+
+export {
+  PAIRWISE_REQUEST_SCHEMA_VERSION,
+  PAIRWISE_RESPONSE_SCHEMA_VERSION,
+  PAIRWISE_RESULT_SCHEMA_VERSION,
+  PairwiseJudgeResponse,
+  resolvePairwiseWinner,
+} from './pairwise-judge.js'
+export type {
+  PairwiseJudgeAdapter,
+  PairwiseJudgeConfigInit,
+  PairwiseJudgeRequestInit,
+  PairwiseJudgeResponseInit,
+  PairwiseJudgeResult,
+  PairwiseOrder,
+  PairwisePreference,
+  PairwiseWinner,
+} from './pairwise-judge.js'
 
 export function evaluatePromptVersionGate(report: EvalReport, link: PromptEvalLink | PromptEvalLinkInit): PromptVersionGate {
   const parsed = 'promptId' in link && 'promptVersion' in link && 'suiteId' in link

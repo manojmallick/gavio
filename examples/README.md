@@ -27,6 +27,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 26 | **Loop Guard** — stop a runaway agent at 25 steps or a cost cap, per root run | [py](./python/26-loop-guard/) | [js](./javascript/26-loop-guard/) | [java](./java/26-loop-guard/) | no |
 | 28 | **Classifier Judge + Fallback** — confidence-gated semantic eval and unavailable-backend fallback | [py](./python/28-classifier-judge/) | [js](./javascript/28-classifier-judge/) | [java](./java/28-classifier-judge/) | no |
 | 29 | **Criteria Judge + Rubric Results** — per-criterion verdicts, reasons, and fallback | [py](./python/29-criteria-judge/) | [js](./javascript/29-criteria-judge/) | [java](./java/29-criteria-judge/) | no |
+| 30 | **Pairwise Prompt Gate** — compare candidate and previous prompt versions with randomized judge order | [py](./python/30-pairwise-prompt-gate/) | [js](./javascript/30-pairwise-prompt-gate/) | [java](./java/30-pairwise-prompt-gate/) | no |
 
 Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set, and otherwise falls back to the mock provider so it

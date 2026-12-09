@@ -281,6 +281,7 @@ compared side by side.
 | 26 | Loop Guard — stop a runaway agent at 25 steps or a cost cap | [py](./examples/python/26-loop-guard/) | [js](./examples/javascript/26-loop-guard/) | [java](./examples/java/26-loop-guard/) | no |
 | 28 | Classifier Judge + Fallback — confidence-gated semantic eval with unavailable-backend fallback | [py](./examples/python/28-classifier-judge/) | [js](./examples/javascript/28-classifier-judge/) | [java](./examples/java/28-classifier-judge/) | no |
 | 29 | Criteria Judge + Rubric Results — per-criterion verdicts, reasons, and fallback | [py](./examples/python/29-criteria-judge/) | [js](./examples/javascript/29-criteria-judge/) | [java](./examples/java/29-criteria-judge/) | no |
+| 30 | Pairwise Prompt Gate — compare candidate and previous prompt versions with randomized judge order | [py](./examples/python/30-pairwise-prompt-gate/) | [js](./examples/javascript/30-pairwise-prompt-gate/) | [java](./examples/java/30-pairwise-prompt-gate/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. All other examples run with
