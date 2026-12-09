@@ -79,6 +79,10 @@
       ],
       "description": "The loop guard's verdict on this call (F-REL-09): policy, root run id, action, the first limit reached, and the run's step count, cost and elapsed time before the call — counts only, never tool arguments (a repeated tool call is identified in the decision, not here). Omitted from the record (and from the hash-chain input) when no loop guard is in the chain, so existing chains keep verifying. Python binds this key as loop_guard and the nested keys as policy_id, run_id, cost_usd and elapsed_seconds."
     },
+    "classifierJudge": {
+      "$ref": "./ClassifierJudgeAudit.schema.json",
+      "description": "Metadata-only classifier verdict (F-EVAL-13). Omitted when absent so prior records keep their original hash-chain input. Python and Java bind this top-level key as classifier_judge."
+    },
     "previousHash": { "type": "string", "description": "SHA-256 of the previous record (hash-chain, F-OBS-02, v0.2.0). Empty in v0.1.0." },
     "schemaVersion": { "type": "string", "const": "1.0" }
   },

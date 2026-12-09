@@ -31,9 +31,12 @@ EXPECTED_VERSION = _canonical_version()
 
 def test_python_example_requirements_use_current_gavio_version():
     for requirements in sorted((REPO_ROOT / "examples/python").glob("*/requirements.txt")):
-        assert requirements.read_text(encoding="utf-8").strip() == (
-            f"gavio>={EXPECTED_VERSION}"
-        ), requirements
+        requirement = requirements.read_text(encoding="utf-8").strip()
+        if requirement.startswith("-e "):
+            local_package = (requirements.parent / requirement.removeprefix("-e ")).resolve()
+            assert local_package == (REPO_ROOT / "packages/gavio-py").resolve(), requirements
+        else:
+            assert requirement == f"gavio>={EXPECTED_VERSION}", requirements
 
 
 def test_javascript_example_manifests_and_locks_use_current_gavio_version():
@@ -41,15 +44,23 @@ def test_javascript_example_manifests_and_locks_use_current_gavio_version():
         package_dir = package_json.parent
         package_data = json.loads(package_json.read_text(encoding="utf-8"))
 
-        assert package_data["dependencies"]["gavio"] == f"^{EXPECTED_VERSION}", package_json
+        dependency = package_data["dependencies"]["gavio"]
 
         lock_data = json.loads((package_dir / "package-lock.json").read_text(encoding="utf-8"))
         root_package = lock_data["packages"][""]
         gavio_package = lock_data["packages"]["node_modules/gavio"]
 
-        assert root_package["dependencies"]["gavio"] == f"^{EXPECTED_VERSION}", package_dir
-        assert gavio_package["version"] == EXPECTED_VERSION, package_dir
-        assert gavio_package["resolved"].endswith(f"/gavio-{EXPECTED_VERSION}.tgz"), package_dir
+        assert root_package["dependencies"]["gavio"] == dependency, package_dir
+        if dependency.startswith("file:"):
+            local_package = (package_dir / dependency.removeprefix("file:")).resolve()
+            locked_package = (package_dir / gavio_package["resolved"]).resolve()
+            assert local_package == (REPO_ROOT / "packages/gavio-js").resolve(), package_dir
+            assert locked_package == local_package, package_dir
+            assert gavio_package.get("link") is True, package_dir
+        else:
+            assert dependency == f"^{EXPECTED_VERSION}", package_json
+            assert gavio_package["version"] == EXPECTED_VERSION, package_dir
+            assert gavio_package["resolved"].endswith(f"/gavio-{EXPECTED_VERSION}.tgz"), package_dir
 
 
 def test_java_example_poms_use_current_gavio_version():

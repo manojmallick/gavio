@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "gavio.eval-judge-evidence.v1",
+  "generatedFrom": "benchmarks/eval-judge-evidence/fixtures.json",
+  "recordedOn": "2026-12-09",
+  "fixtureSha256": "55dc2e7af66925565a753aa7578681b26c803c5e54fc28ecde69f010fc0134d2",
+  "calibrationVectorSha256": "aa3294334449e38815b2b2593c1e092371d22304f6eeabdfac00801d69f513fc",
+  "fixtureNotice": "Offline recorded fixtures with fixed case outcomes and cost values. No live provider calls or current provider prices are included.",
+  "tiers": [
+    {
+      "tier": "deterministic",
+      "calibrationSetId": "deterministic-golden-v1",
+      "caseCount": 4,
+      "agreementCount": 4,
+      "agreementRate": 1,
+      "recordedCostUsd": 0,
+      "costPer1000CasesUsd": 0
+    },
+    {
+      "tier": "classifier",
+      "calibrationSetId": "credential-safety-calibration-1.0.0",
+      "caseCount": 4,
+      "agreementCount": 3,
+      "agreementRate": 0.75,
+      "recordedCostUsd": 0.0088,
+      "costPer1000CasesUsd": 2.2
+    },
+    {
+      "tier": "criteria",
+      "calibrationSetId": "criteria-rubric-recorded-v1",
+      "caseCount": 4,
+      "agreementCount": 3,
+      "agreementRate": 0.75,
+      "recordedCostUsd": 0.05,
+      "costPer1000CasesUsd": 12.5
+    },
+    {
+      "tier": "frontier",
+      "calibrationSetId": "frontier-dispute-recorded-v1",
+      "caseCount": 4,
+      "agreementCount": 4,
+      "agreementRate": 1,
+      "recordedCostUsd": 0.2,
+      "costPer1000CasesUsd": 50
+    }
+  ]
+}

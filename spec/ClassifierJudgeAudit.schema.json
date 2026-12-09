@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ClassifierJudgeAudit.v1.json",
+  "title": "ClassifierJudgeAudit",
+  "description": "Metadata-only classifier verdict attached to an AuditRecord. Prompt and response content are represented only by the AuditRecord promptHash and responseHash.",
+  "type": "object",
+  "required": ["schemaVersion", "caseId", "rubricId", "rubricVersion", "result"],
+  "properties": {
+    "schemaVersion": { "const": "gavio.classifier-judge-audit.v1" },
+    "caseId": { "type": "string", "minLength": 1 },
+    "rubricId": { "type": ["string", "null"] },
+    "rubricVersion": { "type": ["string", "null"] },
+    "result": { "$ref": "./ClassifierJudge.schema.json#/$defs/result" }
+  },
+  "additionalProperties": false
+}
