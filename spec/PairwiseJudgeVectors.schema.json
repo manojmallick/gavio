@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/PairwiseJudgeVectors.v1.json",
+  "title": "PairwiseJudgeVectors",
+  "type": "object",
+  "required": ["schemaVersion", "request", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": "gavio.pairwise-judge-vectors.v1" },
+    "request": { "$ref": "https://gavio.io/schema/PairwiseJudge.v1.json#/$defs/request" },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "candidateOrder", "preference", "expectedWinner", "expectedPassed"],
+        "properties": {
+          "id": { "type": "string" },
+          "candidateOrder": { "type": "string", "enum": ["first", "second"] },
+          "preference": { "type": "string", "enum": ["first", "second", "tie"] },
+          "expectedWinner": { "type": "string", "enum": ["candidate", "baseline", "tie"] },
+          "expectedPassed": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

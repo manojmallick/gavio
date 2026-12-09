@@ -14,6 +14,7 @@ import { dirname, isAbsolute, resolve } from 'node:path'
 import { VERSION } from '../version.js'
 import {
   EvalSuite,
+  PairwiseJudgeConfig,
   PromptRegistry,
   evaluatePromptWorkflow,
   promptEvalLink,
@@ -21,6 +22,7 @@ import {
 import type {
   ClassifierJudge,
   CriteriaJudge,
+  PairwiseJudge,
   EvalCaseInit,
   EvalReport,
   PromptEvalLink,
@@ -56,6 +58,7 @@ export interface RunEvalFileOptions {
   maxRegression?: number
   judge?: ClassifierJudge
   criteriaJudge?: CriteriaJudge
+  pairwiseJudge?: PairwiseJudge
 }
 
 export class EvalRunResult {
@@ -117,12 +120,20 @@ export async function runEvalFile(
   const registry = new PromptRegistry(templates)
   const suite = buildSuite(suitePayload(payload))
   const outputs = outputMap(payload, suite)
+  const outputCalls = new Map<string, number>()
   const report = await suite.run(
     registry,
-    (_prompt, testCase) => outputs.get(testCase.id) as string,
+    (_prompt, testCase) => {
+      const output = outputs.get(testCase.id)!
+      if (typeof output === 'string') return output
+      const call = outputCalls.get(testCase.id) ?? 0
+      outputCalls.set(testCase.id, call + 1)
+      return call === 0 ? output.candidate : output.baseline
+    },
     {
       ...(options.judge === undefined ? {} : { judge: options.judge }),
       ...(options.criteriaJudge === undefined ? {} : { criteriaJudge: options.criteriaJudge }),
+      ...(options.pairwiseJudge === undefined ? {} : { pairwiseJudge: options.pairwiseJudge }),
     },
   )
   const baselineScore =
@@ -305,18 +316,28 @@ function linkFromDict(
   return promptEvalLink(init)
 }
 
-function outputMap(payload: Record<string, unknown>, suite: EvalSuite): Map<string, string> {
-  const outputs = new Map<string, string>()
+type EvalOutput = string | { candidate: string; baseline: string }
+
+function parseOutput(value: unknown, caseId: string): EvalOutput {
+  if (!isRecord(value)) return String(value)
+  if (typeof value.candidate !== 'string' || typeof value.baseline !== 'string') {
+    throw new Error(`pairwise outputs for case ${caseId} require string candidate and baseline values`)
+  }
+  return { candidate: value.candidate, baseline: value.baseline }
+}
+
+function outputMap(payload: Record<string, unknown>, suite: EvalSuite): Map<string, EvalOutput> {
+  const outputs = new Map<string, EvalOutput>()
   const rawOutputs = firstTruthy(payload.outputs, payload.mockOutputs, payload.mock_outputs)
   if (isRecord(rawOutputs)) {
-    for (const [key, value] of Object.entries(rawOutputs)) outputs.set(key, String(value))
+    for (const [key, value] of Object.entries(rawOutputs)) outputs.set(key, parseOutput(value, key))
   }
   for (const raw of asArray(suitePayload(payload).cases)) {
     if (!isRecord(raw)) continue
     const caseId = String(raw.id ?? '')
     for (const key of OUTPUT_KEYS) {
       if (key in raw) {
-        outputs.set(caseId, String(raw[key]))
+        outputs.set(caseId, parseOutput(raw[key], caseId))
         break
       }
     }
@@ -324,6 +345,18 @@ function outputMap(payload: Record<string, unknown>, suite: EvalSuite): Map<stri
   const missing = suite.cases.filter((testCase) => !outputs.has(testCase.id)).map((c) => c.id)
   if (missing.length > 0) {
     throw new Error(`deterministic eval runner requires outputs for case(s): ${missing.join(', ')}`)
+  }
+  const missingPairs = suite.cases
+    .filter((testCase) => testCase.judge instanceof PairwiseJudgeConfig && typeof outputs.get(testCase.id) === 'string')
+    .map((testCase) => testCase.id)
+  if (missingPairs.length > 0) {
+    throw new Error(`pairwise deterministic runner requires candidate and baseline outputs for case(s): ${missingPairs.join(', ')}`)
+  }
+  const unexpectedPairs = suite.cases
+    .filter((testCase) => !(testCase.judge instanceof PairwiseJudgeConfig) && typeof outputs.get(testCase.id) !== 'string')
+    .map((testCase) => testCase.id)
+  if (unexpectedPairs.length > 0) {
+    throw new Error(`candidate/baseline outputs require a pairwise judge for case(s): ${unexpectedPairs.join(', ')}`)
   }
   return outputs
 }
