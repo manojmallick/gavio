@@ -25,6 +25,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 24 | **Enterprise Admin v2** — scoped admin keys, rollout approvals, audit export, retention controls | [py](./python/24-enterprise-admin-v2/) | [js](./javascript/24-enterprise-admin-v2/) | [java](./java/24-enterprise-admin-v2/) | no |
 | 25 | **Platform Workflow Release** — unified prompt/eval/policy/trust/runtime-profile release artifact | [py](./python/25-platform-workflow-release/) | [js](./javascript/25-platform-workflow-release/) | [java](./java/25-platform-workflow-release/) | no |
 | 26 | **Loop Guard** — stop a runaway agent at 25 steps or a cost cap, per root run | [py](./python/26-loop-guard/) | [js](./javascript/26-loop-guard/) | [java](./java/26-loop-guard/) | no |
+| 28 | **Classifier Judge + Fallback** — rubric-based classification, fallback, and metadata-only audit evidence | [py](./python/28-classifier-judge/) | [js](./javascript/28-classifier-judge/) | [java](./java/28-classifier-judge/) | no |
 
 Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set, and otherwise falls back to the mock provider so it
@@ -45,6 +46,7 @@ smallest runnable project for one feature family.
 | Runtime events, JSONL export, OTel spans, metrics | `05`, `08`, `15` | `22` |
 | Prompt registry, eval reports, CI-style gates, release bundles | `09`, `21`, `23` | `22` |
 | Platform workflow releases across prompts, evals, policies, trust, and runtime profiles | `25` | — |
+| Rubric-based classifier judges, fallback behavior, metadata-only audit evidence | `28` | — |
 | Tool runtime, permissions, approvals, MCP metadata | `07` | `22` |
 | Control plane UI, enterprise admin, trust bundle, platform profile | `13`, `14`, `20`, `24`, `25` | `22` |
 | Ecosystem integration metadata, adapter payloads, generated trust evidence, and sample production apps | `15` | `22` |

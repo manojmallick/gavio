@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/EvalJudgeEvidence.v1.json",
+  "title": "EvalJudgeEvidence",
+  "description": "Deterministic agreement and recorded cost report for the four v3.3 evaluation tiers.",
+  "type": "object",
+  "required": ["schemaVersion", "generatedFrom", "recordedOn", "fixtureSha256", "calibrationVectorSha256", "fixtureNotice", "tiers"],
+  "properties": {
+    "schemaVersion": { "const": "gavio.eval-judge-evidence.v1" },
+    "generatedFrom": { "const": "benchmarks/eval-judge-evidence/fixtures.json" },
+    "recordedOn": { "type": "string", "format": "date" },
+    "fixtureSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "calibrationVectorSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "fixtureNotice": { "type": "string", "minLength": 1 },
+    "tiers": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["tier", "calibrationSetId", "caseCount", "agreementCount", "agreementRate", "recordedCostUsd", "costPer1000CasesUsd"],
+        "properties": {
+          "tier": { "type": "string", "enum": ["deterministic", "classifier", "criteria", "frontier"] },
+          "calibrationSetId": { "type": "string", "minLength": 1 },
+          "caseCount": { "type": "integer", "minimum": 1 },
+          "agreementCount": { "type": "integer", "minimum": 0 },
+          "agreementRate": { "type": "number", "minimum": 0, "maximum": 1 },
+          "recordedCostUsd": { "type": "number", "minimum": 0 },
+          "costPer1000CasesUsd": { "type": "number", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

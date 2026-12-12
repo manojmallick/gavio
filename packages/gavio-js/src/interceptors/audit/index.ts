@@ -1,4 +1,5 @@
 export { auditInterceptor, isAuditInterceptor, AUDIT_NAME } from './interceptor.js'
+export { AuditInterceptor } from './interceptor.js'
 export type { AuditInterceptorOptions } from './interceptor.js'
 export { AuditRecord, SCHEMA_VERSION } from './record.js'
 export type { AuditRecordInit } from './record.js'

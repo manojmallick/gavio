@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import TYPE_CHECKING
 
+from ..._ids import new_trace_id
 from ...context import InterceptorContext
 from ...request import GavioRequest
 from ...response import GavioResponse
@@ -14,6 +16,9 @@ from .sink import AuditSink
 from .sinks.stdout import StdoutSink
 
 logger = logging.getLogger("gavio.audit")
+
+if TYPE_CHECKING:
+    from ...prompts.judge import ClassifierJudgeAuditEntry
 
 _PROMPT_HASH_KEY = "audit_prompt_hash"
 _LINEAGE_KEY = "audit_lineage"
@@ -88,15 +93,41 @@ class AuditInterceptor(Interceptor):
             loop_guard=dict(ctx.loop_guard) if ctx.loop_guard is not None else None,
         )
         if self.hash_chain:
-            async with self._chain_lock:
-                record.previous_hash = self._last_hash
-                self._last_hash = record.content_hash()
+            await self._append(record, strict=False)
+        else:
+            try:
+                await self.sink.write(record)
+            except Exception:  # noqa: BLE001 - auditing must never break the call
+                logger.exception("audit sink write failed for trace %s", record.trace_id)
         response.audit = record
-        try:
-            await self.sink.write(record)
-        except Exception:  # noqa: BLE001 - auditing must never break the call
-            logger.exception("audit sink write failed for trace %s", record.trace_id)
         return response
+
+    async def record_judge_verdict(self, entry: ClassifierJudgeAuditEntry) -> None:
+        """Append one classifier verdict, failing closed if a hash-chained write fails."""
+        if not self.hash_chain:
+            raise RuntimeError("classifier judge audit requires hash_chain=True")
+        record = AuditRecord(
+            trace_id=new_trace_id(),
+            provider="classifier_judge",
+            model=entry.result.adapter or "unknown",
+            timestamp_utc=AuditRecord.now_utc(),
+            prompt_hash=entry.prompt_hash,
+            response_hash=entry.response_hash,
+            classifier_judge=entry.to_dict(),
+        )
+        await self._append(record, strict=True)
+
+    async def _append(self, record: AuditRecord, *, strict: bool) -> None:
+        async with self._chain_lock:
+            record.previous_hash = self._last_hash
+            try:
+                await self.sink.write(record)
+            except Exception:  # noqa: BLE001 - strict judge writes propagate
+                if strict:
+                    raise
+                logger.exception("audit sink write failed for trace %s", record.trace_id)
+                return
+            self._last_hash = record.content_hash()
 
 
 def _resolve_sink(sink: AuditSink | str | None) -> AuditSink:

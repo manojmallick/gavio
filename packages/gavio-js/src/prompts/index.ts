@@ -553,6 +553,7 @@ export function promptEvalLink(init: PromptEvalLinkInit): PromptEvalLink {
 
 export {
   ClassifierJudge,
+  ClassifierJudgeAuditEntry,
   ClassifierJudgeBatchResponse,
   ClassifierJudgeBatchResult,
   ClassifierJudgeConfig,
@@ -578,6 +579,8 @@ export {
 export type {
   BatchJudgeAdapter,
   ClassifierJudgeCache,
+  ClassifierJudgeAuditSink,
+  ClassifierJudgeAuditEntryInit,
   ClassifierJudgeAdapter,
   ClassifierAction,
   ClassifierJudgeBatchResponseInit,

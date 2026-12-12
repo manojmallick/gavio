@@ -53,6 +53,7 @@ export interface AuditRecordInit {
   lineage?: PromptLineage | null
   toolCalls?: AuditToolCall[]
   loopGuard?: LoopGuardAuditEntry | null
+  classifierJudge?: Record<string, unknown> | null
   previousHash?: string
   schemaVersion?: string
 }
@@ -97,6 +98,8 @@ export class AuditRecord {
    * null, so existing hash chains still verify.
    */
   loopGuard: LoopGuardAuditEntry | null
+  /** Metadata-only classifier verdict; omitted when absent to preserve older chain inputs. */
+  classifierJudge: Record<string, unknown> | null
   previousHash: string
   schemaVersion: string
 
@@ -125,6 +128,7 @@ export class AuditRecord {
     this.lineage = init.lineage ?? null
     this.toolCalls = init.toolCalls ?? []
     this.loopGuard = init.loopGuard ?? null
+    this.classifierJudge = init.classifierJudge ?? null
     this.previousHash = init.previousHash ?? ''
     this.schemaVersion = init.schemaVersion ?? SCHEMA_VERSION
   }
@@ -168,6 +172,7 @@ export class AuditRecord {
       json['toolCalls'] = this.toolCalls.map((call) => ({ ...call }))
     }
     if (this.loopGuard !== null) json['loopGuard'] = { ...this.loopGuard }
+    if (this.classifierJudge !== null) json['classifierJudge'] = { ...this.classifierJudge }
     return json
   }
 

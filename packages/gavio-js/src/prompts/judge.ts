@@ -25,6 +25,7 @@ export interface ClassifierJudgeConfigInit {
   onUnavailable?: ClassifierFallbackAction
   onEscalationExhausted?: ClassifierFallbackAction
   rubricVersion?: string
+  rubricId?: string
 }
 
 export class ClassifierJudgeConfig {
@@ -35,6 +36,7 @@ export class ClassifierJudgeConfig {
   readonly onUnavailable: ClassifierFallbackAction
   readonly onEscalationExhausted: ClassifierFallbackAction
   readonly rubricVersion: string | null
+  readonly rubricId: string | null
 
   constructor(init: ClassifierJudgeConfigInit) {
     if (init.type !== undefined && init.type !== 'classifier') {
@@ -62,12 +64,16 @@ export class ClassifierJudgeConfig {
     if (init.rubricVersion !== undefined && (typeof init.rubricVersion !== 'string' || init.rubricVersion.trim().length === 0)) {
       throw new Error('rubricVersion must be a non-empty string')
     }
+    if (init.rubricId !== undefined && (typeof init.rubricId !== 'string' || init.rubricId.trim().length === 0)) {
+      throw new Error('rubricId must be a non-empty string')
+    }
     this.criteria = init.criteria
     this.confidenceThreshold = threshold
     this.onLowConfidence = onLowConfidence
     this.onUnavailable = onUnavailable
     this.onEscalationExhausted = onEscalationExhausted
     this.rubricVersion = init.rubricVersion ?? null
+    this.rubricId = init.rubricId ?? null
   }
 
   static from(init: ClassifierJudgeConfigInit): ClassifierJudgeConfig {
@@ -84,6 +90,7 @@ export class ClassifierJudgeConfig {
       onEscalationExhausted: this.onEscalationExhausted,
     }
     if (this.rubricVersion !== null) data.rubricVersion = this.rubricVersion
+    if (this.rubricId !== null) data.rubricId = this.rubricId
     return data
   }
 }
@@ -256,6 +263,49 @@ export interface ClassifierJudgeResult {
   adapter: string | null
   escalated: boolean
   flags: string[]
+}
+
+export interface ClassifierJudgeAuditEntryInit {
+  caseId: string
+  rubricId: string | null
+  rubricVersion: string | null
+  promptHash: string
+  responseHash: string
+  result: ClassifierJudgeResult
+}
+
+/** Hash references and result metadata only; prompt/response text is not retained. */
+export class ClassifierJudgeAuditEntry {
+  readonly schemaVersion = 'gavio.classifier-judge-audit.v1'
+  readonly caseId: string
+  readonly rubricId: string | null
+  readonly rubricVersion: string | null
+  readonly promptHash: string
+  readonly responseHash: string
+  readonly result: ClassifierJudgeResult
+
+  constructor(init: ClassifierJudgeAuditEntryInit) {
+    this.caseId = init.caseId
+    this.rubricId = init.rubricId
+    this.rubricVersion = init.rubricVersion
+    this.promptHash = init.promptHash
+    this.responseHash = init.responseHash
+    this.result = { ...init.result, flags: [...init.result.flags] }
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      schemaVersion: this.schemaVersion,
+      caseId: this.caseId,
+      rubricId: this.rubricId,
+      rubricVersion: this.rubricVersion,
+      result: { ...this.result, flags: [...this.result.flags] },
+    }
+  }
+}
+
+export interface ClassifierJudgeAuditSink {
+  recordJudgeVerdict(entry: ClassifierJudgeAuditEntry): Promise<void>
 }
 
 export interface ClassifierJudgeCache {
@@ -448,6 +498,7 @@ export class ClassifierRubric {
     return new ClassifierJudgeConfig({
       criteria: this.criteria,
       rubricVersion: this.version,
+      rubricId: this.id,
       confidenceThreshold: this.confidenceThreshold,
       onLowConfidence: this.onLowConfidence,
       onUnavailable: this.onUnavailable,
@@ -567,6 +618,7 @@ export class ClassifierJudge {
   constructor(
     adapters: Array<JudgeAdapter | BatchJudgeAdapter> = [],
     private readonly cache: ClassifierJudgeCache = new InMemoryClassifierJudgeCache(),
+    private readonly auditSink?: ClassifierJudgeAuditSink,
   ) {
     this.adapters = [...adapters]
     for (const adapter of this.adapters) {
@@ -722,6 +774,19 @@ export class ClassifierJudge {
     }
     for (const state of states) {
       if (cacheableResult(state.result)) this.cache.set(state.cacheKey, cloneJudgeResult(state.result!))
+    }
+    if (this.auditSink !== undefined) {
+      for (const state of states) {
+        const result = state.result!
+        await this.auditSink.recordJudgeVerdict(new ClassifierJudgeAuditEntry({
+          caseId: state.request.caseId,
+          rubricId: state.config.rubricId,
+          rubricVersion: state.config.rubricVersion,
+          promptHash: createHash('sha256').update(canonicalJson(state.request.toJSON())).digest('hex'),
+          responseHash: createHash('sha256').update(canonicalJson(result)).digest('hex'),
+          result,
+        }))
+      }
     }
     return states.map((state) => state.result!)
   }

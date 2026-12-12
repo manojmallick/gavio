@@ -18,12 +18,16 @@ on:
     paths:
       - "benchmarks/**"
       - "packages/**"
+      - "spec/**"
+      - "test-vectors/prompts/**"
       - ".github/workflows/benchmarks.yml"
   push:
     branches: [main]
     paths:
       - "benchmarks/**"
       - "packages/**"
+      - "spec/**"
+      - "test-vectors/prompts/**"
       - ".github/workflows/benchmarks.yml"
   workflow_dispatch:
 
@@ -59,6 +63,11 @@ jobs:
       - name: Build JS SDK
         working-directory: packages/gavio-js
         run: npm ci && npm run build
+      - name: Check recorded judge evidence
+        run: |
+          node --test benchmarks/eval-judge-evidence/generate.test.mjs
+          node benchmarks/eval-judge-evidence/generate.mjs --check
+          python3 benchmarks/eval-judge-evidence/validate.py
       - name: Run harnesses, combine into latest.json, validate
         env:
           VALIDATE_ARGS: --require-schema
@@ -69,6 +78,13 @@ jobs:
         with:
           name: benchmarks-latest-json
           path: benchmarks/latest.json
+          if-no-files-found: warn
+      - name: Upload eval judge evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-judge-evidence-latest-json
+          path: benchmarks/eval-judge-evidence/latest.json
           if-no-files-found: warn
       - name: Upload per-SDK runs
         if: always()
