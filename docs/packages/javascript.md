@@ -221,12 +221,33 @@ const guard = piiGuard({ scanners: policyPackScanners(corePolicyPack(), fintech,
 | OpenAI | `'openai'` | `OPENAI_API_KEY` |
 | Gemini | `'gemini'` | `GEMINI_API_KEY` |
 | Azure OpenAI | `'azure_openai'` | `AZURE_OPENAI_API_KEY` + `AZURE_OPENAI_ENDPOINT` |
+| Discovery Engine / Vertex AI Search | `'discovery_engine'` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` |
 | OpenRouter | `'openrouter'` | `OPENROUTER_API_KEY` |
 | Ollama | `'ollama'` | — (local; `OLLAMA_HOST`) |
 | Mock | dev mode / `mockProvider()` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; OpenRouter was added
 in **v0.13.0**.
+
+### Google Discovery Engine / Vertex AI Search (F-ADP-05)
+
+The default mode calls the answer endpoint. Set `mode: 'search'` for enterprise
+search. Citation counts and source references are available at
+`response.metadata.grounding`. See the shared
+[configuration reference](../configuration.md#discovery-engine--vertex-ai-search-f-adp-05)
+for credentials, defaults, token refresh, and billing details.
+
+```typescript
+import { Gateway } from 'gavio'
+import { discoveryEngineAdapter } from 'gavio/providers'
+
+const gw = new Gateway().withAdapter(discoveryEngineAdapter({ mode: 'search' }))
+const response = await gw.complete({
+  messages: [{ role: 'user', content: 'Find the return policy' }],
+})
+console.log(response.content)
+console.log(response.metadata.grounding)
+```
 
 ```typescript
 import { anthropicAdapter } from 'gavio/providers/anthropic'

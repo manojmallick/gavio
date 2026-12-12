@@ -172,11 +172,30 @@ PiiGuard(scanners=policy_pack_scanners(core_policy_pack(), fintech, custom))
 | OpenAI | `"openai"` / `Provider.OPENAI` | `OPENAI_API_KEY` | `gpt-4o` (default) |
 | Gemini | `"gemini"` / `Provider.GEMINI` | `GEMINI_API_KEY` | e.g. `gemini-2.0-flash` |
 | Azure OpenAI | `"azure_openai"` / `Provider.AZURE_OPENAI` | `AZURE_OPENAI_API_KEY` + `AZURE_OPENAI_ENDPOINT` | your deployment name |
+| Discovery Engine / Vertex AI Search | `"discovery_engine"` / `Provider.DISCOVERY_ENGINE` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` | `discovery_engine` (default label) |
 | Ollama | `"ollama"` / `Provider.OLLAMA` | — (local; `OLLAMA_HOST`) | any pulled model, e.g. `llama3.2` — cost $0 |
 | Mock | `"mock"` / dev mode | — | `mock` |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; every adapter uses
 stdlib HTTP (no vendor SDK).
+
+### Google Discovery Engine / Vertex AI Search (F-ADP-05)
+
+`Provider.DISCOVERY_ENGINE` uses the answer endpoint by default. Choose
+`mode="search"` for enterprise search; grounding references and citation counts
+are available at `response.metadata["grounding"]`. See the shared
+[configuration reference](configuration.md#discovery-engine--vertex-ai-search-f-adp-05)
+for credentials, defaults, token refresh, and billing details.
+
+```python
+from gavio import Gateway
+from gavio.providers.discovery_engine import DiscoveryEngineAdapter
+
+gw = Gateway.builder().adapter(DiscoveryEngineAdapter(mode="search")).build()
+response = await gw.complete(messages=[{"role": "user", "content": "Find the return policy"}])
+print(response.content)
+print(response.metadata["grounding"])
+```
 
 Full adapter config:
 

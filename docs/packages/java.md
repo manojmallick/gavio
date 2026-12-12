@@ -65,6 +65,7 @@ implementation("io.github.manojmallick:gavio-interceptor-pii:3.2.2")
 | `gavio-provider-openai` | `OpenAiAdapter` (+ `GavioOpenAI` drop-in shim) |
 | `gavio-provider-anthropic` | `AnthropicAdapter` |
 | `gavio-provider-gemini` | `GeminiAdapter` |
+| `gavio-provider-discovery-engine` | `DiscoveryEngineAdapter` (Google Vertex AI Search) |
 | `gavio-provider-azure` | `AzureOpenAiAdapter` |
 | `gavio-provider-openrouter` | `OpenRouterAdapter` |
 | `gavio-provider-ollama` | `OllamaAdapter` (local, free) |
@@ -295,12 +296,36 @@ var guard = PiiGuard.builder()
 | OpenAI | `OPENAI` | `OPENAI_API_KEY` |
 | Gemini | `GEMINI` | `GEMINI_API_KEY` |
 | Azure OpenAI | `AZURE_OPENAI` | `AZURE_OPENAI_API_KEY` + `AZURE_OPENAI_ENDPOINT` |
+| Discovery Engine / Vertex AI Search | `DISCOVERY_ENGINE` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` |
 | OpenRouter | `OPENROUTER` | `OPENROUTER_API_KEY` |
 | Ollama | `OLLAMA` | — (local; `OLLAMA_HOST`) |
 | Mock | dev mode / `MockProvider` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; OpenRouter was added
 in **v0.13.0** (add the matching `gavio-provider-*` artifact).
+
+### Google Discovery Engine / Vertex AI Search (F-ADP-05)
+
+Add the optional `gavio-provider-discovery-engine` artifact. The answer endpoint
+is the default; set `mode("search")` for enterprise search. Citation counts and
+source references are available in `response.metadata().get("grounding")`.
+See the shared [configuration reference](../configuration.md#discovery-engine--vertex-ai-search-f-adp-05)
+for credentials, defaults, token refresh, and billing details.
+
+```java
+import io.gavio.Gateway;
+import io.gavio.GavioRequest;
+import io.gavio.GavioResponse;
+import io.gavio.providers.discoveryengine.DiscoveryEngineAdapter;
+
+Gateway gw = Gateway.builder()
+    .adapter(DiscoveryEngineAdapter.builder().mode("search").build())
+    .build();
+GavioResponse response = gw.complete(
+    GavioRequest.builder().message("user", "Find the return policy").build()).join();
+System.out.println(response.content());
+System.out.println(response.metadata().get("grounding"));
+```
 
 OpenRouter accepts direct adapter options for custom base URLs and optional
 attribution headers:

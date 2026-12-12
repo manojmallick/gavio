@@ -444,5 +444,6 @@ def _default_model(adapter: ProviderAdapter) -> str:
         "openai": "gpt-4o",
         "anthropic": "claude-sonnet-4-6",
         "openrouter": "openai/gpt-4o",
+        "discovery_engine": "discovery_engine",
         "mock": "mock",
     }.get(adapter.provider_name, "mock")

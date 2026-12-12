@@ -88,6 +88,7 @@ const DEFAULT_MODELS: Record<string, string> = {
   openai: 'gpt-4o',
   anthropic: 'claude-sonnet-4-6',
   openrouter: 'openai/gpt-4o',
+  discovery_engine: 'discovery_engine',
   mock: 'mock',
 }
 

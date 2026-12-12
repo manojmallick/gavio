@@ -52,6 +52,7 @@
     <module>gavio-provider-azure</module>
     <module>gavio-provider-openrouter</module>
     <module>gavio-provider-ollama</module>
+    <module>gavio-provider-discovery-engine</module>
     <module>gavio-testing</module>
   </modules>
 
@@ -146,6 +147,11 @@
       <dependency>
         <groupId>io.github.manojmallick</groupId>
         <artifactId>gavio-provider-ollama</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.manojmallick</groupId>
+        <artifactId>gavio-provider-discovery-engine</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

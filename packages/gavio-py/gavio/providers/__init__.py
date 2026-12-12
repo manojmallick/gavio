@@ -10,6 +10,7 @@ from ..types import Provider
 from .anthropic import AnthropicAdapter
 from .azure_openai import AzureOpenAIAdapter
 from .base import ProviderAdapter
+from .discovery_engine import DiscoveryEngineAdapter
 from .gemini import GeminiAdapter
 from .mock import MockProvider
 from .ollama import OllamaAdapter
@@ -24,6 +25,7 @@ __all__ = [
     "AnthropicAdapter",
     "GeminiAdapter",
     "AzureOpenAIAdapter",
+    "DiscoveryEngineAdapter",
     "OllamaAdapter",
     "OpenRouterAdapter",
     "build_adapter",
@@ -38,6 +40,7 @@ _REGISTRY: dict[Provider, AdapterFactory] = {
     Provider.ANTHROPIC: AnthropicAdapter,
     Provider.GEMINI: GeminiAdapter,
     Provider.AZURE_OPENAI: AzureOpenAIAdapter,
+    Provider.DISCOVERY_ENGINE: DiscoveryEngineAdapter,
     Provider.OPENROUTER: OpenRouterAdapter,
     Provider.OLLAMA: OllamaAdapter,
     Provider.MOCK: MockProvider,
