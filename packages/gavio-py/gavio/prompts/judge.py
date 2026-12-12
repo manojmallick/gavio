@@ -19,6 +19,10 @@ CLASSIFIER_RESPONSE_SCHEMA_VERSION = "gavio.classifier-judge-response.v1"
 CLASSIFIER_RESULT_SCHEMA_VERSION = "gavio.classifier-judge-result.v1"
 CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION = "gavio.classifier-judge-batch-response.v1"
 CLASSIFIER_JUDGE_CACHE_KEY_SCHEMA_VERSION = "gavio.classifier-judge-cache-key.v1"
+CLASSIFIER_RUBRIC_SCHEMA_VERSION = "gavio.classifier-rubric.v1"
+CLASSIFIER_RUBRIC_CALIBRATION_REPORT_SCHEMA_VERSION = (
+    "gavio.classifier-rubric-calibration-report.v1"
+)
 
 
 class JudgeUnavailableError(Exception):
@@ -35,6 +39,7 @@ class ClassifierJudgeConfig:
     on_unavailable: ClassifierFallbackAction = "fail"
     on_escalation_exhausted: ClassifierFallbackAction = "fail"
     rubric_version: str | None = None
+    rubric_id: str | None = None
 
     def __post_init__(self) -> None:
         if not self.criteria.strip():
@@ -53,6 +58,8 @@ class ClassifierJudgeConfig:
             raise ValueError("onEscalationExhausted must be fail or pass_with_flag")
         if self.rubric_version is not None and not self.rubric_version.strip():
             raise ValueError("rubricVersion must not be empty")
+        if self.rubric_id is not None and not self.rubric_id.strip():
+            raise ValueError("rubricId must not be empty")
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ClassifierJudgeConfig:
@@ -67,6 +74,9 @@ class ClassifierJudgeConfig:
         rubric_version = data.get("rubricVersion", data.get("rubric_version"))
         if rubric_version is not None and not isinstance(rubric_version, str):
             raise ValueError("rubricVersion must be a string")
+        rubric_id = data.get("rubricId", data.get("rubric_id"))
+        if rubric_id is not None and not isinstance(rubric_id, str):
+            raise ValueError("rubricId must be a string")
         return cls(
             criteria=criteria,
             confidence_threshold=float(threshold),
@@ -81,6 +91,7 @@ class ClassifierJudgeConfig:
                 data.get("on_escalation_exhausted", "fail"),
             )),  # type: ignore[arg-type]
             rubric_version=rubric_version,
+            rubric_id=rubric_id,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -94,6 +105,8 @@ class ClassifierJudgeConfig:
         }
         if self.rubric_version is not None:
             data["rubricVersion"] = self.rubric_version
+        if self.rubric_id is not None:
+            data["rubricId"] = self.rubric_id
         return data
 
 
@@ -271,6 +284,33 @@ class ClassifierJudgeResult:
         }
 
 
+@dataclass(frozen=True)
+class ClassifierJudgeAuditEntry:
+    """Hash references plus metadata only; prompt and response content are never retained."""
+
+    case_id: str
+    rubric_id: str | None
+    rubric_version: str | None
+    prompt_hash: str
+    response_hash: str
+    result: ClassifierJudgeResult
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schemaVersion": "gavio.classifier-judge-audit.v1",
+            "caseId": self.case_id,
+            "rubricId": self.rubric_id,
+            "rubricVersion": self.rubric_version,
+            "result": self.result.to_dict(),
+        }
+
+
+class ClassifierJudgeAuditSink(Protocol):
+    """Receives completed classifier decisions for metadata-only audit storage."""
+
+    async def record_judge_verdict(self, entry: ClassifierJudgeAuditEntry) -> None: ...
+
+
 class ClassifierJudgeCache(Protocol):
     """Store metadata-only classifier results under opaque cache keys."""
 
@@ -312,6 +352,259 @@ class InMemoryClassifierJudgeCache:
         self._entries.clear()
 
 
+@dataclass(frozen=True)
+class ClassifierRubricCalibrationCase:
+    """One labeled prompt/answer pair used to calibrate a classifier rubric."""
+
+    id: str
+    messages: tuple[dict[str, Any], ...]
+    response: str
+    expected_label: Literal["pass", "fail"]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or not self.id.strip():
+            raise ValueError("rubric calibration case id must not be empty")
+        if not isinstance(self.response, str):
+            raise ValueError("rubric calibration response must be a string")
+        if self.expected_label not in {"pass", "fail"}:
+            raise ValueError("rubric calibration expectedLabel must be pass or fail")
+        if not isinstance(self.messages, (list, tuple)) or not self.messages:
+            raise ValueError("rubric calibration messages must be a non-empty array")
+        if any(
+            not isinstance(message, dict)
+            or not isinstance(message.get("role"), str)
+            or not isinstance(message.get("content"), str)
+            for message in self.messages
+        ):
+            raise ValueError("rubric calibration messages require string role and content fields")
+        object.__setattr__(self, "messages", tuple(dict(message) for message in self.messages))
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ClassifierRubricCalibrationCase:
+        case_id = data.get("id")
+        expected_label = data.get("expectedLabel", data.get("expected_label"))
+        messages = data.get("messages")
+        response = data.get("response")
+        if (
+            not isinstance(case_id, str)
+            or not isinstance(expected_label, str)
+            or not isinstance(messages, list)
+            or not isinstance(response, str)
+        ):
+            raise ValueError("rubric calibration case requires messages and response")
+        return cls(case_id, tuple(messages), response, expected_label)  # type: ignore[arg-type]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "messages": [dict(message) for message in self.messages],
+            "response": self.response,
+            "expectedLabel": self.expected_label,
+        }
+
+
+@dataclass(frozen=True)
+class ClassifierRubricCalibrationSet:
+    """Versioned labeled examples owned by one classifier rubric."""
+
+    id: str
+    version: str
+    cases: tuple[ClassifierRubricCalibrationCase, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or not self.id.strip():
+            raise ValueError("rubric calibration set id must not be empty")
+        if not isinstance(self.version, str) or not self.version.strip():
+            raise ValueError("rubric calibration set version must not be empty")
+        cases = tuple(self.cases)
+        if not cases or any(
+            not isinstance(case, ClassifierRubricCalibrationCase) for case in cases
+        ):
+            raise ValueError("rubric calibration set must contain calibration cases")
+        case_ids = [case.id for case in cases]
+        if len(set(case_ids)) != len(case_ids):
+            raise ValueError("rubric calibration case IDs must be unique")
+        labels = {case.expected_label for case in cases}
+        if labels != {"pass", "fail"}:
+            raise ValueError("rubric calibration set must include expected pass and fail cases")
+        object.__setattr__(self, "cases", cases)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ClassifierRubricCalibrationSet:
+        set_id = data.get("id")
+        version = data.get("version")
+        raw_cases = data.get("cases")
+        if (
+            not isinstance(set_id, str)
+            or not isinstance(version, str)
+            or not isinstance(raw_cases, list)
+        ):
+            raise ValueError("rubric calibration set cases must be an array")
+        cases = tuple(
+            item if isinstance(item, ClassifierRubricCalibrationCase)
+            else ClassifierRubricCalibrationCase.from_dict(item)
+            for item in raw_cases
+        )
+        return cls(set_id, version, cases)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "version": self.version,
+            "cases": [case.to_dict() for case in self.cases],
+        }
+
+
+@dataclass(frozen=True)
+class ClassifierRubric:
+    """A versioned classifier policy with a labeled calibration set."""
+
+    id: str
+    version: str
+    criteria: str
+    calibration_set: ClassifierRubricCalibrationSet
+    confidence_threshold: float = 0.8
+    on_low_confidence: ClassifierAction = "fail"
+    on_unavailable: ClassifierFallbackAction = "fail"
+    on_escalation_exhausted: ClassifierFallbackAction = "fail"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or not self.id.strip():
+            raise ValueError("classifier rubric id must not be empty")
+        if not isinstance(self.version, str) or not self.version.strip():
+            raise ValueError("classifier rubric version must not be empty")
+        if not isinstance(self.calibration_set, ClassifierRubricCalibrationSet):
+            raise ValueError("classifier rubric calibrationSet is required")
+        self.judge_config()
+
+    def judge_config(self) -> ClassifierJudgeConfig:
+        return ClassifierJudgeConfig(
+            criteria=self.criteria,
+            confidence_threshold=self.confidence_threshold,
+            on_low_confidence=self.on_low_confidence,
+            on_unavailable=self.on_unavailable,
+            on_escalation_exhausted=self.on_escalation_exhausted,
+            rubric_version=self.version,
+            rubric_id=self.id,
+        )
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ClassifierRubric:
+        if data.get("schemaVersion") != CLASSIFIER_RUBRIC_SCHEMA_VERSION:
+            raise ValueError(f"unsupported classifier rubric schema: {data.get('schemaVersion')}")
+        rubric_id = data.get("id")
+        version = data.get("version")
+        criteria = data.get("criteria")
+        calibration_set = data.get("calibrationSet", data.get("calibration_set"))
+        if (
+            not isinstance(rubric_id, str)
+            or not isinstance(version, str)
+            or not isinstance(criteria, str)
+        ):
+            raise ValueError("classifier rubric requires string id, version, and criteria")
+        if not isinstance(calibration_set, dict):
+            raise ValueError("classifier rubric calibrationSet must be an object")
+        threshold = data.get("confidenceThreshold", data.get("confidence_threshold", 0.8))
+        if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
+            raise ValueError("classifier rubric confidenceThreshold must be a number")
+        return cls(
+            id=rubric_id,
+            version=version,
+            criteria=criteria,
+            calibration_set=ClassifierRubricCalibrationSet.from_dict(calibration_set),
+            confidence_threshold=float(threshold),
+            on_low_confidence=str(
+                data.get("onLowConfidence", data.get("on_low_confidence", "fail"))
+            ),  # type: ignore[arg-type]
+            on_unavailable=str(
+                data.get("onUnavailable", data.get("on_unavailable", "fail"))
+            ),  # type: ignore[arg-type]
+            on_escalation_exhausted=str(data.get(
+                "onEscalationExhausted",
+                data.get("on_escalation_exhausted", "fail"),
+            )),  # type: ignore[arg-type]
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        config = self.judge_config().to_dict()
+        return {
+            "schemaVersion": CLASSIFIER_RUBRIC_SCHEMA_VERSION,
+            "id": self.id,
+            "version": self.version,
+            "criteria": self.criteria,
+            "confidenceThreshold": config["confidenceThreshold"],
+            "onLowConfidence": config["onLowConfidence"],
+            "onUnavailable": config["onUnavailable"],
+            "onEscalationExhausted": config["onEscalationExhausted"],
+            "calibrationSet": self.calibration_set.to_dict(),
+        }
+
+
+@dataclass(frozen=True)
+class ClassifierRubricCalibrationCaseResult:
+    """Metadata-only outcome for one calibration example."""
+
+    id: str
+    expected_label: Literal["pass", "fail"]
+    actual_label: Literal["pass", "fail"] | None
+    confidence: float | None
+    availability: Literal["available", "unavailable"]
+    passed: bool
+    flags: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "expectedLabel": self.expected_label,
+            "actualLabel": self.actual_label,
+            "confidence": self.confidence,
+            "availability": self.availability,
+            "passed": self.passed,
+            "flags": list(self.flags),
+        }
+
+
+@dataclass(frozen=True)
+class ClassifierRubricCalibrationReport:
+    """Metadata-only report for a versioned rubric calibration run."""
+
+    rubric_id: str
+    rubric_version: str
+    calibration_set_id: str
+    calibration_set_version: str
+    cases: tuple[ClassifierRubricCalibrationCaseResult, ...]
+
+    @property
+    def total_cases(self) -> int:
+        return len(self.cases)
+
+    @property
+    def passed_cases(self) -> int:
+        return sum(1 for case in self.cases if case.passed)
+
+    @property
+    def failed_cases(self) -> int:
+        return self.total_cases - self.passed_cases
+
+    @property
+    def passed(self) -> bool:
+        return self.failed_cases == 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schemaVersion": CLASSIFIER_RUBRIC_CALIBRATION_REPORT_SCHEMA_VERSION,
+            "rubricId": self.rubric_id,
+            "rubricVersion": self.rubric_version,
+            "calibrationSetId": self.calibration_set_id,
+            "calibrationSetVersion": self.calibration_set_version,
+            "totalCases": self.total_cases,
+            "passedCases": self.passed_cases,
+            "failedCases": self.failed_cases,
+            "passed": self.passed,
+            "cases": [case.to_dict() for case in self.cases],
+        }
+
+
 class ClassifierJudge:
     """Run adapters in order, retry unavailable backends, and escalate uncertainty."""
 
@@ -320,9 +613,11 @@ class ClassifierJudge:
         adapters: Iterable[ClassifierJudgeAdapter] = (),
         *,
         cache: ClassifierJudgeCache | None = None,
+        audit_sink: ClassifierJudgeAuditSink | None = None,
     ) -> None:
         self.adapters = tuple(adapters)
         self.cache = cache if cache is not None else InMemoryClassifierJudgeCache()
+        self.audit_sink = audit_sink
         for adapter in self.adapters:
             name = getattr(adapter, "name", None)
             if not isinstance(name, str) or not name.strip():
@@ -338,6 +633,49 @@ class ClassifierJudge:
         config: ClassifierJudgeConfig,
     ) -> ClassifierJudgeResult:
         return (await self.evaluate_batch((request,), (config,)))[0]
+
+    async def calibrate(
+        self, rubric: ClassifierRubric
+    ) -> ClassifierRubricCalibrationReport:
+        """Run the rubric's labeled calibration set through this judge's adapters."""
+        if not isinstance(rubric, ClassifierRubric):
+            raise TypeError("calibrate requires a ClassifierRubric")
+        requests = tuple(
+            JudgeRequest(
+                case_id=case.id,
+                template_id=rubric.id,
+                template_version=rubric.version,
+                messages=case.messages,
+                criteria=rubric.criteria,
+                response=case.response,
+            )
+            for case in rubric.calibration_set.cases
+        )
+        config = rubric.judge_config()
+        results = await self.evaluate_batch(requests, (config,) * len(requests))
+        cases = tuple(
+            ClassifierRubricCalibrationCaseResult(
+                id=calibration_case.id,
+                expected_label=calibration_case.expected_label,
+                actual_label=result.label,
+                confidence=result.confidence,
+                availability=result.availability,
+                passed=(
+                    result.availability == "available"
+                    and result.label == calibration_case.expected_label
+                    and "low_confidence" not in result.flags
+                ),
+                flags=result.flags,
+            )
+            for calibration_case, result in zip(rubric.calibration_set.cases, results, strict=True)
+        )
+        return ClassifierRubricCalibrationReport(
+            rubric_id=rubric.id,
+            rubric_version=rubric.version,
+            calibration_set_id=rubric.calibration_set.id,
+            calibration_set_version=rubric.calibration_set.version,
+            cases=cases,
+        )
 
     def clear_cache(self) -> None:
         """Clear this judge's configured cache."""
@@ -450,6 +788,23 @@ class ClassifierJudge:
                     )
             if state.result is not None and _cacheable_result(state.result):
                 self.cache.set(state.cache_key, state.result)
+        if self.audit_sink is not None:
+            for state in states:
+                assert state.result is not None
+                await self.audit_sink.record_judge_verdict(
+                    ClassifierJudgeAuditEntry(
+                        case_id=state.request.case_id,
+                        rubric_id=state.config.rubric_id,
+                        rubric_version=state.config.rubric_version,
+                        prompt_hash=hashlib.sha256(
+                            _canonical_json(state.request.to_dict()).encode("utf-8")
+                        ).hexdigest(),
+                        response_hash=hashlib.sha256(
+                            _canonical_json(state.result.to_dict()).encode("utf-8")
+                        ).hexdigest(),
+                        result=state.result,
+                    )
+                )
         return [state.result for state in states if state.result is not None]
 
 

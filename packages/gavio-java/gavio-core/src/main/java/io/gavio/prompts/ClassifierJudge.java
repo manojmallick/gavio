@@ -23,20 +23,34 @@ public final class ClassifierJudge {
 
     private final List<ClassifierJudgeAdapter> adapters;
     private final ClassifierJudgeCache cache;
+    private final ClassifierJudgeAuditSink auditSink;
 
     public ClassifierJudge(List<? extends ClassifierJudgeAdapter> adapters) {
-        this(adapters, new InMemoryClassifierJudgeCache());
+        this(adapters, new InMemoryClassifierJudgeCache(), null);
     }
 
     public ClassifierJudge(
             List<? extends ClassifierJudgeAdapter> adapters,
             ClassifierJudgeCache cache) {
+        this(adapters, cache, null);
+    }
+
+    public ClassifierJudge(
+            List<? extends ClassifierJudgeAdapter> adapters,
+            ClassifierJudgeCache cache,
+            ClassifierJudgeAuditSink auditSink) {
         this.adapters = adapters == null ? List.of() : List.copyOf(adapters);
         this.cache = cache == null ? new InMemoryClassifierJudgeCache() : cache;
+        this.auditSink = auditSink;
         validateAdapterNames(this.adapters);
     }
 
     public ClassifierJudge(JudgeAdapter primary, List<JudgeAdapter> fallbacks) {
+        this(primary, fallbacks, null);
+    }
+
+    public ClassifierJudge(
+            JudgeAdapter primary, List<JudgeAdapter> fallbacks, ClassifierJudgeAuditSink auditSink) {
         List<ClassifierJudgeAdapter> ordered = new ArrayList<>();
         if (primary != null) {
             ordered.add(primary);
@@ -46,12 +60,53 @@ public final class ClassifierJudge {
         }
         this.adapters = List.copyOf(ordered);
         this.cache = new InMemoryClassifierJudgeCache();
+        this.auditSink = auditSink;
         validateAdapterNames(this.adapters);
     }
 
     public CompletableFuture<ClassifierJudgeResult> evaluate(
             JudgeRequest request, ClassifierJudgeConfig config) {
         return evaluateBatch(List.of(request), List.of(config)).thenApply(results -> results.get(0));
+    }
+
+    /** Run a rubric's labeled calibration set through this judge's adapters. */
+    public CompletableFuture<ClassifierRubricCalibrationReport> calibrate(ClassifierRubric rubric) {
+        List<JudgeRequest> requests = new ArrayList<>();
+        List<ClassifierJudgeConfig> configs = new ArrayList<>();
+        ClassifierJudgeConfig config = rubric.judgeConfig();
+        for (ClassifierRubricCalibrationCase calibrationCase : rubric.calibrationSet().cases()) {
+            requests.add(new JudgeRequest(
+                    calibrationCase.id(),
+                    rubric.id(),
+                    rubric.version(),
+                    calibrationCase.messages(),
+                    rubric.criteria(),
+                    calibrationCase.response()));
+            configs.add(config);
+        }
+        return evaluateBatch(requests, configs).thenApply(results -> {
+            List<ClassifierRubricCalibrationCaseResult> cases = new ArrayList<>();
+            for (int index = 0; index < results.size(); index++) {
+                ClassifierRubricCalibrationCase calibrationCase = rubric.calibrationSet().cases().get(index);
+                ClassifierJudgeResult result = results.get(index);
+                cases.add(new ClassifierRubricCalibrationCaseResult(
+                        calibrationCase.id(),
+                        calibrationCase.expectedLabel(),
+                        result.label(),
+                        result.confidence(),
+                        result.availability(),
+                        "available".equals(result.availability())
+                                && calibrationCase.expectedLabel().equals(result.label())
+                                && !result.flags().contains("low_confidence"),
+                        result.flags()));
+            }
+            return new ClassifierRubricCalibrationReport(
+                    rubric.id(),
+                    rubric.version(),
+                    rubric.calibrationSet().id(),
+                    rubric.calibrationSet().version(),
+                    cases);
+        });
     }
 
     public void clearCache() {
@@ -83,7 +138,7 @@ public final class ClassifierJudge {
             ClassifierJudgeResult cached = cache.get(cacheKey).orElse(null);
             states.add(new JudgeState(request, config, cacheKey, cached));
         }
-        return evaluateAdapter(0, states).thenApply(ignored -> {
+        return evaluateAdapter(0, states).thenCompose(ignored -> {
             List<ClassifierJudgeResult> results = states.stream().map(JudgeState::finish).toList();
             for (int index = 0; index < states.size(); index++) {
                 ClassifierJudgeResult result = results.get(index);
@@ -91,8 +146,39 @@ public final class ClassifierJudge {
                     cache.put(states.get(index).cacheKey, result);
                 }
             }
-            return results;
+            return recordAuditEntries(states, results).thenApply(nothing -> results);
         });
+    }
+
+    private CompletableFuture<Void> recordAuditEntries(
+            List<JudgeState> states, List<ClassifierJudgeResult> results) {
+        if (auditSink == null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        CompletableFuture<Void> writes = CompletableFuture.completedFuture(null);
+        for (int index = 0; index < states.size(); index++) {
+            JudgeState state = states.get(index);
+            ClassifierJudgeResult result = results.get(index);
+            ClassifierJudgeAuditEntry entry = new ClassifierJudgeAuditEntry(
+                    state.request.caseId(),
+                    state.config.rubricId(),
+                    state.config.rubricVersion(),
+                    CanonicalJson.sha256Hex(state.request.toMap()),
+                    CanonicalJson.sha256Hex(result.toMap()),
+                    result);
+            writes = writes.thenCompose(ignored -> {
+                try {
+                    CompletableFuture<Void> write = auditSink.recordJudgeVerdict(entry);
+                    return write == null
+                            ? CompletableFuture.failedFuture(
+                                    new IllegalStateException("judge audit sink returned a null future"))
+                            : write;
+                } catch (Throwable error) {
+                    return CompletableFuture.failedFuture(error);
+                }
+            });
+        }
+        return writes;
     }
 
     private CompletableFuture<Void> evaluateAdapter(int index, List<JudgeState> states) {

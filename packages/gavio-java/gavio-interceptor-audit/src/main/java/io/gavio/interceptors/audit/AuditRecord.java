@@ -55,7 +55,8 @@ public record AuditRecord(
         String previousHash,
         String schemaVersion,
         List<ToolCallDigest> toolCalls,
-        Map<String, Object> loopGuard) {
+        Map<String, Object> loopGuard,
+        Map<String, Object> classifierJudge) {
 
     public static final String SCHEMA_VERSION = "1.0";
 
@@ -97,6 +98,42 @@ public record AuditRecord(
         }
         toolCalls = toolCalls == null ? List.of() : List.copyOf(toolCalls);
         loopGuard = loopGuard == null ? null : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(loopGuard));
+        classifierJudge = classifierJudge == null ? null
+                : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(classifierJudge));
+    }
+
+    /** Previous full constructor retained for source compatibility before classifier-judge audit metadata. */
+    public AuditRecord(
+            String traceId,
+            String provider,
+            String model,
+            String timestampUtc,
+            String parentTraceId,
+            String agentId,
+            String sessionId,
+            String subjectId,
+            String modelVersion,
+            String promptHash,
+            String responseHash,
+            TokenUsage tokenUsage,
+            double costUsd,
+            long latencyMs,
+            List<String> piiEntityTypes,
+            Map<String, Integer> piiEntityCounts,
+            List<String> interceptorsFired,
+            boolean cacheHit,
+            String cacheType,
+            String guardrailOutcome,
+            Double riskScore,
+            PromptLineage lineage,
+            String previousHash,
+            String schemaVersion,
+            List<ToolCallDigest> toolCalls,
+            Map<String, Object> loopGuard) {
+        this(traceId, provider, model, timestampUtc, parentTraceId, agentId, sessionId, subjectId,
+                modelVersion, promptHash, responseHash, tokenUsage, costUsd, latencyMs, piiEntityTypes,
+                piiEntityCounts, interceptorsFired, cacheHit, cacheType, guardrailOutcome, riskScore,
+                lineage, previousHash, schemaVersion, toolCalls, loopGuard, null);
     }
 
     /** A record without tool calls — the shape before F-ADP-03. */
@@ -188,6 +225,9 @@ public record AuditRecord(
         if (loopGuard != null) {
             data.put("loop_guard", new LinkedHashMap<>(loopGuard));
         }
+        if (classifierJudge != null) {
+            data.put("classifier_judge", new LinkedHashMap<>(classifierJudge));
+        }
         data.put("previous_hash", previousHash);
         data.put("schema_version", schemaVersion);
         return data;
@@ -200,6 +240,15 @@ public record AuditRecord(
     /** Hash of this record's content — used to build the v0.2.0 chain. */
     public String contentHash() {
         return hashText(toJson());
+    }
+
+    /** Return this record linked to a predecessor without changing any other record metadata. */
+    public AuditRecord withPreviousHash(String hash) {
+        return new AuditRecord(traceId, provider, model, timestampUtc, parentTraceId, agentId, sessionId,
+                subjectId, modelVersion, promptHash, responseHash, tokenUsage, costUsd, latencyMs,
+                piiEntityTypes, piiEntityCounts, interceptorsFired, cacheHit, cacheType,
+                guardrailOutcome, riskScore, lineage, hash, schemaVersion, toolCalls, loopGuard,
+                classifierJudge);
     }
 
     public static Builder builder() {
@@ -233,6 +282,7 @@ public record AuditRecord(
         private String previousHash = "";
         private List<ToolCallDigest> toolCalls = List.of();
         private Map<String, Object> loopGuard;
+        private Map<String, Object> classifierJudge;
 
         public Builder traceId(String v) {
             this.traceId = v;
@@ -360,12 +410,17 @@ public record AuditRecord(
             return this;
         }
 
+        public Builder classifierJudge(Map<String, Object> v) {
+            this.classifierJudge = v;
+            return this;
+        }
+
         public AuditRecord build() {
             return new AuditRecord(traceId, provider, model, timestampUtc, parentTraceId,
                     agentId, sessionId, subjectId, modelVersion, promptHash, responseHash,
                     tokenUsage, costUsd, latencyMs, piiEntityTypes, piiEntityCounts,
                     interceptorsFired, cacheHit, cacheType, guardrailOutcome, riskScore, lineage,
-                    previousHash, SCHEMA_VERSION, toolCalls, loopGuard);
+                    previousHash, SCHEMA_VERSION, toolCalls, loopGuard, classifierJudge);
         }
     }
 }

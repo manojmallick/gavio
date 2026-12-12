@@ -92,7 +92,7 @@ the next tier only when the current one is unsure.
 | `F-EVAL-12` | Versioned rubrics with labelled calibration sets, including deliberately bad answers | A rubric that passes known-bad answers fails CI |
 | `F-EVAL-13` | Judge audit: every verdict written to the hash-chained audit record as metadata only | Verdicts verify with the existing chain verifier |
 
-**Exit gate:** published judge agreement on the calibration sets and cost per 1,000 cases by tier, generated in CI from recorded fixtures.
+**Exit gate evidence:** [recorded-fixture judge agreement and cost per 1,000 cases by tier](../benchmarks/eval-judge-evidence/latest.json), regenerated and uploaded by [the benchmarks workflow](../.github/workflows/benchmarks.yml). See the [audit wiring and evidence notes](classifier-judge-audit.md) and [fixture details](../benchmarks/eval-judge-evidence/README.md).
 
 ## v3.4: Agents
 

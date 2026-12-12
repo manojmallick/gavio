@@ -296,6 +296,35 @@ See `spec/ClassifierJudgeCacheKey.schema.json` and
 `test-vectors/prompts/classifier-judge-cache-key.json` for the shared key
 contract.
 
+## Versioned Rubrics and Calibration (F-EVAL-12 preview)
+
+A `ClassifierRubric` groups stable criteria and judge policy under an explicit
+ID and version. Its versioned calibration set contains labeled `pass` and
+`fail` examples with prompt messages and candidate answers. Run it with
+`ClassifierJudge.calibrate(rubric)` in all three SDKs. Calibration uses the
+normal batch, fallback, confidence, and cache paths.
+
+Every example must match its expected label with an available, sufficiently
+confident judge result. A known-bad answer labeled `fail` that receives `pass`
+fails the report, as does an unavailable or low-confidence result. Use the
+report's `passed` field as the CI gate. It contains rubric/set identity,
+aggregate counts, case IDs, expected and actual labels, confidence,
+availability, and flags. It never includes prompt messages, candidate
+responses, or rubric criteria. Changing the rubric version changes the judge
+cache identity.
+
+See `spec/ClassifierRubric.schema.json` and
+`test-vectors/prompts/classifier-rubric-calibration.json` for the shared
+contract.
+
+Python CI usage:
+
+```python
+report = await judge.calibrate(rubric)
+if not report.passed:
+    raise SystemExit("classifier rubric calibration failed")
+```
+
 Shared vectors live in `test-vectors/prompts/registry-evals.json`,
 `test-vectors/prompts/registry-v2.json`, and
 `test-vectors/prompts/workflow.json`, and

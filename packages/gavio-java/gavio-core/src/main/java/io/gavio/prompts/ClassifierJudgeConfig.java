@@ -10,7 +10,8 @@ public record ClassifierJudgeConfig(
         String onLowConfidence,
         String onUnavailable,
         String onEscalationExhausted,
-        String rubricVersion) {
+        String rubricVersion,
+        String rubricId) {
 
     public ClassifierJudgeConfig {
         if (criteria == null || criteria.isBlank()) {
@@ -31,6 +32,19 @@ public record ClassifierJudgeConfig(
         if (rubricVersion != null && rubricVersion.isBlank()) {
             throw new IllegalArgumentException("rubricVersion must not be empty");
         }
+        if (rubricId != null && rubricId.isBlank()) {
+            throw new IllegalArgumentException("rubricId must not be empty");
+        }
+    }
+
+    public ClassifierJudgeConfig(
+            String criteria,
+            double confidenceThreshold,
+            String onLowConfidence,
+            String onUnavailable,
+            String onEscalationExhausted,
+            String rubricVersion) {
+        this(criteria, confidenceThreshold, onLowConfidence, onUnavailable, onEscalationExhausted, rubricVersion, null);
     }
 
     public ClassifierJudgeConfig(
@@ -39,11 +53,11 @@ public record ClassifierJudgeConfig(
             String onLowConfidence,
             String onUnavailable,
             String onEscalationExhausted) {
-        this(criteria, confidenceThreshold, onLowConfidence, onUnavailable, onEscalationExhausted, null);
+        this(criteria, confidenceThreshold, onLowConfidence, onUnavailable, onEscalationExhausted, null, null);
     }
 
     public ClassifierJudgeConfig(String criteria) {
-        this(criteria, 0.8, "fail", "fail", "fail", null);
+        this(criteria, 0.8, "fail", "fail", "fail", null, null);
     }
 
     public static ClassifierJudgeConfig fromMap(Map<String, Object> data) {
@@ -59,6 +73,10 @@ public record ClassifierJudgeConfig(
         if (rawRubricVersion != null && !(rawRubricVersion instanceof String)) {
             throw new IllegalArgumentException("rubricVersion must be a string");
         }
+        Object rawRubricId = data.getOrDefault("rubricId", data.get("rubric_id"));
+        if (rawRubricId != null && !(rawRubricId instanceof String)) {
+            throw new IllegalArgumentException("rubricId must be a string");
+        }
         return new ClassifierJudgeConfig(
                 criteria,
                 number(data.getOrDefault("confidenceThreshold", data.getOrDefault("confidence_threshold", 0.8))),
@@ -66,7 +84,8 @@ public record ClassifierJudgeConfig(
                 string(data.getOrDefault("onUnavailable", data.getOrDefault("on_unavailable", "fail"))),
                 string(data.getOrDefault(
                         "onEscalationExhausted", data.getOrDefault("on_escalation_exhausted", "fail"))),
-                (String) rawRubricVersion);
+                (String) rawRubricVersion,
+                (String) rawRubricId);
     }
 
     public Map<String, Object> toMap() {
@@ -79,6 +98,9 @@ public record ClassifierJudgeConfig(
         out.put("onEscalationExhausted", onEscalationExhausted);
         if (rubricVersion != null) {
             out.put("rubricVersion", rubricVersion);
+        }
+        if (rubricId != null) {
+            out.put("rubricId", rubricId);
         }
         return out;
     }

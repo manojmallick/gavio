@@ -5,6 +5,8 @@ import io.gavio.GavioResponse;
 import io.gavio.interceptors.Interceptor;
 import io.gavio.interceptors.InterceptorContext;
 import io.gavio.interceptors.audit.sinks.StdoutSink;
+import io.gavio.prompts.ClassifierJudgeAuditEntry;
+import io.gavio.prompts.ClassifierJudgeAuditSink;
 import io.gavio.types.CacheType;
 import io.gavio.types.PromptLineage;
 import io.gavio.types.ToolCall;
@@ -12,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -23,7 +26,7 @@ import java.util.logging.Logger;
  * redacted) prompt in {@code before} and the response in {@code after} — content
  * is never stored, only digests and metadata.
  */
-public final class AuditInterceptor implements Interceptor {
+public final class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
 
     private static final Logger LOG = Logger.getLogger("gavio.audit");
     private static final String PROMPT_HASH_KEY = "audit_prompt_hash";
@@ -76,12 +79,7 @@ public final class AuditInterceptor implements Interceptor {
         Object lineage = ctx.state().get(LINEAGE_KEY);
         Object subjectId = ctx.state().get(SUBJECT_ID_KEY);
         CacheType ct = response.cacheType();
-        String prev;
-        synchronized (this) {
-            prev = hashChain ? lastHash : "";
-        }
         AuditRecord record = AuditRecord.builder()
-                .previousHash(prev)
                 .traceId(response.traceId())
                 .parentTraceId(ctx.parentTraceId())
                 .agentId(ctx.agentId())
@@ -107,20 +105,49 @@ public final class AuditInterceptor implements Interceptor {
                 .toolCalls(toolCallDigests(response))
                 .loopGuard(ctx.loopGuard())
                 .build();
-
-        if (hashChain) {
-            synchronized (this) {
-                lastHash = record.contentHash();
-            }
-        }
+        record = appendRecord(record, false);
         GavioResponse withAudit = response.withAudit(record);
+        return CompletableFuture.completedFuture(withAudit);
+    }
+
+    @Override
+    public CompletableFuture<Void> recordJudgeVerdict(ClassifierJudgeAuditEntry entry) {
+        if (!hashChain) {
+            return CompletableFuture.failedFuture(
+                    new IllegalStateException("classifier judge audit requires hashChain=true"));
+        }
+        AuditRecord record = AuditRecord.builder()
+                .traceId(UUID.randomUUID().toString())
+                .provider("classifier_judge")
+                .model(entry.result().adapter() != null ? entry.result().adapter() : "unknown")
+                .timestampUtc(AuditRecord.nowUtc())
+                .promptHash(entry.promptHash())
+                .responseHash(entry.responseHash())
+                .classifierJudge(entry.toMap())
+                .build();
+        try {
+            appendRecord(record, true);
+            return CompletableFuture.completedFuture(null);
+        } catch (Throwable error) {
+            return CompletableFuture.failedFuture(error);
+        }
+    }
+
+    /** Serialize chain linkage and sink writes; a failed write never advances the chain. */
+    private synchronized AuditRecord appendRecord(AuditRecord unlinked, boolean strict) {
+        AuditRecord record = unlinked.withPreviousHash(hashChain ? lastHash : "");
         try {
             sink.write(record).join();
-        } catch (Exception e) {
-            // Auditing must never break the call.
-            LOG.log(Level.WARNING, "audit sink write failed for trace " + record.traceId(), e);
+        } catch (Exception error) {
+            if (strict) {
+                throw new java.util.concurrent.CompletionException(error);
+            }
+            // Auditing must never break a normal gateway call.
+            LOG.log(Level.WARNING, "audit sink write failed for trace " + record.traceId(), error);
+            return record;
         }
-        return CompletableFuture.completedFuture(withAudit);
+        if (hashChain) lastHash = record.contentHash();
+        return record;
     }
 
     /** Name and arguments hash of each tool call the response requested — never the arguments. */

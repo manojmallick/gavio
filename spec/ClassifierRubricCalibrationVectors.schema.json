@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ClassifierRubricCalibrationVectors.v1.json",
+  "title": "ClassifierRubricCalibrationVectors",
+  "description": "Shared cross-SDK fixtures for versioned classifier rubric calibration behavior.",
+  "type": "object",
+  "required": ["schemaVersion", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": "gavio.classifier-rubric-calibration-vectors.v1" },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "rubric", "responses", "expectedReport"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "rubric": { "$ref": "ClassifierRubric.v1.json#/$defs/rubric" },
+          "responses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["caseId", "response"],
+              "properties": {
+                "caseId": { "type": "string", "minLength": 1 },
+                "response": { "$ref": "ClassifierJudge.v1.json#/$defs/response" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "expectedReport": { "$ref": "ClassifierRubric.v1.json#/$defs/report" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
