@@ -99,11 +99,12 @@ or port an example, update `matrix.json` and both tables in the same change.
 
 ## Run against the in-repo SDKs
 
-The example manifests depend on the **published** packages (`gavio>=3.2.2`,
-`gavio@^3.2.2`, Maven `gavio-*:3.2.2`). CI instead runs every example against
-the code in this repository, so an unreleased feature can ship with its example
-before the release is cut. Nothing in the examples is edited; the override is
-applied by [`scripts/run-examples.mjs`](../scripts/run-examples.mjs):
+Most example manifests depend on the **published** packages (`gavio>=3.2.2`,
+`gavio@^3.2.2`, Maven `gavio-*:3.2.2`). The v3.3 classifier judge preview
+examples use the in-repository SDKs until that feature is released: Python and
+JavaScript point to their local packages, and Java's README shows how to install
+the current Maven artifacts locally. CI runs examples against this repository's
+SDKs through [`scripts/run-examples.mjs`](../scripts/run-examples.mjs):
 
 | SDK | Override |
 |---|---|
