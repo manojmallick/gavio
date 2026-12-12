@@ -1,0 +1,22 @@
+{
+  "$schema": "../../spec/ClassifierJudgeBatchVectors.schema.json",
+  "schemaVersion": "gavio.classifier-judge-batch-vectors.v1",
+  "requestCaseIds": ["case-a", "case-b"],
+  "response": {
+    "schemaVersion": "gavio.classifier-judge-batch-response.v1",
+    "results": [
+      {
+        "caseId": "case-b",
+        "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "fail", "confidence": 0.91 }
+      },
+      {
+        "caseId": "case-a",
+        "response": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "pass", "confidence": 0.96 }
+      }
+    ]
+  },
+  "expectedByCase": {
+    "case-a": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "pass", "confidence": 0.96 },
+    "case-b": { "schemaVersion": "gavio.classifier-judge-response.v1", "label": "fail", "confidence": 0.91 }
+  }
+}

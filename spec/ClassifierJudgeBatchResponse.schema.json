@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ClassifierJudgeBatchResponse.v1.json",
+  "title": "ClassifierJudgeBatchResponse",
+  "description": "A metadata-safe mapping from classifier case IDs to versioned judge responses.",
+  "type": "object",
+  "required": ["schemaVersion", "results"],
+  "properties": {
+    "schemaVersion": { "const": "gavio.classifier-judge-batch-response.v1" },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["caseId", "response"],
+        "properties": {
+          "caseId": { "type": "string", "minLength": 1 },
+          "response": { "$ref": "ClassifierJudge.v1.json#/$defs/response" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
