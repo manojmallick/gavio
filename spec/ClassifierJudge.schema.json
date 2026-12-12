@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ClassifierJudge.v1.json",
+  "title": "ClassifierJudge",
+  "description": "Versioned classifier judge adapter request, response, policy, and metadata-only result.",
+  "oneOf": [
+    { "$ref": "#/$defs/policy" },
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" },
+    { "$ref": "#/$defs/result" }
+  ],
+  "$defs": {
+    "policy": {
+      "type": "object",
+      "required": ["criteria"],
+      "properties": {
+        "type": { "const": "classifier", "default": "classifier" },
+        "criteria": { "type": "string", "minLength": 1, "description": "Sent to the judge backend and never included in the eval report." },
+        "confidenceThreshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.8 },
+        "onLowConfidence": { "type": "string", "enum": ["escalate", "fail", "pass_with_flag"], "default": "fail" },
+        "onUnavailable": { "type": "string", "enum": ["fail", "pass_with_flag"], "default": "fail" },
+        "onEscalationExhausted": { "type": "string", "enum": ["fail", "pass_with_flag"], "default": "fail" }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "required": ["schemaVersion", "caseId", "templateId", "templateVersion", "messages", "criteria", "response", "labels"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.classifier-judge-request.v1" },
+        "caseId": { "type": "string" },
+        "templateId": { "type": "string" },
+        "templateVersion": { "type": "string" },
+        "messages": { "type": "array", "items": { "type": "object" } },
+        "criteria": { "type": "string", "minLength": 1 },
+        "response": { "type": "string" },
+        "labels": { "const": ["pass", "fail"] }
+      },
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "required": ["schemaVersion", "label", "confidence"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.classifier-judge-response.v1" },
+        "label": { "type": "string", "enum": ["pass", "fail"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "description": "Metadata only. Never includes the request's prompt, response, or criteria text.",
+      "required": ["schemaVersion", "label", "confidence", "confidenceThreshold", "action", "availability", "passed", "attempts", "adapter", "escalated", "flags"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.classifier-judge-result.v1" },
+        "label": { "type": ["string", "null"], "enum": ["pass", "fail", null] },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "confidenceThreshold": { "type": "number", "minimum": 0, "maximum": 1 },
+        "action": { "type": "string", "enum": ["pass", "fail", "escalate", "pass_with_flag"] },
+        "availability": { "type": "string", "enum": ["available", "unavailable"] },
+        "passed": { "type": "boolean" },
+        "attempts": { "type": "integer", "minimum": 0 },
+        "adapter": { "type": ["string", "null"] },
+        "escalated": { "type": "boolean" },
+        "flags": { "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["low_confidence", "judge_unavailable"] } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

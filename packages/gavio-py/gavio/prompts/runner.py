@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
+from .judge import ClassifierJudge
 from .registry import (
     EvalReport,
     EvalSuite,
@@ -83,13 +84,14 @@ def run_eval_file(
     fail_under: float | None = None,
     baseline_path: str | Path | None = None,
     max_regression: float = 0.0,
+    judge: ClassifierJudge | None = None,
 ) -> EvalRunResult:
     """Run one deterministic eval suite file.
 
     The runner is intentionally local and CI-friendly: every case must provide
     a deterministic output through a case-level output key or a top-level
-    ``outputs`` map. Provider calls are left to application code that uses the
-    in-process ``EvalSuite`` API directly.
+    ``outputs`` map. An optional in-process classifier judge may evaluate cases
+    with a ``judge`` policy; provider generation calls remain application code.
     """
 
     suite_file = Path(suite_path).expanduser()
@@ -98,7 +100,7 @@ def run_eval_file(
     registry = PromptRegistry(templates)
     suite = EvalSuite.from_dict(_suite_payload(payload))
     outputs = _output_map(payload, suite)
-    report = suite.run_sync(registry, lambda _prompt, case: outputs[case.id])
+    report = suite.run_sync(registry, lambda _prompt, case: outputs[case.id], judge=judge)
     baseline_score = _load_baseline_score(baseline_path) if baseline_path is not None else None
     gate = evaluate_gate(
         report,

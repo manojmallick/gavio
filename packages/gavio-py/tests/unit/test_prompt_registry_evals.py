@@ -6,7 +6,13 @@ from pathlib import Path
 import pytest
 
 from gavio.prompts import (
+    ClassifierJudge,
+    ClassifierJudgeConfig,
+    ClassifierJudgeResponse,
+    EvalCase,
     EvalSuite,
+    JudgeRequest,
+    JudgeUnavailableError,
     PromptRegistry,
     PromptTemplate,
     build_prompt_release_bundle,
@@ -30,6 +36,21 @@ def _load_v2() -> dict:
 
 def _load_workflow() -> dict:
     return json.loads((_VECTORS / "workflow.json").read_text(encoding="utf-8"))
+
+
+def _load_classifier_judge() -> dict:
+    return json.loads((_VECTORS / "classifier-judge.json").read_text(encoding="utf-8"))
+
+
+class _VectorJudgeAdapter:
+    def __init__(self, vector: dict) -> None:
+        self.name = vector["name"]
+        self.result = vector
+
+    async def judge(self, _request: JudgeRequest) -> ClassifierJudgeResponse:
+        if self.result.get("unavailable"):
+            raise JudgeUnavailableError("fixture unavailable")
+        return ClassifierJudgeResponse.from_dict(self.result["response"])
 
 
 def _assert_workflow_content_safe(serialized: str, vector: dict) -> None:
@@ -98,6 +119,94 @@ async def test_eval_suite_runs_shared_vectors_without_raw_outputs() -> None:
         assert f'"{content_key}"' not in serialized
     for case in vectors["suite"]["cases"]:
         assert case["mockOutput"] not in serialized
+
+
+@pytest.mark.asyncio
+async def test_classifier_judge_shared_vectors_cover_threshold_and_fallback_actions() -> None:
+    vectors = _load_classifier_judge()
+    raw_request = vectors["request"]
+    for vector in vectors["cases"]:
+        request = JudgeRequest(
+            case_id=vector["id"],
+            template_id=raw_request["templateId"],
+            template_version=raw_request["templateVersion"],
+            messages=tuple(raw_request["messages"]),
+            criteria=raw_request["criteria"],
+            response=raw_request["response"],
+        )
+        assert request.to_dict()["schemaVersion"] == "gavio.classifier-judge-request.v1"
+        assert ClassifierJudgeConfig.from_dict(vector["config"]).to_dict() == vector["config"]
+        response_vector = next(
+            (step["response"] for step in vector["adapterResults"] if "response" in step),
+            None,
+        )
+        if response_vector is not None:
+            assert ClassifierJudgeResponse.from_dict(response_vector).to_dict() == response_vector
+        judge = ClassifierJudge(
+            _VectorJudgeAdapter(adapter) for adapter in vector["adapterResults"]
+        )
+
+        result = await judge.evaluate(request, ClassifierJudgeConfig.from_dict(vector["config"]))
+
+        assert result.to_dict() == vector["expected"]
+        serialized = json.dumps(result.to_dict())
+        assert raw_request["criteria"] not in serialized
+        assert raw_request["response"] not in serialized
+        assert raw_request["messages"][0]["content"] not in serialized
+
+
+@pytest.mark.asyncio
+async def test_eval_suite_uses_judge_only_for_opted_in_cases_and_keeps_reports_safe() -> None:
+    vectors = _load()
+    registry = PromptRegistry(vectors["templates"])
+    calls = 0
+
+    class CountingAdapter:
+        name = "counting"
+
+        async def judge(self, _request: JudgeRequest) -> ClassifierJudgeResponse:
+            nonlocal calls
+            calls += 1
+            return ClassifierJudgeResponse("pass", 1.0)
+
+    deterministic = EvalSuite.from_dict(vectors["suite"])
+    outputs = {item["id"]: item["mockOutput"] for item in vectors["suite"]["cases"]}
+    await deterministic.run(
+        registry,
+        lambda _prompt, case: outputs[case.id],
+        judge=ClassifierJudge([CountingAdapter()]),
+    )
+    assert calls == 0
+
+    raw_request = _load_classifier_judge()["request"]
+    test_case = EvalCase.from_dict({
+        "id": "semantic-refund",
+        "templateId": "support.reply",
+        "templateVersion": vectors["templates"][0]["version"],
+        "variables": vectors["templates"][0]["variables"],
+        "assertions": [],
+        "judge": {
+            "type": "classifier",
+            "criteria": raw_request["criteria"],
+            "confidenceThreshold": 0.8,
+            "onLowConfidence": "fail",
+            "onUnavailable": "fail",
+            "onEscalationExhausted": "fail",
+        },
+    })
+    report = await EvalSuite("semantic", (test_case,)).run(
+        registry,
+        lambda _prompt, _case: raw_request["response"],
+        judge=ClassifierJudge([CountingAdapter()]),
+    )
+    serialized = json.dumps(report.to_dict())
+    assert calls == 1
+    assert report.cases[0].passed
+    assert report.cases[0].score == 1.0
+    assert report.cases[0].judge is not None
+    assert raw_request["criteria"] not in serialized
+    assert raw_request["response"] not in serialized
+    assert raw_request["messages"][0]["content"] not in serialized
 
 
 def test_prompt_registry_v2_loads_signed_file_and_resolves_semver_ranges(tmp_path: Path) -> None:

@@ -1,6 +1,7 @@
 # Prompt Registry + Evals
 
 > Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0
+> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`) and `F-EVAL-07` (classifier fallback).
 
 The Prompt Registry stores versioned chat templates and renders them into
 provider-agnostic Gavio messages. Rendering attaches the existing
@@ -9,8 +10,9 @@ refs) so audits and eval reports can identify which prompt version produced a
 call without storing raw rendered prompt text in lineage.
 
 Eval suites run deterministic prompt cases against a supplied completion
-function. Reports contain pass/fail, numeric scores, assertion details, and a
-SHA-256 output hash; raw model output is intentionally not stored in the report.
+function and can opt into classifier judgments for semantic checks. Reports
+contain pass/fail, scores, assertion and judge metadata, and a SHA-256 output
+hash; raw model output is intentionally not stored in the report.
 
 ## Prompt Registry v2
 
@@ -100,6 +102,11 @@ Python v2.1.0 adds `gavio eval run`, a local deterministic runner for
 release checks. It accepts JSON or YAML suites, compares the candidate score to
 a baseline report, enforces fail-under and regression thresholds, and writes
 metadata-safe JSON plus JUnit XML for CI systems.
+
+The Python `run_eval_file`, JavaScript `runEvalFile`, and Java
+`EvalRunner.Options` APIs accept an optional in-process `ClassifierJudge` for
+cases with a `judge` policy. File-backed outputs remain deterministic fixtures;
+applications supply generated outputs and judge adapters.
 
 ```yaml
 id: support-release-gate
@@ -307,6 +314,82 @@ var report = suite.run(registry, (prompt, testCase) -> "Avery refund approved");
 System.out.println(report.score());
 ```
 
+## Classifier Judge (v3.3 preview)
+
+Cases opt into semantic classification with a `judge` object. The adapter receives
+the rendered prompt messages, the generated response, and the case criteria. It
+returns the fixed label `pass` or `fail` with confidence from `0` to `1`.
+Confidence equal to or above `confidenceThreshold` is decisive. Below the
+threshold, `onLowConfidence` can fail the case, pass it with a flag, or escalate
+to the next configured adapter. If escalation is exhausted,
+`onEscalationExhausted` applies. If every backend is unavailable, the runner
+applies `onUnavailable` and completes the report without raising a backend
+availability error.
+
+```python
+from gavio import ClassifierJudge, ClassifierJudgeResponse, JudgeUnavailableError
+
+class PrimaryJudge:
+    name = "primary"
+    async def judge(self, request):
+        raise JudgeUnavailableError("backend unavailable")
+
+class FallbackJudge:
+    name = "fallback"
+    async def judge(self, request):
+        return ClassifierJudgeResponse("pass", 0.91)
+
+report = await suite.run(
+    registry,
+    complete,
+    judge=ClassifierJudge([PrimaryJudge(), FallbackJudge()]),
+)
+```
+
+The case policy is shared across SDKs:
+
+```json
+{
+  "type": "classifier",
+  "criteria": "The answer accurately explains whether the refund was approved.",
+  "confidenceThreshold": 0.8,
+  "onLowConfidence": "escalate",
+  "onUnavailable": "pass_with_flag",
+  "onEscalationExhausted": "fail"
+}
+```
+
+JavaScript passes the judge chain as the third `EvalSuite.run` argument:
+
+```javascript
+const report = await suite.run(registry, complete, {
+  judge: new ClassifierJudge([primaryJudge, fallbackJudge]),
+})
+```
+
+Java uses `EvalSuite.runAsync`; the existing synchronous `run` stays
+deterministic and does not invoke judges:
+
+```java
+import java.util.List;
+
+EvalReport report = suite.runAsync(
+    registry,
+    (prompt, testCase) -> complete(prompt, testCase),
+    new ClassifierJudge(primaryJudge, List.of(fallbackJudge)))
+    .join();
+```
+
+`EvalCaseResult.judge` contains only the label, confidence, threshold, applied
+action, backend availability, attempt count, adapter name, escalation flag, and
+machine-readable flags. Reports keep the existing output hash and never copy
+the prompt, criteria, or generated response. Cases without `judge` continue to
+use the deterministic path and do not call a configured judge. A classifier
+counts as one score check alongside any deterministic assertions. See the
+versioned [Classifier Judge schema](../spec/ClassifierJudge.schema.json) and
+shared [classifier vectors](../test-vectors/prompts/classifier-judge.json),
+validated by `spec/ClassifierJudgeVectors.schema.json`.
+
 ## Shared Contract
 
 - `spec/PromptTemplate.schema.json` defines the registered template shape.
@@ -333,3 +416,7 @@ System.out.println(report.score());
 - [`examples/python/23-prompt-registry-v2`](../examples/python/23-prompt-registry-v2/)
   shows signed manifest loading, semver selectors, approval metadata, and
   metadata-safe prompt diffs.
+- [`examples/python/28-classifier-judge`](../examples/python/28-classifier-judge/),
+  [`examples/javascript/28-classifier-judge`](../examples/javascript/28-classifier-judge/),
+  and [`examples/java/28-classifier-judge`](../examples/java/28-classifier-judge/)
+  show the same unavailable-primary and mock-fallback flow in all three SDKs.

@@ -11,11 +11,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * File-backed deterministic eval runner and CI gate.
+ * File-backed eval runner and CI gate.
  *
  * <p>Library port of {@code gavio.prompts.runner} (Python). Every case must provide a deterministic
- * output through a case-level output key or a top-level {@code outputs} map; provider calls are
- * left to application code that uses {@link EvalSuite} directly. The {@code gavio eval run} CLI
+ * output through a case-level output key or a top-level {@code outputs} map; judge adapters are
+ * optional. The {@code gavio eval run} CLI
  * stays Python-only, and only JSON documents are read here (YAML suites are Python-only).
  */
 public final class EvalRunner {
@@ -29,14 +29,23 @@ public final class EvalRunner {
     }
 
     /** Optional gate and template inputs for {@link #run(Path, Options)}. */
-    public record Options(List<Path> templatePaths, Double failUnder, Path baselinePath, double maxRegression) {
+    public record Options(
+            List<Path> templatePaths,
+            Double failUnder,
+            Path baselinePath,
+            double maxRegression,
+            ClassifierJudge judge) {
 
         public Options {
             templatePaths = List.copyOf(templatePaths == null ? List.of() : templatePaths);
         }
 
+        public Options(List<Path> templatePaths, Double failUnder, Path baselinePath, double maxRegression) {
+            this(templatePaths, failUnder, baselinePath, maxRegression, null);
+        }
+
         public static Options defaults() {
-            return new Options(List.of(), null, null, 0.0);
+            return new Options(List.of(), null, null, 0.0, null);
         }
     }
 
@@ -44,7 +53,7 @@ public final class EvalRunner {
         return run(suitePath, Options.defaults());
     }
 
-    /** Run one deterministic eval suite file and evaluate its CI gate. */
+    /** Run one eval suite file and evaluate its CI gate. Judges run only for cases with judge policy. */
     public static EvalRunResult run(Path suitePath, Options options) {
         Path suiteFile = expandUser(suitePath.toString()).toAbsolutePath().normalize();
         Map<String, Object> payload = loadDocument(suiteFile);
@@ -56,7 +65,13 @@ public final class EvalRunner {
         PromptRegistry registry = new PromptRegistry(parsed);
         EvalSuite suite = EvalSuite.fromMap(normalizeSuite(suitePayload(payload)));
         Map<String, String> outputs = outputMap(payload, suite);
-        EvalReport report = suite.run(registry, (prompt, testCase) -> outputs.get(testCase.id()));
+        EvalReport report = options.judge() == null
+                ? suite.run(registry, (prompt, testCase) -> outputs.get(testCase.id()))
+                : suite.runAsync(
+                                registry,
+                                (prompt, testCase) -> outputs.get(testCase.id()),
+                                options.judge())
+                        .join();
         Double baselineScore = options.baselinePath() == null ? null : loadBaselineScore(options.baselinePath());
         EvalGate gate = evaluateGate(report, options.failUnder(), baselineScore, options.maxRegression());
         List<PromptEvalLink> links = workflowLinks(payload, templates, suite.id());

@@ -21,6 +21,12 @@ from typing import TYPE_CHECKING, Any
 
 from ..request import GavioRequest
 from ..types import Message, PromptLineage, Provider
+from .judge import (
+    ClassifierJudge,
+    ClassifierJudgeConfig,
+    ClassifierJudgeResult,
+    JudgeRequest,
+)
 
 _PLACEHOLDER = re.compile(r"{{\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*}}")
 _SEMVER = re.compile(
@@ -405,6 +411,7 @@ class EvalCase:
     template_version: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     triage: EvalFailureTriage | None = None
+    judge: ClassifierJudgeConfig | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> EvalCase:
@@ -420,6 +427,11 @@ class EvalCase:
             assertions=tuple(EvalAssertion.from_dict(item) for item in data.get("assertions", ())),
             metadata=_sanitize_workflow_metadata(metadata),
             triage=EvalFailureTriage.from_dict(triage) if isinstance(triage, dict) else None,
+            judge=(
+                ClassifierJudgeConfig.from_dict(dict(data["judge"]))
+                if isinstance(data.get("judge"), dict)
+                else None
+            ),
         )
 
 
@@ -473,6 +485,7 @@ class EvalCaseResult:
     assertions: tuple[EvalAssertionResult, ...]
     lineage: PromptLineage
     triage: EvalFailureTriage | None = None
+    judge: ClassifierJudgeResult | None = None
 
     def to_dict(self) -> dict[str, Any]:
         data = {
@@ -487,6 +500,8 @@ class EvalCaseResult:
         }
         if self.triage is not None:
             data["triage"] = self.triage.to_dict()
+        if self.judge is not None:
+            data["judge"] = self.judge.to_dict()
         return data
 
 
@@ -542,7 +557,13 @@ class EvalSuite:
             cases=tuple(EvalCase.from_dict(item) for item in data.get("cases", ())),
         )
 
-    async def run(self, registry: PromptRegistry, complete: CompletionFn) -> EvalReport:
+    async def run(
+        self,
+        registry: PromptRegistry,
+        complete: CompletionFn,
+        *,
+        judge: ClassifierJudge | None = None,
+    ) -> EvalReport:
         results = []
         for case in self.cases:
             rendered = registry.render(
@@ -557,13 +578,31 @@ class EvalSuite:
                 else output_or_awaitable
             )
             assertion_results = tuple(assertion.check(str(output)) for assertion in case.assertions)
-            passed = all(result.passed for result in assertion_results)
-            score = (
-                _round8(
-                    sum(1 for result in assertion_results if result.passed)
-                    / len(assertion_results)
+            judge_result = None
+            if case.judge is not None:
+                active_judge = judge if judge is not None else ClassifierJudge()
+                judge_result = await active_judge.evaluate(
+                    JudgeRequest(
+                        case_id=case.id,
+                        template_id=case.template_id,
+                        template_version=rendered.lineage.template_version or "",
+                        messages=tuple(dict(message) for message in rendered.messages),
+                        criteria=case.judge.criteria,
+                        response=str(output),
+                    ),
+                    case.judge,
                 )
-                if assertion_results
+            passed_assertions = sum(1 for result in assertion_results if result.passed)
+            passed = all(result.passed for result in assertion_results) and (
+                judge_result is None or judge_result.passed
+            )
+            check_count = len(assertion_results) + (1 if judge_result is not None else 0)
+            passed_checks = passed_assertions + (
+                1 if judge_result is not None and judge_result.passed else 0
+            )
+            score = (
+                _round8(passed_checks / check_count)
+                if check_count
                 else 0.0
             )
             results.append(
@@ -577,12 +616,19 @@ class EvalSuite:
                     assertions=assertion_results,
                     lineage=rendered.lineage,
                     triage=case.triage if not passed else None,
+                    judge=judge_result,
                 )
             )
         return EvalReport(self.id, tuple(results))
 
-    def run_sync(self, registry: PromptRegistry, complete: CompletionFn) -> EvalReport:
-        return asyncio.run(self.run(registry, complete))
+    def run_sync(
+        self,
+        registry: PromptRegistry,
+        complete: CompletionFn,
+        *,
+        judge: ClassifierJudge | None = None,
+    ) -> EvalReport:
+        return asyncio.run(self.run(registry, complete, judge=judge))
 
 
 @dataclass(frozen=True)
