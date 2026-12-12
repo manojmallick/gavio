@@ -18,6 +18,8 @@ serialise to shapes valid against these schemas.
 | [`ClassifierJudgeVectors.schema.json`](./ClassifierJudgeVectors.schema.json) | Shared cross-SDK classifier confidence and fallback fixtures |
 | [`ClassifierJudgeBatchResponse.schema.json`](./ClassifierJudgeBatchResponse.schema.json) | Versioned classifier batch response mapped to case IDs |
 | [`ClassifierJudgeBatchVectors.schema.json`](./ClassifierJudgeBatchVectors.schema.json) | Shared cross-SDK batch classifier response mapping fixtures |
+| [`ClassifierJudgeCacheKey.schema.json`](./ClassifierJudgeCacheKey.schema.json) | Versioned preimage for opaque SHA-256 classifier judge cache keys |
+| [`ClassifierJudgeCacheKeyVectors.schema.json`](./ClassifierJudgeCacheKeyVectors.schema.json) | Shared cross-SDK fixtures for stable cache key generation |
 | [`ToolDefinition.schema.json`](./ToolDefinition.schema.json) | Tool Runtime v2 registry entry with schemas, permissions, risk, and MCP metadata |
 | [`ToolPermission.schema.json`](./ToolPermission.schema.json) | Tool Runtime v2 permission scope |
 | [`ToolCallRecord.schema.json`](./ToolCallRecord.schema.json) | Tool Runtime v2 observed tool-call input/output record |

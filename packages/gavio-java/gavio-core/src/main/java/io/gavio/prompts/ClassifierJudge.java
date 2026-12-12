@@ -1,8 +1,14 @@
 package io.gavio.prompts;
 
+import io.gavio.json.CanonicalJson;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -13,10 +19,20 @@ import java.util.concurrent.ExecutionException;
 /** Ordered classifier adapters with batching, unavailable-backend fallback, and confidence escalation. */
 public final class ClassifierJudge {
 
+    public static final String CLASSIFIER_JUDGE_CACHE_KEY_SCHEMA_VERSION = "gavio.classifier-judge-cache-key.v1";
+
     private final List<ClassifierJudgeAdapter> adapters;
+    private final ClassifierJudgeCache cache;
 
     public ClassifierJudge(List<? extends ClassifierJudgeAdapter> adapters) {
+        this(adapters, new InMemoryClassifierJudgeCache());
+    }
+
+    public ClassifierJudge(
+            List<? extends ClassifierJudgeAdapter> adapters,
+            ClassifierJudgeCache cache) {
         this.adapters = adapters == null ? List.of() : List.copyOf(adapters);
+        this.cache = cache == null ? new InMemoryClassifierJudgeCache() : cache;
         validateAdapterNames(this.adapters);
     }
 
@@ -29,12 +45,17 @@ public final class ClassifierJudge {
             ordered.addAll(fallbacks);
         }
         this.adapters = List.copyOf(ordered);
+        this.cache = new InMemoryClassifierJudgeCache();
         validateAdapterNames(this.adapters);
     }
 
     public CompletableFuture<ClassifierJudgeResult> evaluate(
             JudgeRequest request, ClassifierJudgeConfig config) {
         return evaluateBatch(List.of(request), List.of(config)).thenApply(results -> results.get(0));
+    }
+
+    public void clearCache() {
+        cache.clear();
     }
 
     /** Evaluate suite classifier cases together, using one call for each batch-capable adapter tier. */
@@ -56,9 +77,22 @@ public final class ClassifierJudge {
         }
         List<JudgeState> states = new ArrayList<>();
         for (int i = 0; i < requests.size(); i++) {
-            states.add(new JudgeState(requests.get(i), configs.get(i)));
+            JudgeRequest request = requests.get(i);
+            ClassifierJudgeConfig config = configs.get(i);
+            String cacheKey = cacheKey(request, config);
+            ClassifierJudgeResult cached = cache.get(cacheKey).orElse(null);
+            states.add(new JudgeState(request, config, cacheKey, cached));
         }
-        return evaluateAdapter(0, states).thenApply(ignored -> states.stream().map(JudgeState::finish).toList());
+        return evaluateAdapter(0, states).thenApply(ignored -> {
+            List<ClassifierJudgeResult> results = states.stream().map(JudgeState::finish).toList();
+            for (int index = 0; index < states.size(); index++) {
+                ClassifierJudgeResult result = results.get(index);
+                if (cacheable(result)) {
+                    cache.put(states.get(index).cacheKey, result);
+                }
+            }
+            return results;
+        });
     }
 
     private CompletableFuture<Void> evaluateAdapter(int index, List<JudgeState> states) {
@@ -188,6 +222,46 @@ public final class ClassifierJudge {
         }
     }
 
+    private String cacheKey(JudgeRequest request, ClassifierJudgeConfig config) {
+        String rubricVersion = config.rubricVersion() == null
+                ? "criteria-sha256:" + sha256(config.criteria())
+                : config.rubricVersion();
+        Map<String, Object> policy = new LinkedHashMap<>();
+        policy.put("confidenceThreshold", config.confidenceThreshold());
+        policy.put("onLowConfidence", config.onLowConfidence());
+        policy.put("onUnavailable", config.onUnavailable());
+        policy.put("onEscalationExhausted", config.onEscalationExhausted());
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("schemaVersion", CLASSIFIER_JUDGE_CACHE_KEY_SCHEMA_VERSION);
+        payload.put("adapterNames", adapters.stream().map(ClassifierJudgeAdapter::name).toList());
+        payload.put("adapterModes", adapters.stream()
+                .map(adapter -> adapter instanceof BatchJudgeAdapter ? "batch" : "single")
+                .toList());
+        payload.put("caseId", request.caseId());
+        payload.put("templateId", request.templateId());
+        payload.put("templateVersion", request.templateVersion());
+        payload.put("messages", request.messages().stream().map(io.gavio.types.Message::toMap).toList());
+        payload.put("response", request.response());
+        payload.put("criteria", request.criteria());
+        payload.put("rubricCriteria", config.criteria());
+        payload.put("rubricVersion", rubricVersion);
+        payload.put("policy", policy);
+        return "sha256:" + CanonicalJson.sha256Hex(payload);
+    }
+
+    private static boolean cacheable(ClassifierJudgeResult result) {
+        return "available".equals(result.availability()) && !result.flags().contains("judge_unavailable");
+    }
+
+    private static String sha256(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
     private record BatchOutcome(ClassifierJudgeBatchResponse response, Throwable error) {}
 
     private record SingleOutcome(ClassifierJudgeResponse response, Throwable error) {}
@@ -195,6 +269,7 @@ public final class ClassifierJudge {
     private static final class JudgeState {
         private final JudgeRequest request;
         private final ClassifierJudgeConfig config;
+        private final String cacheKey;
         private int attempts;
         private boolean escalated;
         private boolean hadUnavailable;
@@ -202,9 +277,15 @@ public final class ClassifierJudge {
         private String lastAdapter;
         private ClassifierJudgeResult result;
 
-        private JudgeState(JudgeRequest request, ClassifierJudgeConfig config) {
+        private JudgeState(
+                JudgeRequest request,
+                ClassifierJudgeConfig config,
+                String cacheKey,
+                ClassifierJudgeResult cached) {
             this.request = request;
             this.config = config;
+            this.cacheKey = cacheKey;
+            this.result = cached;
         }
 
         private void apply(ClassifierJudgeResponse response, String adapter) {

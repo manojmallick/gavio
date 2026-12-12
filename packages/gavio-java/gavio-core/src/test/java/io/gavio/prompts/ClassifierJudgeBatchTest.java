@@ -205,15 +205,22 @@ class ClassifierJudgeBatchTest {
             }
         };
 
+        ClassifierJudge judge = new ClassifierJudge(List.of(adapter));
         EvalReport report = suite.runAsync(
                         registry,
                         (_prompt, testCase) -> "answer for " + testCase.id(),
-                        new ClassifierJudge(List.of(adapter)))
+                        judge)
+                .join();
+        EvalReport rerun = suite.runAsync(
+                        registry,
+                        (_prompt, testCase) -> "answer for " + testCase.id(),
+                        judge)
                 .join();
 
         assertEquals(1, calls.get());
         assertEquals(List.of("case-a", "case-b"), report.cases().stream().map(EvalCaseResult::id).toList());
         assertTrue(report.cases().stream().allMatch(EvalCaseResult::passed));
+        assertTrue(rerun.cases().stream().allMatch(EvalCaseResult::passed));
     }
 
     private static JudgeRequest request(String caseId) {
