@@ -26,6 +26,7 @@ class Provider(str, Enum):
     AZURE_OPENAI = "azure_openai"
     OPENROUTER = "openrouter"
     OLLAMA = "ollama"
+    DISCOVERY_ENGINE = "discovery_engine"
     BEDROCK = "bedrock"
     COHERE = "cohere"
     MOCK = "mock"

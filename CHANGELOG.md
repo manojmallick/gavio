@@ -11,6 +11,14 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ## [Unreleased]
 
+### Added
+- **Google Vertex AI Search / Discovery Engine provider (F-ADP-05).** Adds answer
+  and enterprise-search modes, citation/source grounding metadata, a default
+  `discovery_engine` model label, and shared request/response vectors across
+  Python, JavaScript, and Java. Java users can add the optional
+  `gavio-provider-discovery-engine` artifact. Usage is estimated in tokens;
+  Google Cloud billing is not represented by Gavio's token-price table.
+
 ## [3.2.2] — 2026-12-07
 
 ### Summary

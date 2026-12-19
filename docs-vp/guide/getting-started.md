@@ -133,8 +133,10 @@ Gateway gw = Gateway.builder()
     .build();
 ```
 
-`openai`, `gemini`, `azure_openai`, and `ollama` (local, no key) work the same
-way — the provider list grew in **v0.2.0**. See the per-language provider tables.
+`openai`, `gemini`, `azure_openai`, `discovery_engine`, and `ollama` (local,
+no key) work the same way. Discovery Engine uses Google OAuth credentials and
+supports answer and search modes; see the per-language provider tables and
+[configuration reference](configuration.md#discovery-engine--vertex-ai-search-f-adp-05).
 
 ---
 

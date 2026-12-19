@@ -121,7 +121,9 @@ Canonical shapes live in [`spec/`](https://github.com/manojmallick/gavio/tree/ma
 
 A `ProviderAdapter` implements `complete(request) → response`, optional
 `stream(...)`, and `health_check()`. Gavio ships **OpenAI**, **Anthropic**, and
-**Mock** (v0.1.0), plus **Gemini**, **Azure OpenAI**, and **Ollama** (v0.2.0) —
-all over stdlib HTTP, no vendor SDK. Cost is computed from token usage via a
-shared pricing table. Adding a provider is a single class; see
+**Mock** (v0.1.0), plus **Gemini**, **Azure OpenAI**, and **Ollama** (v0.2.0),
+**Google Vertex AI Search / Discovery Engine** (`F-ADP-05`) — all over stdlib
+HTTP, no vendor SDK. Most provider costs use a shared token-pricing table;
+Discovery Engine's Google Cloud charges are not captured by that estimate.
+Adding a provider is a single class; see
 [interceptors.md](./interceptors.md) and each package guide.

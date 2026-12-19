@@ -6,6 +6,7 @@ import { Provider, coerceProvider } from '../types.js'
 import { anthropicAdapter } from './anthropic.js'
 import { azureOpenaiAdapter } from './azure-openai.js'
 import type { ProviderAdapter } from './base.js'
+import { discoveryEngineAdapter } from './discovery-engine.js'
 import { geminiAdapter } from './gemini.js'
 import { mockProvider } from './mock.js'
 import { ollamaAdapter } from './ollama.js'
@@ -26,6 +27,13 @@ export { geminiAdapter } from './gemini.js'
 export type { GeminiAdapterOptions } from './gemini.js'
 export { azureOpenaiAdapter } from './azure-openai.js'
 export type { AzureOpenAIAdapterOptions } from './azure-openai.js'
+export { discoveryEngineAdapter } from './discovery-engine.js'
+export type {
+  DiscoveryEngineAdapterOptions,
+  DiscoveryEngineGroundingMetadata,
+  DiscoveryEngineMode,
+  DiscoveryEnginePayloadOptions,
+} from './discovery-engine.js'
 export { ollamaAdapter } from './ollama.js'
 export type { OllamaAdapterOptions } from './ollama.js'
 export { Provider } from '../types.js'
@@ -51,6 +59,11 @@ export {
   fromProviderResponse as ollamaFromProviderResponse,
   toProviderPayload as ollamaToProviderPayload,
 } from './ollama.js'
+export {
+  extractGroundingMetadata as extractDiscoveryEngineGrounding,
+  fromProviderResponse as discoveryEngineFromProviderResponse,
+  toProviderPayload as discoveryEngineToProviderPayload,
+} from './discovery-engine.js'
 
 /** Instantiate the default adapter for a provider id. */
 export function buildAdapter(
@@ -68,6 +81,8 @@ export function buildAdapter(
       return geminiAdapter(opts)
     case Provider.AZURE_OPENAI:
       return azureOpenaiAdapter(opts)
+    case Provider.DISCOVERY_ENGINE:
+      return discoveryEngineAdapter(opts)
     case Provider.OPENROUTER:
       return openrouterAdapter(opts)
     case Provider.OLLAMA:

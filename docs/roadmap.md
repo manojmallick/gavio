@@ -134,7 +134,7 @@ Replaces metadata-only adapter payloads with drop-in middleware and adds the pro
 | `F-INT-05` | Spring AI `ChatModel` decorator and Spring Boot auto-config (separate artifact) | Sample app with PII, audit and residency on |
 | `F-INT-06` | Vercel AI SDK middleware and LlamaIndex callback | Samples in `examples/integrations` |
 | `F-ADP-04` | AWS Bedrock adapter (stdlib SigV4, declared regions) | Vectors pass in three SDKs; EU region routing works |
-| `F-ADP-05` | Google Vertex AI adapter | Same |
+| `F-ADP-05` | Google Vertex AI Search / Discovery Engine adapter (pulled forward to Unreleased; see [CHANGELOG](../CHANGELOG.md)) | Vectors pass in Python, JavaScript, and Java |
 | `F-ADP-06` | Mistral (La Plateforme) adapter | Same |
 | `F-ADP-07` | vLLM / TGI adapter with self-hosted health checks | Same |
 

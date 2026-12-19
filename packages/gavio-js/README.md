@@ -57,8 +57,9 @@ const gw = new Gateway({ provider: 'anthropic', model: 'claude-sonnet-4-6' }) //
 const r = await gw.complete({ messages: [{ role: 'user', content: 'Hi' }] })
 ```
 
-OpenAI, Gemini, Azure OpenAI, OpenRouter, and Ollama adapters work the same way
-(`provider: 'openai' | 'gemini' | 'azure_openai' | 'openrouter' | 'ollama'`) —
+OpenAI, Gemini, Azure OpenAI, Discovery Engine / Vertex AI Search, OpenRouter,
+and Ollama adapters work the same way
+(`provider: 'openai' | 'gemini' | 'azure_openai' | 'discovery_engine' | 'openrouter' | 'ollama'`) —
 switching providers is a config change, never an application change.
 
 Streaming buffers the provider stream so post-interceptors (guardrails, PII
@@ -323,8 +324,8 @@ Every feature is an interceptor you compose explicitly — no hidden magic.
   `GavioTestKit` + `mockProvider` via `gavio/testing` (`F-DX-03`),
   `GavioOpenAI` drop-in shim via `gavio/shim/openai` (`F-DX-04`),
   `Gateway.fromConfig()` construction (`F-DX-05`).
-- **Providers** — OpenAI, Anthropic, Gemini, Azure OpenAI, OpenRouter, Ollama,
-  Mock.
+- **Providers** — OpenAI, Anthropic, Gemini, Azure OpenAI, Discovery Engine /
+  Vertex AI Search, OpenRouter, Ollama, Mock.
 
 See the [documentation site](https://manojmallick.github.io/gavio), the
 [JavaScript guide](../../docs/packages/javascript.md), the runnable
