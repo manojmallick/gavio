@@ -53,6 +53,8 @@
   .tag { font: 10px var(--mono); padding: 0 6px; border-radius: 8px; }
   .tag.ok { background: #1a3020; color: var(--ok); }
   .tag.error, .tag.blocked { background: #3a1518; color: var(--err); }
+  .tag.partial_error { background: #3a2a12; color: var(--warn); }
+  .tag.running, .tag.pending { background: #263248; color: var(--accent); }
   .tag.pii { background: #2a1f3d; color: var(--pii); }
   .tag.cache { background: #11333a; color: var(--cache); }
   .tag.ms { color: var(--dim); }
@@ -117,6 +119,7 @@
   <div id="conn" title="live stream"></div>
   <nav>
     <button id="tab-traces" class="active">Traces</button>
+    <button id="tab-tasks">Tasks</button>
     <button id="tab-sessions">Sessions</button>
     <button id="tab-dag">DAG</button>
     <button id="tab-stats">Stats</button>
@@ -134,6 +137,7 @@
     <div id="rows"><div id="empty">Waiting for traffic…<br><span class="muted">Send a request through the gateway.</span></div></div>
   </section>
   <section id="detail"><div id="empty2" class="muted" style="padding:40px 20px;text-align:center">Select a trace.</div></section>
+  <section id="tasks" class="view" style="display:none"></section>
   <section id="sessions" class="view" style="display:none"></section>
   <section id="dag" class="view" style="display:none"></section>
   <section id="stats" class="view" style="display:none"></section>
@@ -329,6 +333,22 @@ function wireActions(s) {
 }
 
 /* ---------- sessions view (F-OBS-10) ---------- */
+async function loadTasks() {
+  let d; try { d = await api("/api/tasks"); } catch { return; }
+  const tasks = d.tasks || [];
+  if (!tasks.length) { $("#tasks").innerHTML = '<p class="muted">No tasks yet — pass a shared runId or connect calls with parentTraceId.</p>'; return; }
+  $("#tasks").innerHTML = `<h2 style="margin-bottom:10px">Task totals</h2><table class="grid"><tr>
+    <th>root run</th><th>outcome</th><th>agents</th><th>calls</th><th>cost</th><th>tokens</th><th>latency</th><th>tools</th><th>retries</th></tr>` +
+    tasks.map((t) => `<tr class="click task-row" data-trace="${esc((t.traceIds || [])[0] || "")}">
+      <td>${esc(t.rootRunId)}</td><td><span class="tag ${esc(t.outcome)}">${esc(t.outcome)}</span></td>
+      <td>${esc((t.agentIds || []).join(", ") || "—")}</td><td>${t.callCount}</td>
+      <td>$${Number(t.totalCostUsd || 0).toFixed(6)}</td><td>${t.tokens?.total || 0}</td>
+      <td>${t.totalLatencyMs || 0}ms</td><td>${t.toolCallCount || 0}</td><td>${t.retryCount || 0}</td></tr>`).join("") + `</table>`;
+  for (const el of document.querySelectorAll("#tasks .task-row"))
+    el.onclick = () => { if (el.dataset.trace) { state.dagQuery = el.dataset.trace; showTab("dag"); } };
+}
+
+/* ---------- sessions view (F-OBS-10) ---------- */
 async function loadSessions() {
   let d; try { d = await api("/api/sessions"); } catch { return; }
   const sessions = d.sessions || [];
@@ -453,7 +473,7 @@ async function loadPipeline() {
 }
 
 /* ---------- tabs & filters ---------- */
-const TABS = { traces: null, sessions: loadSessions, dag: loadDag, stats: loadStats, pipeline: loadPipeline };
+const TABS = { traces: null, tasks: loadTasks, sessions: loadSessions, dag: loadDag, stats: loadStats, pipeline: loadPipeline };
 function showTab(name) {
   for (const tab of Object.keys(TABS)) {
     $("#tab-" + tab).classList.toggle("active", tab === name);

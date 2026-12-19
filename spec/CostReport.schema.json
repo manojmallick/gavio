@@ -24,6 +24,11 @@
         }
       }
     },
+    "tasks": {
+      "type": "array",
+      "description": "Per-root-run task totals (F-AGT-01), available for live summaries and audit JSONL.",
+      "items": { "$ref": "./TaskRecord.schema.json" }
+    },
     "budgets": {
       "type": "array",
       "items": {

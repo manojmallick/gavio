@@ -28,6 +28,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 28 | **Classifier Judge + Fallback** — rubric-based classification, fallback, and metadata-only audit evidence | [py](./python/28-classifier-judge/) | [js](./javascript/28-classifier-judge/) | [java](./java/28-classifier-judge/) | no |
 | 29 | **Criteria Judge + Rubric Results** — per-criterion verdicts, reasons, and fallback | [py](./python/29-criteria-judge/) | [js](./javascript/29-criteria-judge/) | [java](./java/29-criteria-judge/) | no |
 | 30 | **Pairwise Prompt Gate** — compare candidate and previous prompt versions with randomized judge order | [py](./python/30-pairwise-prompt-gate/) | [js](./javascript/30-pairwise-prompt-gate/) | [java](./java/30-pairwise-prompt-gate/) | no |
+| 31 | **TaskRecord aggregation** — group planner/worker calls under one run id and inspect per-task totals | [py](./python/31-task-record/) | [js](./javascript/31-task-record/) | [java](./java/31-task-record/) | no |
 
 Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set, and otherwise falls back to the mock provider so it

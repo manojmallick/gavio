@@ -60,6 +60,168 @@ def build_sessions(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return list(sessions.values())
 
 
+def build_task_records(summaries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Aggregate trace summaries by root run id; safe for live and legacy JSONL data."""
+    by_id = {s.get("traceId"): s for s in summaries if isinstance(s.get("traceId"), str)}
+    roots: dict[str, str] = {}
+
+    def resolve(summary: dict[str, Any]) -> str | None:
+        trace_id = _string(summary.get("traceId"))
+        if trace_id is None:
+            return None
+        chain: list[str] = []
+        seen: set[str] = set()
+        current = summary
+        while True:
+            current_id = _string(current.get("traceId"))
+            if current_id is None:
+                root = trace_id
+                break
+            if current_id in roots:
+                root = roots[current_id]
+                break
+            if current_id in seen:
+                root = min(seen)
+                break
+            seen.add(current_id)
+            chain.append(current_id)
+            root = _string(current.get("rootRunId")) or _string(current.get("root_run_id"))
+            root = root or _string(current.get("runId")) or _string(current.get("run_id"))
+            if root:
+                break
+            parent = _string(current.get("parentTraceId")) or _string(
+                current.get("parent_trace_id")
+            )
+            if parent is None:
+                root = current_id
+                break
+            parent_summary = by_id.get(parent)
+            if parent_summary is None:
+                root = parent
+                break
+            current = parent_summary
+        for item in chain:
+            roots[item] = root
+        return root
+
+    tasks: dict[str, dict[str, Any]] = {}
+    for summary in summaries:
+        root = resolve(summary)
+        if root is None:
+            continue
+        task = tasks.setdefault(
+            root,
+            {
+                "schemaVersion": "1.0",
+                "rootRunId": root,
+                "traceIds": [],
+                "agentIds": [],
+                "sessionIds": [],
+                "outcome": "ok",
+                "callCount": 0,
+                "okCount": 0,
+                "errorCount": 0,
+                "blockedCount": 0,
+                "totalCostUsd": 0.0,
+                "tokens": {"prompt": 0, "completion": 0, "total": 0},
+                "totalLatencyMs": 0,
+                "retryCount": 0,
+                "toolCallCount": 0,
+                "toolCallsByName": {},
+                "_statuses": [],
+            },
+        )
+        trace_id = _string(summary.get("traceId"))
+        if trace_id and trace_id not in task["traceIds"]:
+            task["traceIds"].append(trace_id)
+        for source, target in (("agentId", "agentIds"), ("sessionId", "sessionIds")):
+            value = _string(summary.get(source)) or _string(summary.get(_camel_to_snake(source)))
+            if value and value not in task[target]:
+                task[target].append(value)
+        status = str(summary.get("status") or "ok").lower()
+        if status == "success":
+            status = "ok"
+        if status not in {"ok", "running", "pending", "error", "blocked"}:
+            status = "error"
+        task["_statuses"].append(status)
+        task["callCount"] += 1
+        task["okCount"] += int(status == "ok")
+        task["errorCount"] += int(status == "error")
+        task["blockedCount"] += int(status == "blocked")
+        task["totalCostUsd"] += _finite_number(summary.get("costUsd", summary.get("cost_usd")))
+        task["totalLatencyMs"] += int(
+            _finite_number(summary.get("latencyMs", summary.get("latency_ms")))
+        )
+        task["retryCount"] += int(
+            _finite_number(summary.get("retryCount", summary.get("retry_count")))
+        )
+        usage = (
+            summary.get("usage") or summary.get("tokenUsage") or summary.get("token_usage") or {}
+        )
+        if isinstance(usage, dict):
+            task["tokens"]["prompt"] += int(
+                _finite_number(usage.get("promptTokens", usage.get("prompt_tokens")))
+            )
+            task["tokens"]["completion"] += int(
+                _finite_number(usage.get("completionTokens", usage.get("completion_tokens")))
+            )
+        calls = summary.get("toolCalls", summary.get("tool_calls"))
+        if isinstance(calls, list):
+            for call in calls:
+                name = (
+                    call
+                    if isinstance(call, str)
+                    else call.get("name")
+                    if isinstance(call, dict)
+                    else None
+                )
+                if isinstance(name, str) and name:
+                    task["toolCallCount"] += 1
+                    task["toolCallsByName"][name] = task["toolCallsByName"].get(name, 0) + 1
+        else:
+            task["toolCallCount"] += int(
+                _finite_number(summary.get("toolCallCount", summary.get("tool_call_count")))
+            )
+            by_name = summary.get("toolCallsByName", summary.get("tool_calls_by_name")) or {}
+            if isinstance(by_name, dict):
+                for name, count in by_name.items():
+                    if isinstance(name, str):
+                        task["toolCallsByName"][name] = task["toolCallsByName"].get(name, 0) + int(
+                            _finite_number(count)
+                        )
+
+    out = []
+    for task in tasks.values():
+        statuses = task.pop("_statuses")
+        if any(s in ("running", "pending") for s in statuses):
+            task["outcome"] = "running"
+        elif any(s in ("error", "blocked") for s in statuses):
+            task["outcome"] = (
+                "partial_error"
+                if "ok" in statuses
+                else ("error" if "error" in statuses else "blocked")
+            )
+        task["totalCostUsd"] = round(task["totalCostUsd"], 8)
+        task["tokens"]["total"] = task["tokens"]["prompt"] + task["tokens"]["completion"]
+        task["toolCallsByName"] = dict(sorted(task["toolCallsByName"].items()))
+        out.append(task)
+    return out
+
+
+def _string(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def _finite_number(value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return 0.0
+    return float(value)
+
+
+def _camel_to_snake(value: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", value).lower()
+
+
 def build_dag(
     summaries: list[dict[str, Any]],
     root: str | None = None,
@@ -169,7 +331,11 @@ def build_cost_report(
 ) -> dict[str, Any]:
     """Cost intelligence rollup: spend, retries, cache savings and top dimensions."""
     summaries = _filter_and_validate(summaries, group_by, since)
-    out: dict[str, Any] = {"total": _aggregate(summaries), "topSpend": _top_spend(summaries)}
+    out: dict[str, Any] = {
+        "total": _aggregate(summaries),
+        "topSpend": _top_spend(summaries),
+        "tasks": build_task_records(summaries),
+    }
     if group_by is not None:
         groups: dict[str, list[dict[str, Any]]] = {}
         for s in summaries:

@@ -45,7 +45,7 @@ public final class InterceptorChain {
 
         return CompletableFuture.supplyAsync(() -> {
             if (emitter != null) {
-                emitter.traceStart(request);
+                emitter.traceStart(request, ctx);
             }
             // Where a failure originated, for the inspector's trace.error event.
             String origin = "chain";

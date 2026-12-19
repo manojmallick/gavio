@@ -58,6 +58,11 @@ class AuditRecord:
     loop_guard: dict[str, Any] | None = None
     # Completed classifier verdict metadata; omitted when absent so prior chain inputs are stable.
     classifier_judge: dict[str, Any] | None = None
+    # Task aggregation fields (F-AGT-01), omitted when absent to preserve old chain inputs.
+    root_run_id: str | None = None
+    retry_count: int = 0
+    status: str | None = None
+    error_type: str | None = None
 
     @staticmethod
     def now_utc() -> str:
@@ -76,6 +81,14 @@ class AuditRecord:
             del data["loop_guard"]
         if data["classifier_judge"] is None:
             del data["classifier_judge"]
+        if data["root_run_id"] is None:
+            del data["root_run_id"]
+        if not data["retry_count"]:
+            del data["retry_count"]
+        if data["status"] is None:
+            del data["status"]
+        if data["error_type"] is None:
+            del data["error_type"]
         return data
 
     def to_json(self) -> str:

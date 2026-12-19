@@ -50,6 +50,7 @@ serialise to shapes valid against these schemas.
 | [`CostReport.schema.json`](./CostReport.schema.json) | Cost Governance v2 spend, overhead, savings, and budget report |
 | [`LoopGuardPolicy.schema.json`](./LoopGuardPolicy.schema.json) | Loop guard limits for one root run (F-REL-09): max steps, cost, wall time and repeated tool calls, and what happens on a breach |
 | [`LoopGuardDecision.schema.json`](./LoopGuardDecision.schema.json) | Loop guard verdict on one provider call (F-REL-09): allow, stop, fallback or dry_run, which limit was reached, and the run's counts |
+| [`TaskRecord.schema.json`](./TaskRecord.schema.json) | Content-free aggregation of every call under one root run (F-AGT-01): cost, tokens, latency, tools, retries, and outcome |
 | [`InspectorEvent.schema.json`](./InspectorEvent.schema.json) | One span event emitted by the gateway's InspectorBus; events sharing a `traceId` assemble into a trace. Content-bearing fields exist only in `full` or `redacted` capture modes |
 | [`PiiMatch.schema.json`](./PiiMatch.schema.json) | A single detected PII entity |
 | [`InterceptorResult.schema.json`](./InterceptorResult.schema.json) | One interceptor's observable outcome |
@@ -129,6 +130,23 @@ audit record (`AuditRecord.loopGuard`, omitted when no guard is installed).
   `fallbackModel`.
 - **Privacy.** Decisions and the audit entry hold counts, a cost and a time only — never prompts,
   responses or tool arguments.
+
+## Task records (F-AGT-01)
+
+`TaskRecord` aggregates per-call Inspector summaries by a resolved `rootRunId`.
+Resolution uses a non-empty `metadata.runId`/`run_id`, then the known parent
+trace chain, then the call's own `traceId`. If a persisted legacy child points
+to a parent absent from the file, the parent id is used as the group id. Shared
+inputs and expected records live in `test-vectors/task-record/task-record.json`.
+
+`outcome` is `running` if any call is open; otherwise it is `partial_error` for
+a mix of `ok` and failed/blocked calls, `error` when all calls failed and at
+least one errored, `blocked` when all failures were blocked, and `ok` when all
+calls succeeded. Token, cost, and latency values sum per-call records. Latency
+is total call work and may exceed wall-clock duration for parallel agents.
+Tool names and counts are retained; arguments, prompt text, response content,
+and error messages are not. AuditRecord task fields are optional to keep old
+JSONL readable and old hash-chain content stable.
 
 ## Cross-SDK conformance
 

@@ -20,6 +20,7 @@ import { buildAdapter } from './providers/index.js'
 import type { ProviderAdapter } from './providers/base.js'
 import { mockProvider } from './providers/mock.js'
 import { GavioRequest } from './request.js'
+import { RootRunResolver } from './root-run.js'
 import type { GavioResponse } from './response.js'
 import { Provider, coerceProvider } from './types.js'
 import type {
@@ -109,6 +110,7 @@ export class Gateway {
   private readonly exporters: GavioRuntimeExporter[]
   private readonly interceptors: Interceptor[] = []
   private readonly inspectorInstance: Inspector | null
+  private readonly rootRunResolver = new RootRunResolver()
   readonly controlPlaneConfig: ControlPlaneRuntimeConfig | null
 
   constructor(options: GatewayOptions = {}) {
@@ -231,7 +233,7 @@ export class Gateway {
       tools: opts.tools ?? null,
       toolChoice: opts.toolChoice ?? null,
     })
-    const ctx = InterceptorContext.fromRequest(request, this.dryRunMode)
+    const ctx = this.contextForRequest(request)
 
     return this.executeTraced(request, ctx, adapter)
   }
@@ -261,7 +263,7 @@ export class Gateway {
       options: opts.options ?? {},
       metadata: { ...(opts.metadata ?? {}), call_type: 'embedding' },
     })
-    const ctx = InterceptorContext.fromRequest(request, this.dryRunMode)
+    const ctx = this.contextForRequest(request)
 
     return this.executeTraced(request, ctx, adapter, (req) => adapter.embed!(req))
   }
@@ -281,7 +283,7 @@ export class Gateway {
     const emitter = this.inspectorInstance.beginTrace(request)
     const { chain, executor } = this.buildPipeline(adapter, ctx, call, emitter)
     const startedAt = performance.now()
-    emitter.traceStart(request)
+    emitter.traceStart(request, ctx)
     try {
       const response = await chain.execute(request, ctx, executor, emitter)
       emitter.traceEndOk(response, ctx, Math.round(performance.now() - startedAt))
@@ -325,7 +327,7 @@ export class Gateway {
       options: opts.options ?? {},
       metadata: opts.metadata ?? {},
     })
-    const ctx = InterceptorContext.fromRequest(request, this.dryRunMode)
+    const ctx = this.contextForRequest(request)
 
     const startedAt = performance.now()
     const buffer = new StreamBuffer()
@@ -346,7 +348,7 @@ export class Gateway {
     // shape as complete(): trace.start → provider.call.* → trace.end.
     const emitter = this.inspectorInstance.beginTrace(request)
     const { chain, executor } = this.buildPipeline(adapter, ctx, bufferingExecutor, emitter)
-    emitter.traceStart(request)
+    emitter.traceStart(request, ctx)
     let response: GavioResponse
     try {
       response = await chain.execute(request, ctx, executor, emitter)
@@ -360,6 +362,12 @@ export class Gateway {
 
   async healthCheck(): Promise<boolean> {
     return this.resolveAdapter().healthCheck()
+  }
+
+  private contextForRequest(request: GavioRequest): InterceptorContext {
+    const ctx = InterceptorContext.fromRequest(request, this.dryRunMode)
+    ctx.rootRunId = this.rootRunResolver.resolve(request.traceId, request.parentTraceId, request.metadata)
+    return ctx
   }
 
   private buildPipeline(

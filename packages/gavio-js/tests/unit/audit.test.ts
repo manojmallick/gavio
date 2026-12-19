@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { createHash } from 'node:crypto'
 import { auditInterceptor, AuditRecord } from '../../src/interceptors/audit/index.js'
+import { Gateway } from '../../src/gateway.js'
 import { stdoutSink } from '../../src/interceptors/audit/sinks/stdout.js'
 import { piiGuard } from '../../src/interceptors/pii/index.js'
 import { emailScanner } from '../../src/interceptors/pii/scanners/index.js'
 import { GavioTestKit } from '../../src/testing/index.js'
 import { mockProvider } from '../../src/providers/mock.js'
+import { retryInterceptor } from '../../src/interceptors/reliability/index.js'
 import type { AuditSink } from '../../src/interceptors/audit/sink.js'
 import type { AuditRecord as Rec } from '../../src/interceptors/audit/record.js'
 
@@ -18,6 +20,57 @@ describe('AuditRecord hashing', () => {
 })
 
 describe('auditInterceptor', () => {
+  it('persists retries from the retry policy', async () => {
+    const captured: Rec[] = []
+    const sink: AuditSink = { async write(r) { captured.push(r) } }
+    const mock = mockProvider({ response: 'done' })
+    let attempts = 0
+    const flaky = {
+      providerName: 'mock',
+      async complete(request: Parameters<typeof mock.complete>[0]) {
+        attempts += 1
+        if (attempts === 1) throw new Error('transient')
+        return mock.complete(request)
+      },
+      async healthCheck() { return true },
+    }
+    const gateway = new Gateway({ model: 'mock', adapter: flaky })
+      .use(auditInterceptor({ sink }))
+      .use(retryInterceptor({
+        maxAttempts: 2,
+        baseDelayMs: 0,
+        jitter: false,
+        retryOn: () => true,
+        sleep: async () => {},
+      }))
+    await gateway.complete({ messages: [{ role: 'user', content: 'retry me' }] })
+    expect(attempts).toBe(2)
+    expect(captured[0]!.retryCount).toBe(1)
+    expect(captured[0]!.status).toBe('ok')
+  })
+
+  it('writes a content-free failure record with the root task id', async () => {
+    const captured: Rec[] = []
+    const sink: AuditSink = { async write(r) { captured.push(r) } }
+    const failing = {
+      providerName: 'mock',
+      async complete() { throw new Error('sensitive provider error text') },
+      async healthCheck() { return true },
+    }
+    const gateway = new Gateway({ model: 'mock', adapter: failing }).use(auditInterceptor({ sink }))
+    await expect(gateway.complete({
+      messages: [{ role: 'user', content: 'sensitive prompt' }],
+      metadata: { runId: 'failed-task' },
+    })).rejects.toThrow('sensitive provider error text')
+    expect(captured).toHaveLength(1)
+    expect(captured[0]!.rootRunId).toBe('failed-task')
+    expect(captured[0]!.status).toBe('error')
+    expect(captured[0]!.errorType).toBe('Error')
+    const json = JSON.stringify(captured[0]!.toJSON())
+    expect(json).not.toContain('sensitive prompt')
+    expect(json).not.toContain('sensitive provider error text')
+  })
+
   it('records hashes and metadata, never raw content', async () => {
     const captured: Rec[] = []
     const sink: AuditSink = { async write(r) { captured.push(r) } }

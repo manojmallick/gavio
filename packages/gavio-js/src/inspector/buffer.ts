@@ -12,6 +12,7 @@ import { COST_DIMENSION_KEYS, type CostDimensions } from './events.js'
 /** Roll-up of one trace, fed by trace.start and trace.end events. */
 export interface TraceSummary {
   traceId: string
+  rootRunId: string | null
   parentTraceId: string | null
   agentId: string | null
   sessionId: string | null
@@ -36,6 +37,7 @@ export interface TraceSummary {
   middlewareChain: string | null
   providerCallCount: number
   retryCount: number
+  toolCalls: { name: string; argumentsHash?: string }[]
   retryOverheadUsd: number
   cacheSavingsUsd: number
   /** Token usage from provider.call.end — feeds /api/stats and /api/simulate-cost. */
@@ -123,6 +125,7 @@ export class TraceBuffer {
   }
 
   private applyStart(summary: TraceSummary, data: Record<string, unknown>): void {
+    summary.rootRunId = (data['rootRunId'] as string | undefined) ?? null
     summary.parentTraceId = (data['parentTraceId'] as string | null | undefined) ?? null
     summary.agentId = (data['agentId'] as string | null | undefined) ?? null
     summary.sessionId = (data['sessionId'] as string | null | undefined) ?? null
@@ -138,6 +141,9 @@ export class TraceBuffer {
 
   private applyEnd(summary: TraceSummary, data: Record<string, unknown>): void {
     summary.status = (data['status'] as string | undefined) ?? summary.status
+    summary.rootRunId = (data['rootRunId'] as string | undefined) ?? summary.rootRunId
+    summary.retryCount = (data['retryCount'] as number | undefined) ?? summary.retryCount
+    summary.toolCalls = (data['toolCalls'] as TraceSummary['toolCalls'] | undefined) ?? []
     summary.latencyMs = (data['latencyMs'] as number | undefined) ?? null
     summary.costUsd = (data['costUsd'] as number | undefined) ?? null
     summary.cacheHit = (data['cacheHit'] as boolean | undefined) ?? null
@@ -167,6 +173,7 @@ export class TraceBuffer {
 function emptySummary(traceId: string): TraceSummary {
   return {
     traceId,
+    rootRunId: null,
     parentTraceId: null,
     agentId: null,
     sessionId: null,
@@ -191,6 +198,7 @@ function emptySummary(traceId: string): TraceSummary {
     middlewareChain: null,
     providerCallCount: 0,
     retryCount: 0,
+    toolCalls: [],
     retryOverheadUsd: 0,
     cacheSavingsUsd: 0,
   }

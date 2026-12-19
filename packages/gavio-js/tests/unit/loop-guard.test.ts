@@ -430,6 +430,22 @@ describe('loop guard interceptor — actions', () => {
 })
 
 describe('loop guard interceptor — audit, inspector, governance', () => {
+  it('audits a stopped call as blocked', async () => {
+    const sink = new CollectingSink()
+    const { adapter, models } = scripted()
+    const gateway = gatewayFor(adapter, loopGuard({ policy: policy({ maxSteps: 1 }) }), { sink })
+    const metadata = { runId: 'blocked-task' }
+    await gateway.complete({ messages: MESSAGES, metadata })
+
+    await caught(gateway.complete({ messages: MESSAGES, metadata }))
+
+    expect(models).toHaveLength(1)
+    expect(sink.records).toHaveLength(2)
+    expect(sink.records[1]!.status).toBe('blocked')
+    expect(sink.records[1]!.errorType).toBe('LoopGuardError')
+    expect(sink.records[1]!.loopGuard?.action).toBe('stop')
+  })
+
   it('the audit record carries counts only', async () => {
     const sink = new CollectingSink()
     const secret = 'jan@example.com'

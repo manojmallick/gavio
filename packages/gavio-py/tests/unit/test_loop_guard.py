@@ -74,9 +74,7 @@ async def _agent_loop(gateway: Gateway, calls: int) -> list[GavioResponse]:
     """An agent loop: the first call is the root, every later call names it as its parent."""
     responses = [await gateway.complete(MESSAGES)]
     for _ in range(calls - 1):
-        responses.append(
-            await gateway.complete(MESSAGES, parent_trace_id=responses[0].trace_id)
-        )
+        responses.append(await gateway.complete(MESSAGES, parent_trace_id=responses[0].trace_id))
     return responses
 
 
@@ -166,9 +164,7 @@ async def test_calls_with_an_explicit_run_id_share_a_run_and_other_runs_are_inde
 
 
 async def test_sub_agents_under_one_root_are_counted_together() -> None:
-    gateway = _gateway(
-        Scripted(), LoopGuard(LoopGuardPolicy(id="agent", max_steps=3))
-    )
+    gateway = _gateway(Scripted(), LoopGuard(LoopGuardPolicy(id="agent", max_steps=3)))
     root = await gateway.complete(MESSAGES, agent_id="orchestrator")
     await gateway.complete(MESSAGES, agent_id="agent-a", parent_trace_id=root.trace_id)
     await gateway.complete(MESSAGES, agent_id="agent-b", parent_trace_id=root.trace_id)
@@ -243,9 +239,7 @@ async def test_the_audit_record_carries_counts_only() -> None:
     provider = Scripted(
         cost_usd=0.25, tool_calls=[ToolCall(id="c", name="lookup", arguments={"e": secret})]
     )
-    gateway = _gateway(
-        provider, LoopGuard(LoopGuardPolicy(id="agent", max_steps=10)), sink=sink
-    )
+    gateway = _gateway(provider, LoopGuard(LoopGuardPolicy(id="agent", max_steps=10)), sink=sink)
 
     await _agent_loop(gateway, 3)
 
@@ -263,11 +257,32 @@ async def test_the_audit_record_carries_counts_only() -> None:
     assert secret not in sink.records[2].to_json()
 
 
+async def test_a_stopped_call_is_audited_as_blocked() -> None:
+    sink = CollectingSink()
+    provider = Scripted()
+    gateway = _gateway(provider, LoopGuard(LoopGuardPolicy(id="agent", max_steps=1)), sink=sink)
+    await gateway.complete(MESSAGES, metadata={"runId": "blocked-task"})
+
+    with pytest.raises(LoopGuardError):
+        await gateway.complete(MESSAGES, metadata={"runId": "blocked-task"})
+
+    assert len(provider.models) == 1
+    assert len(sink.records) == 2
+    blocked = sink.records[1]
+    assert blocked.status == "blocked"
+    assert blocked.error_type == "LoopGuardError"
+    assert blocked.loop_guard["action"] == "stop"
+
+
 async def test_the_audit_record_has_no_loop_guard_key_without_a_guard() -> None:
     sink = CollectingSink()
-    gateway = Gateway.builder().adapter(Scripted()).model("mock").use(
-        AuditInterceptor(sink=sink, hash_chain=True)
-    ).build()
+    gateway = (
+        Gateway.builder()
+        .adapter(Scripted())
+        .model("mock")
+        .use(AuditInterceptor(sink=sink, hash_chain=True))
+        .build()
+    )
     await gateway.complete(MESSAGES)
     await gateway.complete(MESSAGES)
     assert all("loop_guard" not in r.to_dict() for r in sink.records)

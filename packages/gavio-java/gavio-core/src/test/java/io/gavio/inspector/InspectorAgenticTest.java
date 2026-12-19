@@ -168,6 +168,23 @@ class InspectorAgenticTest {
         assertTrue(first.compareTo(last) <= 0, "firstWallTimeUtc must not exceed lastWallTimeUtc");
     }
 
+    @Test
+    void tasksEndpointAggregatesRootRunAndCostReportIncludesTasks() throws Exception {
+        String base = serve(CaptureMode.METADATA);
+        String[] family = runFamily();
+        Map<String, Object> response = Json.parseObject(get(base + "/api/tasks").body());
+        List<Map<String, Object>> tasks = listOfMaps(response.get("tasks"));
+        assertEquals(1, tasks.size());
+        Map<String, Object> task = tasks.get(0);
+        assertEquals(family[0], task.get("rootRunId"));
+        assertEquals(List.of(family[0], family[1], family[2]), task.get("traceIds"));
+        assertEquals(List.of("orchestrator", "worker-a", "worker-b"), task.get("agentIds"));
+        assertEquals("ok", task.get("outcome"));
+        assertEquals(3L, asLong(task.get("callCount")));
+        Map<String, Object> report = Json.parseObject(get(base + "/api/cost-report").body());
+        assertEquals(tasks, listOfMaps(report.get("tasks")));
+    }
+
     // ---- F-DX-08: stats --------------------------------------------------------
 
     @Test

@@ -57,6 +57,10 @@ public final class TraceEmitter {
     // ---- trace lifecycle ---------------------------------------------------
 
     public void traceStart(GavioRequest request) {
+        traceStart(request, null);
+    }
+
+    public void traceStart(GavioRequest request, InterceptorContext ctx) {
         this.traceId = request.traceId();
         this.startNanos = System.nanoTime();
         this.started = true;
@@ -69,6 +73,9 @@ public final class TraceEmitter {
         data.put("model", request.model());
         data.put("wallTimeUtc", OffsetDateTime.now(ZoneOffset.UTC).toString());
         data.put("mode", mode.wireValue());
+        if (ctx != null && ctx.rootRunId() != null && !ctx.rootRunId().isEmpty()) {
+            data.put("rootRunId", ctx.rootRunId());
+        }
         Map<String, String> costDimensions = costDimensions(request.metadata());
         if (!costDimensions.isEmpty()) {
             data.put("costDimensions", costDimensions);
@@ -89,6 +96,10 @@ public final class TraceEmitter {
     public void traceEnd(GavioResponse response, InterceptorContext ctx) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("status", "ok");
+        if (ctx.rootRunId() != null && !ctx.rootRunId().isEmpty()) {
+            data.put("rootRunId", ctx.rootRunId());
+        }
+        data.put("retryCount", ctx.retryCount());
         data.put("latencyMs", elapsedMs());
         data.put("costUsd", response.costUsd());
         Double cacheSavingsUsd = metadataNumber(response.metadata(), "cacheSavingsUsd", "cache_savings_usd");
@@ -104,12 +115,28 @@ public final class TraceEmitter {
         if (captureContent()) {
             data.put("content", SecretMasker.mask(response.content()));
         }
+        if (!response.toolCalls().isEmpty()) {
+            List<Map<String, Object>> toolCalls = new ArrayList<>();
+            for (io.gavio.types.ToolCall call : response.toolCalls()) {
+                Map<String, Object> toolCall = new LinkedHashMap<>();
+                toolCall.put("name", call.name());
+                toolCall.put("argumentsHash", call.argumentsHash());
+                toolCalls.add(toolCall);
+            }
+            data.put("toolCalls", toolCalls);
+        }
         emit("trace.end", data);
     }
 
     public void traceEndError(InterceptorContext ctx) {
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("status", "error");
+        boolean blocked = "FAIL".equals(ctx.guardrailOutcome())
+                || (ctx.loopGuard() != null && "stop".equals(ctx.loopGuard().get("action")));
+        data.put("status", blocked ? "blocked" : "error");
+        if (ctx.rootRunId() != null && !ctx.rootRunId().isEmpty()) {
+            data.put("rootRunId", ctx.rootRunId());
+        }
+        data.put("retryCount", ctx.retryCount());
         data.put("latencyMs", elapsedMs());
         data.put("interceptorsFired", List.copyOf(ctx.interceptorsFired()));
         if (!ctx.piiEntityTypes().isEmpty()) {

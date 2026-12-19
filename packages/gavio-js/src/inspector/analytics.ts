@@ -36,14 +36,23 @@ export interface UsageJson {
  */
 export interface SummaryLike {
   traceId: string
+  rootRunId?: string | null
+  root_run_id?: string | null
+  runId?: string | null
+  run_id?: string | null
   parentTraceId?: string | null
+  parent_trace_id?: string | null
   agentId?: string | null
+  agent_id?: string | null
   sessionId?: string | null
+  session_id?: string | null
   provider?: string | null
   model?: string | null
   status?: string | null
   latencyMs?: number | null
+  latency_ms?: number | null
   costUsd?: number | null
+  cost_usd?: number | null
   cacheHit?: boolean | null
   cacheType?: string | null
   wallTimeUtc?: string | null
@@ -60,6 +69,15 @@ export interface SummaryLike {
   middlewareChain?: string | null
   providerCallCount?: number | null
   retryCount?: number | null
+  retry_count?: number | null
+  toolCalls?: Array<string | { name?: string; [key: string]: unknown }> | null
+  tool_calls?: Array<string | { name?: string; [key: string]: unknown }> | null
+  toolCallCount?: number | null
+  tool_call_count?: number | null
+  toolCallsByName?: Record<string, number> | null
+  tool_calls_by_name?: Record<string, number> | null
+  tokenUsage?: UsageJson | null
+  token_usage?: UsageJson | null
   retryOverheadUsd?: number | null
   cacheSavingsUsd?: number | null
   usage?: UsageJson | null
@@ -132,6 +150,26 @@ export interface CostReport {
   total: StatsAggregate
   groups?: Record<string, StatsAggregate>
   topSpend: Record<string, Array<{ key: string; requests: number; costUsd: number }>>
+  tasks: TaskRecord[]
+}
+
+export interface TaskRecord {
+  schemaVersion: '1.0'
+  rootRunId: string
+  traceIds: string[]
+  agentIds: string[]
+  sessionIds: string[]
+  outcome: 'ok' | 'running' | 'partial_error' | 'error' | 'blocked'
+  callCount: number
+  okCount: number
+  errorCount: number
+  blockedCount: number
+  totalCostUsd: number
+  tokens: { prompt: number; completion: number; total: number }
+  totalLatencyMs: number
+  retryCount: number
+  toolCallCount: number
+  toolCallsByName: Record<string, number>
 }
 
 const GROUP_BY_MESSAGE = `group_by must be one of ${JSON.stringify(Object.keys(GROUP_BY_FIELDS).sort())}`
@@ -174,6 +212,102 @@ export function buildSessions(summaries: SummaryLike[]): SessionAggregate[] {
     entry.lastWallTimeUtc = s.wallTimeUtc ?? entry.lastWallTimeUtc
   }
   return [...sessions.values()]
+}
+
+/** Aggregate calls into task records. Latency is summed work time, not wall time. */
+export function buildTaskRecords(summaries: SummaryLike[]): TaskRecord[] {
+  const byId = new Map(summaries.map((summary) => [summary.traceId, summary]))
+  const roots = new Map<string, string>()
+  const resolve = (summary: SummaryLike): string => {
+    const chain: string[] = []
+    const seen = new Set<string>()
+    let current = summary
+    let root = summary.traceId
+    while (true) {
+      const currentId = current.traceId
+      const cached = roots.get(currentId)
+      if (cached !== undefined) { root = cached; break }
+      if (seen.has(currentId)) { root = [...seen].sort()[0] ?? currentId; break }
+      seen.add(currentId)
+      chain.push(currentId)
+      const explicit = current.rootRunId || current.root_run_id || current.runId || current.run_id
+      if (typeof explicit === 'string' && explicit.length > 0) { root = explicit; break }
+      const parent = current.parentTraceId || current.parent_trace_id
+      if (!parent) { root = currentId; break }
+      const parentSummary = byId.get(parent)
+      if (parentSummary === undefined) { root = parent; break }
+      current = parentSummary
+    }
+    for (const id of chain) roots.set(id, root)
+    return root
+  }
+
+  type Working = Omit<TaskRecord, 'outcome'> & { outcome: TaskRecord['outcome']; statuses: string[] }
+  const tasks = new Map<string, Working>()
+  for (const summary of summaries) {
+    const rootRunId = resolve(summary)
+    let task = tasks.get(rootRunId)
+    if (task === undefined) {
+      task = {
+        schemaVersion: '1.0', rootRunId, traceIds: [], agentIds: [], sessionIds: [],
+        outcome: 'ok', callCount: 0, okCount: 0, errorCount: 0, blockedCount: 0,
+        totalCostUsd: 0, tokens: { prompt: 0, completion: 0, total: 0 },
+        totalLatencyMs: 0, retryCount: 0, toolCallCount: 0, toolCallsByName: {}, statuses: [],
+      }
+      tasks.set(rootRunId, task)
+    }
+    if (!task.traceIds.includes(summary.traceId)) task.traceIds.push(summary.traceId)
+    const agentId = summary.agentId || summary.agent_id
+    const sessionId = summary.sessionId || summary.session_id
+    if (agentId && !task.agentIds.includes(agentId)) task.agentIds.push(agentId)
+    if (sessionId && !task.sessionIds.includes(sessionId)) task.sessionIds.push(sessionId)
+    let status = (summary.status ?? 'ok').toLowerCase()
+    if (status === 'success') status = 'ok'
+    if (!['ok', 'running', 'pending', 'error', 'blocked'].includes(status)) status = 'error'
+    task.statuses.push(status)
+    task.callCount += 1
+    task.okCount += Number(status === 'ok')
+    task.errorCount += Number(status === 'error')
+    task.blockedCount += Number(status === 'blocked')
+    task.totalCostUsd += finite(summary.costUsd ?? summary.cost_usd)
+    task.totalLatencyMs += Math.trunc(finite(summary.latencyMs ?? summary.latency_ms))
+    task.retryCount += Math.trunc(finite(summary.retryCount ?? summary.retry_count))
+    const usage = summary.usage ?? summary.tokenUsage ?? summary.token_usage
+    task.tokens.prompt += Math.trunc(finite(usage?.promptTokens ?? (usage as Record<string, unknown> | undefined)?.['prompt_tokens']))
+    task.tokens.completion += Math.trunc(finite(usage?.completionTokens ?? (usage as Record<string, unknown> | undefined)?.['completion_tokens']))
+    const calls = summary.toolCalls ?? summary.tool_calls
+    if (Array.isArray(calls)) {
+      for (const call of calls) {
+        const name = typeof call === 'string' ? call : call.name
+        if (!name) continue
+        task.toolCallCount += 1
+        task.toolCallsByName[name] = (task.toolCallsByName[name] ?? 0) + 1
+      }
+    } else {
+      task.toolCallCount += Math.trunc(finite(summary.toolCallCount ?? summary.tool_call_count))
+      for (const [name, count] of Object.entries(summary.toolCallsByName ?? summary.tool_calls_by_name ?? {})) {
+        task.toolCallsByName[name] = (task.toolCallsByName[name] ?? 0) + Math.trunc(finite(count))
+      }
+    }
+  }
+
+  return [...tasks.values()].map(({ statuses, ...task }) => {
+    if (statuses.some((status) => status === 'running' || status === 'pending')) {
+      task.outcome = 'running'
+    } else if (statuses.some((status) => status === 'error' || status === 'blocked')) {
+      task.outcome = statuses.includes('ok')
+        ? 'partial_error'
+        : statuses.includes('error') ? 'error' : 'blocked'
+    }
+    task.totalCostUsd = round(task.totalCostUsd, 8)
+    task.tokens.total = task.tokens.prompt + task.tokens.completion
+    task.toolCallsByName = Object.fromEntries(Object.entries(task.toolCallsByName).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+    return task
+  })
+}
+
+function finite(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
 
 /**
@@ -301,7 +435,11 @@ export function buildCostReport(
 ): CostReport {
   summaries = filterAndValidate(summaries, groupBy, since)
 
-  const out: CostReport = { total: aggregate(summaries), topSpend: topSpend(summaries) }
+  const out: CostReport = {
+    total: aggregate(summaries),
+    topSpend: topSpend(summaries),
+    tasks: buildTaskRecords(summaries),
+  }
   if (groupBy !== undefined) {
     const groups = new Map<string, SummaryLike[]>()
     for (const s of summaries) {

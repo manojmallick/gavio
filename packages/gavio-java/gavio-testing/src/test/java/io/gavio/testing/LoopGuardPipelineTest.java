@@ -185,7 +185,7 @@ class LoopGuardPipelineTest {
     }
 
     @Test
-    void aStoppedCallNeverReachesTheProviderOrTheAuditSink() {
+    void aStoppedCallIsBlockedBeforeTheProviderAndRecordedByTheAuditSink() {
         CollectingSink sink = new CollectingSink();
         Scripted provider = new Scripted(0, List.of());
         Gateway gateway = gateway(provider, LoopGuard.of(LoopGuardPolicy.builder("agent").maxSteps(2).build()),
@@ -195,6 +195,10 @@ class LoopGuardPipelineTest {
 
         assertTrue(failure.getCause() instanceof LoopGuardException);
         assertEquals(2, provider.seen.size());
-        assertEquals(2, sink.records.size());
+        assertEquals(3, sink.records.size());
+        AuditRecord blocked = sink.records.get(2);
+        assertEquals("blocked", blocked.status());
+        assertEquals("LoopGuardException", blocked.errorType());
+        assertEquals("stop", blocked.loopGuard().get("action"));
     }
 }

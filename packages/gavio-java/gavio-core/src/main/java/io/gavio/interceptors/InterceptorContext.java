@@ -20,6 +20,8 @@ public final class InterceptorContext {
             "tenant", "feature", "user", "endpoint", "environment", "workflow", "tool");
 
     private final String traceId;
+    private String rootRunId;
+    private int retryCount;
     private String agentId;
     private String parentTraceId;
     private String sessionId;
@@ -56,8 +58,14 @@ public final class InterceptorContext {
 
     /** Create a context from a request, including first-class runtime metadata. */
     public static InterceptorContext fromRequest(GavioRequest request, boolean dryRun) {
+        return fromRequest(request, dryRun, null);
+    }
+
+    /** Create a context with the root task id resolved by its gateway. */
+    public static InterceptorContext fromRequest(GavioRequest request, boolean dryRun, String rootRunId) {
         RuntimeFields runtime = runtimeFields(request.metadata());
         InterceptorContext ctx = new InterceptorContext(request.traceId())
+                .rootRunId(rootRunId)
                 .agentId(request.agentId())
                 .parentTraceId(request.parentTraceId())
                 .sessionId(request.sessionId())
@@ -69,6 +77,23 @@ public final class InterceptorContext {
         ctx.tools().putAll(runtime.tools());
         ctx.policy().putAll(runtime.policy());
         return ctx;
+    }
+
+    public String rootRunId() {
+        return rootRunId;
+    }
+
+    public InterceptorContext rootRunId(String rootRunId) {
+        this.rootRunId = rootRunId;
+        return this;
+    }
+
+    public int retryCount() {
+        return retryCount;
+    }
+
+    public void incrementRetryCount() {
+        retryCount++;
     }
 
     public String traceId() {

@@ -124,6 +124,22 @@ describe('GET /api/sessions', () => {
   })
 })
 
+describe('GET /api/tasks', () => {
+  it('aggregates calls under their root trace and includes tasks in cost reports', async () => {
+    const { gw, base } = await serve()
+    const [rootId, childA, childB] = await runFamily(gw)
+    const tasks = (await getJson(base, '/api/tasks'))['tasks'] as Array<Record<string, any>>
+    expect(tasks).toHaveLength(1)
+    expect(tasks[0]!['rootRunId']).toBe(rootId)
+    expect(tasks[0]!['traceIds']).toEqual([rootId, childA, childB])
+    expect(tasks[0]!['agentIds']).toEqual(['orchestrator', 'worker-a', 'worker-b'])
+    expect(tasks[0]!['outcome']).toBe('ok')
+    expect(tasks[0]!['callCount']).toBe(3)
+    const report = await getJson(base, '/api/cost-report')
+    expect(report['tasks']).toEqual(tasks)
+  })
+})
+
 // ---- F-DX-08: stats ------------------------------------------------------------
 
 describe('GET /api/stats', () => {

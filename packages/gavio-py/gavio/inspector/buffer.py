@@ -10,6 +10,7 @@ MAX_EVENTS_PER_TRACE = 500
 COST_DIMENSION_KEYS = ("feature", "tenant", "user", "endpoint", "environment", "workflow", "tool")
 
 _SUMMARY_START_KEYS = (
+    ("rootRunId", None),
     ("parentTraceId", None),
     ("agentId", None),
     ("sessionId", None),
@@ -19,6 +20,9 @@ _SUMMARY_START_KEYS = (
 )
 _SUMMARY_END_KEYS = (
     "status",
+    "rootRunId",
+    "retryCount",
+    "toolCalls",
     "latencyMs",
     "costUsd",
     "cacheHit",

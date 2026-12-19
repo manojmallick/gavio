@@ -25,6 +25,8 @@ const COST_DIMENSION_KEYS = [
 
 export interface InterceptorContextInit {
   traceId: string
+  rootRunId?: string | null
+  retryCount?: number
   agentId?: string | null
   parentTraceId?: string | null
   sessionId?: string | null
@@ -45,6 +47,8 @@ export interface InterceptorContextInit {
  */
 export class InterceptorContext {
   traceId: string
+  rootRunId: string | null
+  retryCount: number
   agentId: string | null
   parentTraceId: string | null
   sessionId: string | null
@@ -81,6 +85,8 @@ export class InterceptorContext {
 
   constructor(init: InterceptorContextInit) {
     this.traceId = init.traceId
+    this.rootRunId = init.rootRunId ?? null
+    this.retryCount = init.retryCount ?? 0
     this.agentId = init.agentId ?? null
     this.parentTraceId = init.parentTraceId ?? null
     this.sessionId = init.sessionId ?? null

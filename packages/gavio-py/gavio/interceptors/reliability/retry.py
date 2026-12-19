@@ -68,6 +68,7 @@ class RetryInterceptor(ExecutorPolicy):
                 last_error = error
                 if attempt >= self.max_attempts:
                     break
+                ctx.retry_count += 1
                 delay = self._delay_seconds(attempt)
                 logger.warning(
                     "retry: attempt %d/%d failed (%s); backing off %.0fms",

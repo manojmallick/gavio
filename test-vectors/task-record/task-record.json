@@ -1,0 +1,188 @@
+{
+  "schemaVersion": "1.0",
+  "cases": [
+    {
+      "id": "explicit-run-mixed-outcomes-and-tools",
+      "summaries": [
+        {
+          "traceId": "task-a-root",
+          "rootRunId": "task-a",
+          "agentId": "planner",
+          "sessionId": "session-a",
+          "status": "ok",
+          "costUsd": 0.1,
+          "latencyMs": 100,
+          "retryCount": 0,
+          "usage": { "promptTokens": 10, "completionTokens": 5 },
+          "toolCalls": [{ "name": "search", "argumentsHash": "a" }]
+        },
+        {
+          "traceId": "task-a-child-1",
+          "rootRunId": "task-a",
+          "parentTraceId": "task-a-root",
+          "agentId": "coder",
+          "sessionId": "session-a",
+          "status": "error",
+          "costUsd": 0.2,
+          "latencyMs": 80,
+          "retryCount": 2,
+          "usage": { "promptTokens": 20, "completionTokens": 10 },
+          "toolCalls": [
+            { "name": "file-read", "argumentsHash": "b" },
+            { "name": "search", "argumentsHash": "c" }
+          ]
+        },
+        {
+          "traceId": "task-a-child-2",
+          "rootRunId": "task-a",
+          "parentTraceId": "task-a-child-1",
+          "agentId": "coder",
+          "sessionId": "session-a",
+          "status": "blocked",
+          "costUsd": 0,
+          "latencyMs": 11,
+          "retryCount": 0,
+          "usage": { "promptTokens": 0, "completionTokens": 0 },
+          "toolCalls": []
+        }
+      ],
+      "expected": {
+        "schemaVersion": "1.0",
+        "rootRunId": "task-a",
+        "traceIds": ["task-a-root", "task-a-child-1", "task-a-child-2"],
+        "agentIds": ["planner", "coder"],
+        "sessionIds": ["session-a"],
+        "outcome": "partial_error",
+        "callCount": 3,
+        "okCount": 1,
+        "errorCount": 1,
+        "blockedCount": 1,
+        "totalCostUsd": 0.3,
+        "tokens": { "prompt": 30, "completion": 15, "total": 45 },
+        "totalLatencyMs": 191,
+        "retryCount": 2,
+        "toolCallCount": 3,
+        "toolCallsByName": { "file-read": 1, "search": 2 }
+      }
+    },
+    {
+      "id": "legacy-jsonl-parent-fallback",
+      "summaries": [
+        {
+          "traceId": "old-root",
+          "status": "ok",
+          "costUsd": 0.05,
+          "latencyMs": 9,
+          "token_usage": { "prompt_tokens": 4, "completion_tokens": 3 },
+          "tool_calls": [{ "name": "lookup", "arguments_hash": "d" }]
+        },
+        {
+          "traceId": "old-child",
+          "parentTraceId": "old-root",
+          "status": "blocked",
+          "costUsd": 0,
+          "latencyMs": 4,
+          "retry_count": 1,
+          "token_usage": { "prompt_tokens": 1, "completion_tokens": 2 },
+          "tool_calls": []
+        }
+      ],
+      "expected": {
+        "schemaVersion": "1.0",
+        "rootRunId": "old-root",
+        "traceIds": ["old-root", "old-child"],
+        "agentIds": [],
+        "sessionIds": [],
+        "outcome": "partial_error",
+        "callCount": 2,
+        "okCount": 1,
+        "errorCount": 0,
+        "blockedCount": 1,
+        "totalCostUsd": 0.05,
+        "tokens": { "prompt": 5, "completion": 5, "total": 10 },
+        "totalLatencyMs": 13,
+        "retryCount": 1,
+        "toolCallCount": 1,
+        "toolCallsByName": { "lookup": 1 }
+      }
+    },
+    {
+      "id": "standalone-running-call",
+      "summaries": [
+        { "traceId": "running-root", "status": "running" }
+      ],
+      "expected": {
+        "schemaVersion": "1.0",
+        "rootRunId": "running-root",
+        "traceIds": ["running-root"],
+        "agentIds": [],
+        "sessionIds": [],
+        "outcome": "running",
+        "callCount": 1,
+        "okCount": 0,
+        "errorCount": 0,
+        "blockedCount": 0,
+        "totalCostUsd": 0.0,
+        "tokens": { "prompt": 0, "completion": 0, "total": 0 },
+        "totalLatencyMs": 0,
+        "retryCount": 0,
+        "toolCallCount": 0,
+        "toolCallsByName": {}
+      }
+    },
+    {
+      "id": "external-parent-fallback",
+      "summaries": [
+        { "traceId": "external-child", "parentTraceId": "external-root", "status": "ok" }
+      ],
+      "expected": {
+        "schemaVersion": "1.0",
+        "rootRunId": "external-root",
+        "traceIds": ["external-child"],
+        "agentIds": [],
+        "sessionIds": [],
+        "outcome": "ok",
+        "callCount": 1,
+        "okCount": 1,
+        "errorCount": 0,
+        "blockedCount": 0,
+        "totalCostUsd": 0.0,
+        "tokens": { "prompt": 0, "completion": 0, "total": 0 },
+        "totalLatencyMs": 0,
+        "retryCount": 0,
+        "toolCallCount": 0,
+        "toolCallsByName": {}
+      }
+    },
+    {
+      "id": "tool-call-arrays-take-precedence-over-aggregate-fallback",
+      "summaries": [
+        {
+          "traceId": "tools-root",
+          "status": "ok",
+          "toolCalls": [{ "name": "search" }],
+          "toolCallCount": 3,
+          "toolCallsByName": { "search": 2, "lookup": 1 }
+        }
+      ],
+      "expected": {
+        "schemaVersion": "1.0",
+        "rootRunId": "tools-root",
+        "traceIds": ["tools-root"],
+        "agentIds": [],
+        "sessionIds": [],
+        "outcome": "ok",
+        "callCount": 1,
+        "okCount": 1,
+        "errorCount": 0,
+        "blockedCount": 0,
+        "totalCostUsd": 0.0,
+        "tokens": { "prompt": 0, "completion": 0, "total": 0 },
+        "totalLatencyMs": 0,
+        "retryCount": 0,
+        "toolCallCount": 1,
+        "toolCallsByName": { "search": 1 }
+      }
+    }
+  ]
+}

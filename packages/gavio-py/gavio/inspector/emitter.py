@@ -43,7 +43,7 @@ class TraceEmitter:
 
     # ---- trace lifecycle -------------------------------------------------------
 
-    def trace_start(self, request: GavioRequest) -> None:
+    def trace_start(self, request: GavioRequest, ctx: InterceptorContext | None = None) -> None:
         common = {
             "provider": request.provider.value,
             "model": request.model,
@@ -52,6 +52,7 @@ class TraceEmitter:
             "parent_trace_id": request.parent_trace_id,
             "agent_id": request.agent_id,
             "session_id": request.session_id,
+            "root_run_id": ctx.root_run_id if ctx is not None else None,
             "cost_dimensions": events.cost_dimensions_from_metadata(request.metadata),
         }
         if self.mode == "metadata":
@@ -77,6 +78,14 @@ class TraceEmitter:
             data = events.trace_end_data(**common)
         else:
             data = events.trace_end_data_with_content(**common, content=response.content)
+        if ctx.root_run_id:
+            data["rootRunId"] = ctx.root_run_id
+        data["retryCount"] = ctx.retry_count
+        if response.tool_calls:
+            data["toolCalls"] = [
+                {"name": call.name, "argumentsHash": call.arguments_hash()}
+                for call in response.tool_calls
+            ]
         self._emit("trace.end", data)
 
     def trace_error(self, error: Exception) -> None:
@@ -92,15 +101,21 @@ class TraceEmitter:
         )
 
     def trace_end_error(self, ctx: InterceptorContext) -> None:
-        self._emit(
-            "trace.end",
-            events.trace_end_data(
-                status="error",
-                latency_ms=self._elapsed_ms(),
-                interceptors_fired=list(ctx.interceptors_fired),
-                pii_entity_types=list(ctx.pii_entity_types),
+        data = events.trace_end_data(
+            status=(
+                "blocked"
+                if ctx.guardrail_outcome == "FAIL"
+                or (ctx.loop_guard is not None and ctx.loop_guard.get("action") == "stop")
+                else "error"
             ),
+            latency_ms=self._elapsed_ms(),
+            interceptors_fired=list(ctx.interceptors_fired),
+            pii_entity_types=list(ctx.pii_entity_types),
         )
+        if ctx.root_run_id:
+            data["rootRunId"] = ctx.root_run_id
+        data["retryCount"] = ctx.retry_count
+        self._emit("trace.end", data)
 
     # ---- interceptor hooks -------------------------------------------------------
 

@@ -1,0 +1,8 @@
+{
+  "name": "gavio-example-task-record",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node task-record.mjs" },
+  "dependencies": { "gavio": "file:../../../packages/gavio-js" }
+}

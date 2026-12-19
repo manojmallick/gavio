@@ -8,8 +8,8 @@
  */
 
 import type { GavioRequest } from '../request.js'
-import type { GavioResponse } from '../response.js'
 import type { InterceptorContext } from '../context.js'
+import type { GavioResponse } from '../response.js'
 import type { InspectorBus } from './bus.js'
 import type { InspectorMode } from './config.js'
 import {
@@ -50,7 +50,7 @@ export class TraceEmitter {
     return process.hrtime.bigint()
   }
 
-  traceStart(request: GavioRequest): void {
+  traceStart(request: GavioRequest, ctx?: InterceptorContext): void {
     const meta = {
       parentTraceId: request.parentTraceId,
       agentId: request.agentId,
@@ -60,6 +60,7 @@ export class TraceEmitter {
       wallTimeUtc: new Date().toISOString(),
       mode: this.mode,
       costDimensions: costDimensionsFromMetadata(request.metadata),
+      rootRunId: ctx?.rootRunId ?? undefined,
     }
     if (this.mode === 'metadata') {
       this.emit('trace.start', traceStartData(meta))
@@ -166,22 +167,32 @@ export class TraceEmitter {
       interceptorsFired: ctx.interceptorsFired,
     }
     if (ctx.piiEntityTypes.length > 0) meta.piiEntityTypes = ctx.piiEntityTypes
-    if (this.mode === 'metadata') {
-      this.emit('trace.end', traceEndData(meta))
-      return
+    const data = this.mode === 'metadata'
+      ? traceEndData(meta)
+      : traceEndDataWithContent(meta, response.content)
+    if (ctx.rootRunId) data['rootRunId'] = ctx.rootRunId
+    data['retryCount'] = ctx.retryCount
+    if (response.toolCalls.length > 0) {
+      data['toolCalls'] = response.toolCalls.map((call) => ({
+        name: call.name,
+        argumentsHash: call.argumentsHash(),
+      }))
     }
-    this.emit('trace.end', traceEndDataWithContent(meta, response.content))
+    this.emit('trace.end', data)
   }
 
   /** Error path carries no content in any mode — there is no response. */
   traceEndError(ctx: InterceptorContext, latencyMs: number): void {
     const meta: TraceEndMeta = {
-      status: 'error',
+      status: ctx.guardrailOutcome === 'FAIL' || ctx.loopGuard?.action === 'stop' ? 'blocked' : 'error',
       latencyMs,
       interceptorsFired: ctx.interceptorsFired,
     }
     if (ctx.piiEntityTypes.length > 0) meta.piiEntityTypes = ctx.piiEntityTypes
-    this.emit('trace.end', traceEndData(meta))
+    const data = traceEndData(meta)
+    if (ctx.rootRunId) data['rootRunId'] = ctx.rootRunId
+    data['retryCount'] = ctx.retryCount
+    this.emit('trace.end', data)
   }
 
   private emit(type: InspectorEventType, data: Record<string, unknown>): void {

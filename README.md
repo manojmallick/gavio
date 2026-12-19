@@ -418,6 +418,7 @@ gated by the same [shared test vectors](./test-vectors/).
 |---|---|---|
 | Dev-time visualizer — live traces (SSE), waterfalls, PII diffs, pipeline lints, embedded UI | `F-DX-09/10` | 0.6.0 |
 | Agent call graphs + session views (`/api/dag`, `/api/sessions`) | `F-OBS-10` | 0.7.0 |
+| Root-run TaskRecords — per-task outcome, cost, tokens, call latency, tool counts, retries; `/api/tasks`, Tasks tab, and Python cost report | `F-AGT-01` | v3.4 |
 | Trace replay & edit-resend (full capture mode only) | `F-DX-11` | 0.7.0 |
 | Read-only production dashboard — RED stats, hash-chain verifier, `gavio inspect --store` | `F-DX-08` | 0.7.0 |
 | Export any trace as a PII-sanitized `GavioTestKit` test / test vector | `F-DX-12` | 0.7.0 |

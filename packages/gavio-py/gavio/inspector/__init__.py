@@ -20,7 +20,7 @@ Off by default — dev mode alone never starts the inspector.
 
 from __future__ import annotations
 
-from .analytics import build_dag, build_sessions, build_stats
+from .analytics import build_dag, build_sessions, build_stats, build_task_records
 from .buffer import RingBuffer
 from .bus import InspectorBus
 from .config import InspectorConfig
@@ -40,6 +40,7 @@ __all__ = [
     "build_dag",
     "build_sessions",
     "build_stats",
+    "build_task_records",
     "export_trace",
     "open_store",
     "sanitize_messages",

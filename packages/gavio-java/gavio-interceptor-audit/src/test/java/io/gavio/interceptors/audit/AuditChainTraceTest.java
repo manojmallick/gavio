@@ -2,11 +2,13 @@ package io.gavio.interceptors.audit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.gavio.Gateway;
 import io.gavio.GavioRequest;
 import io.gavio.GavioResponse;
+import io.gavio.providers.ProviderAdapter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -15,6 +17,22 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class AuditChainTraceTest {
+
+    private static final class FailingProvider implements ProviderAdapter {
+        @Override
+        public String providerName() { return "mock"; }
+
+        @Override
+        public java.util.concurrent.CompletableFuture<GavioResponse> complete(GavioRequest request) {
+            return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IllegalStateException("sensitive provider error text"));
+        }
+
+        @Override
+        public java.util.concurrent.CompletableFuture<Boolean> healthCheck() {
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
+        }
+    }
 
     private static final class Collector implements AuditSink {
         final List<AuditRecord> records = new ArrayList<>();
@@ -43,6 +61,23 @@ class AuditChainTraceTest {
         assertEquals(3, sink.records.size());
         assertEquals("", sink.records.get(0).previousHash());
         assertTrue(AuditChain.verifyChain(sink.records));
+    }
+
+    @Test
+    void failuresAreAuditedWithoutErrorOrPromptText() {
+        Collector sink = new Collector();
+        Gateway gw = Gateway.builder().adapter(new FailingProvider()).model("mock")
+                .use(new AuditInterceptor(sink)).build();
+        GavioRequest request = GavioRequest.builder().message("user", "sensitive prompt")
+                .model("mock").metadata("runId", "failed-task").build();
+        assertThrows(java.util.concurrent.CompletionException.class, () -> gw.complete(request).join());
+        assertEquals(1, sink.records.size());
+        AuditRecord record = sink.records.get(0);
+        assertEquals("failed-task", record.rootRunId());
+        assertEquals("error", record.status());
+        assertEquals("IllegalStateException", record.errorType());
+        assertFalse(record.toJson().contains("sensitive prompt"));
+        assertFalse(record.toJson().contains("sensitive provider error text"));
     }
 
     @Test

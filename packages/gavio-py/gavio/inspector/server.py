@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlparse
 
 from ..types import TokenUsage
-from .analytics import build_cost_report, build_dag, build_sessions, build_stats
+from .analytics import build_cost_report, build_dag, build_sessions, build_stats, build_task_records
 from .export import EXPORT_FORMATS, export_trace
 
 if TYPE_CHECKING:
@@ -91,6 +91,10 @@ class _Handler(BaseHTTPRequestHandler):
             elif path == "/api/sessions":
                 self._send_json(
                     200, {"sessions": build_sessions(self.inspector.buffer.summaries())}
+                )
+            elif path == "/api/tasks":
+                self._send_json(
+                    200, {"tasks": build_task_records(self.inspector.buffer.summaries())}
                 )
             elif path == "/api/stats":
                 self._handle_stats(params)

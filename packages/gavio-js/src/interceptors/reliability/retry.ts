@@ -72,6 +72,7 @@ class RetryInterceptor implements ExecutorPolicy {
         if (!this.retryOn(error)) throw error
         lastError = error
         if (attempt >= this.maxAttempts) break
+        ctx.retryCount += 1
         await this.sleep(this.delayMs(attempt))
       }
     }

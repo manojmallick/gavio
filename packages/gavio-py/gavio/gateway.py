@@ -25,6 +25,7 @@ from .pricing import PricingProvider
 from .providers import ProviderAdapter, build_adapter
 from .providers.mock import MockProvider
 from .request import GavioRequest
+from .root_run import RootRunResolver
 from .response import GavioResponse
 from .types import Message, PromptLineage, Provider
 
@@ -53,6 +54,7 @@ class Gateway:
         self._model = model
         self._dry_run = dry_run
         self._inspector = inspector
+        self._root_run_resolver = RootRunResolver()
         self._control_plane_config = control_plane_config
         if inspector is not None:
             # /api/replay re-fires through this gateway — full chain, never bypassed.
@@ -123,7 +125,7 @@ class Gateway:
             tools=tools,
             tool_choice=tool_choice,
         )
-        ctx = InterceptorContext.from_request(request, dry_run=self._dry_run)
+        ctx = self._context_for_request(request)
         emitter = self._inspector.emitter(request) if self._inspector else None
         executor = self._build_executor(ctx, emitter)
         if emitter is None:
@@ -159,7 +161,7 @@ class Gateway:
             options=options,
             metadata=metadata or {},
         )
-        ctx = InterceptorContext.from_request(request, dry_run=self._dry_run)
+        ctx = self._context_for_request(request)
         started = time.monotonic()
         buffer = StreamBuffer()
 
@@ -205,7 +207,7 @@ class Gateway:
             options=options,
             metadata={**(metadata or {}), "call_type": "embedding"},
         )
-        ctx = InterceptorContext.from_request(request, dry_run=self._dry_run)
+        ctx = self._context_for_request(request)
         emitter = self._inspector.emitter(request) if self._inspector else None
         executor = self._build_executor(ctx, emitter, call=self._adapter.embed)
         if emitter is None:
@@ -246,6 +248,13 @@ class Gateway:
             executor = self._wrap_policy(policy, executor, ctx)
         return executor
 
+    def _context_for_request(self, request: GavioRequest) -> InterceptorContext:
+        ctx = InterceptorContext.from_request(request, dry_run=self._dry_run)
+        ctx.root_run_id = self._root_run_resolver.resolve(
+            request.trace_id, request.parent_trace_id, request.metadata
+        )
+        return ctx
+
     async def _execute_traced(
         self,
         request: GavioRequest,
@@ -254,7 +263,7 @@ class Gateway:
         emitter: TraceEmitter,
     ) -> GavioResponse:
         """Run the chain bracketed by trace.start / trace.error / trace.end."""
-        emitter.trace_start(request)
+        emitter.trace_start(request, ctx)
         try:
             response = await self._chain.execute(request, ctx, executor, emitter=emitter)
         except Exception as error:  # noqa: BLE001 - re-raised unchanged
