@@ -228,6 +228,14 @@
       "python": { "path": "examples/python/29-criteria-judge" },
       "javascript": { "path": "examples/javascript/29-criteria-judge" },
       "java": { "path": "examples/java/29-criteria-judge" }
+    },
+    {
+      "id": "30",
+      "title": "Pairwise Prompt Gate",
+      "needsKey": "no",
+      "python": { "path": "examples/python/30-pairwise-prompt-gate" },
+      "javascript": { "path": "examples/javascript/30-pairwise-prompt-gate" },
+      "java": { "path": "examples/java/30-pairwise-prompt-gate" }
     }
   ]
 }

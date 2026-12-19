@@ -26,6 +26,8 @@ serialise to shapes valid against these schemas.
 | [`ClassifierRubricCalibrationVectors.schema.json`](./ClassifierRubricCalibrationVectors.schema.json) | Shared cross-SDK calibration vectors, including a known-bad answer incorrectly labeled `pass` |
 | [`CriteriaJudge.schema.json`](./CriteriaJudge.schema.json) | Versioned criteria judge request, response, policy, and per-criterion result |
 | [`CriteriaJudgeVectors.schema.json`](./CriteriaJudgeVectors.schema.json) | Shared cross-SDK criteria verdict, validation, fallback, and privacy fixtures |
+| [`PairwiseJudge.schema.json`](./PairwiseJudge.schema.json) | Pairwise prompt comparison policy, randomized request, preference, and metadata-only result |
+| [`PairwiseJudgeVectors.schema.json`](./PairwiseJudgeVectors.schema.json) | Shared cross-SDK candidate/baseline winner mapping fixtures |
 | [`ToolDefinition.schema.json`](./ToolDefinition.schema.json) | Tool Runtime v2 registry entry with schemas, permissions, risk, and MCP metadata |
 | [`ToolPermission.schema.json`](./ToolPermission.schema.json) | Tool Runtime v2 permission scope |
 | [`ToolCallRecord.schema.json`](./ToolCallRecord.schema.json) | Tool Runtime v2 observed tool-call input/output record |

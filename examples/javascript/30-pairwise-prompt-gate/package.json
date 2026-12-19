@@ -1,0 +1,7 @@
+{
+  "name": "gavio-example-pairwise-prompt-gate",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node pairwise-prompt-gate.mjs" },
+  "dependencies": { "gavio": "file:../../../packages/gavio-js" }
+}

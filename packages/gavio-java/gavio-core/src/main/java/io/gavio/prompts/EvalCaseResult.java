@@ -18,7 +18,8 @@ public record EvalCaseResult(
         PromptLineage lineage,
         EvalFailureTriage triage,
         ClassifierJudgeResult judge,
-        CriteriaJudgeResult criteriaJudge) {
+        CriteriaJudgeResult criteriaJudge,
+        PairwiseJudgeResult pairwiseJudge) {
 
     public EvalCaseResult {
         assertions = List.copyOf(assertions);
@@ -33,7 +34,7 @@ public record EvalCaseResult(
             String outputHash,
             List<EvalAssertionResult> assertions,
             PromptLineage lineage) {
-        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, null, null, null);
+        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, null, null, null, null);
     }
 
     public EvalCaseResult(
@@ -46,7 +47,7 @@ public record EvalCaseResult(
             List<EvalAssertionResult> assertions,
             PromptLineage lineage,
             EvalFailureTriage triage) {
-        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, triage, null, null);
+        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, triage, null, null, null);
     }
 
     public EvalCaseResult(
@@ -60,7 +61,22 @@ public record EvalCaseResult(
             PromptLineage lineage,
             EvalFailureTriage triage,
             ClassifierJudgeResult judge) {
-        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, triage, judge, null);
+        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, triage, judge, null, null);
+    }
+
+    public EvalCaseResult(
+            String id,
+            String templateId,
+            String templateVersion,
+            boolean passed,
+            double score,
+            String outputHash,
+            List<EvalAssertionResult> assertions,
+            PromptLineage lineage,
+            EvalFailureTriage triage,
+            ClassifierJudgeResult judge,
+            CriteriaJudgeResult criteriaJudge) {
+        this(id, templateId, templateVersion, passed, score, outputHash, assertions, lineage, triage, judge, criteriaJudge, null);
     }
 
     public Map<String, Object> toMap() {
@@ -85,6 +101,9 @@ public record EvalCaseResult(
         }
         if (criteriaJudge != null) {
             out.put("criteriaJudge", criteriaJudge.toMap());
+        }
+        if (pairwiseJudge != null) {
+            out.put("pairwiseJudge", pairwiseJudge.toMap());
         }
         return out;
     }

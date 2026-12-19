@@ -1,0 +1,21 @@
+{
+  "$schema": "https://gavio.io/schema/PairwiseJudgeVectors.v1.json",
+  "schemaVersion": "gavio.pairwise-judge-vectors.v1",
+  "request": {
+    "schemaVersion": "gavio.pairwise-judge-request.v1",
+    "caseId": "pairwise-example",
+    "templateId": "support-answer",
+    "messages": [{ "role": "user", "content": "How do I reset my password?" }],
+    "criteria": "Prefer a correct, helpful, and concise answer.",
+    "firstResponse": "Use the reset link.",
+    "secondResponse": "Go to account settings and select Reset password."
+  },
+  "cases": [
+    { "id": "candidate-first-wins", "candidateOrder": "first", "preference": "first", "expectedWinner": "candidate", "expectedPassed": true },
+    { "id": "candidate-second-wins", "candidateOrder": "second", "preference": "second", "expectedWinner": "candidate", "expectedPassed": true },
+    { "id": "baseline-first-wins", "candidateOrder": "second", "preference": "first", "expectedWinner": "baseline", "expectedPassed": false },
+    { "id": "baseline-second-wins", "candidateOrder": "first", "preference": "second", "expectedWinner": "baseline", "expectedPassed": false },
+    { "id": "tie-candidate-first", "candidateOrder": "first", "preference": "tie", "expectedWinner": "tie", "expectedPassed": true },
+    { "id": "tie-candidate-second", "candidateOrder": "second", "preference": "tie", "expectedWinner": "tie", "expectedPassed": true }
+  ]
+}
