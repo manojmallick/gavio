@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/TaskRecord.v1.json",
+  "title": "TaskRecord",
+  "description": "Content-free aggregation of calls belonging to one agent root run (F-AGT-01).",
+  "type": "object",
+  "required": [
+    "schemaVersion", "rootRunId", "traceIds", "agentIds", "sessionIds", "outcome",
+    "callCount", "okCount", "errorCount", "blockedCount", "totalCostUsd", "tokens",
+    "totalLatencyMs", "retryCount", "toolCallCount", "toolCallsByName"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "rootRunId": { "type": "string", "minLength": 1 },
+    "traceIds": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "agentIds": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "sessionIds": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "outcome": { "type": "string", "enum": ["ok", "running", "partial_error", "error", "blocked"] },
+    "callCount": { "type": "integer", "minimum": 1 },
+    "okCount": { "type": "integer", "minimum": 0 },
+    "errorCount": { "type": "integer", "minimum": 0 },
+    "blockedCount": { "type": "integer", "minimum": 0 },
+    "totalCostUsd": { "type": "number", "minimum": 0, "description": "Sum of completed per-call response costs; failed calls contribute zero when the provider did not return a cost." },
+    "tokens": {
+      "type": "object",
+      "required": ["prompt", "completion", "total"],
+      "properties": {
+        "prompt": { "type": "integer", "minimum": 0 },
+        "completion": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "totalLatencyMs": { "type": "integer", "minimum": 0, "description": "Sum of per-call latency; parallel calls can make this exceed task wall-clock time." },
+    "retryCount": { "type": "integer", "minimum": 0 },
+    "toolCallCount": { "type": "integer", "minimum": 0 },
+    "toolCallsByName": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+  },
+  "additionalProperties": false
+}

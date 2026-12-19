@@ -104,6 +104,7 @@ export interface TraceStartMeta {
   wallTimeUtc: string
   mode: InspectorMode
   costDimensions?: CostDimensions
+  rootRunId?: string
 }
 
 /** Metadata mode — no message parameter exists on this path. */
@@ -120,6 +121,7 @@ export function traceStartData(meta: TraceStartMeta): Record<string, unknown> {
   if (meta.costDimensions !== undefined && Object.keys(meta.costDimensions).length > 0) {
     data['costDimensions'] = { ...meta.costDimensions }
   }
+  if (meta.rootRunId) data['rootRunId'] = meta.rootRunId
   return data
 }
 

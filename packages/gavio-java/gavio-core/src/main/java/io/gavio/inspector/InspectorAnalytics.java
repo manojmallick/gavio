@@ -47,6 +47,169 @@ public final class InspectorAnalytics {
     private InspectorAnalytics() {
     }
 
+    /** Aggregate trace summaries into content-free records keyed by root run id (F-AGT-01). */
+    public static List<Map<String, Object>> buildTaskRecords(List<Map<String, Object>> summaries) {
+        Map<String, Map<String, Object>> byId = new LinkedHashMap<>();
+        for (Map<String, Object> summary : summaries) {
+            if (summary.get("traceId") instanceof String traceId && !traceId.isEmpty()) {
+                byId.put(traceId, summary);
+            }
+        }
+        Map<String, String> roots = new LinkedHashMap<>();
+        Map<String, Map<String, Object>> tasks = new LinkedHashMap<>();
+        for (Map<String, Object> summary : summaries) {
+            String root = resolveRootRunId(summary, byId, roots);
+            if (root == null) {
+                continue;
+            }
+            Map<String, Object> task = tasks.computeIfAbsent(root, id -> {
+                Map<String, Object> t = new LinkedHashMap<>();
+                t.put("schemaVersion", "1.0");
+                t.put("rootRunId", id);
+                t.put("traceIds", new ArrayList<String>());
+                t.put("agentIds", new ArrayList<String>());
+                t.put("sessionIds", new ArrayList<String>());
+                t.put("outcome", "ok");
+                t.put("callCount", 0L);
+                t.put("okCount", 0L);
+                t.put("errorCount", 0L);
+                t.put("blockedCount", 0L);
+                t.put("totalCostUsd", 0.0);
+                t.put("tokens", new LinkedHashMap<String, Object>(Map.of(
+                        "prompt", 0L, "completion", 0L, "total", 0L)));
+                t.put("totalLatencyMs", 0L);
+                t.put("retryCount", 0L);
+                t.put("toolCallCount", 0L);
+                t.put("toolCallsByName", new LinkedHashMap<String, Long>());
+                t.put("_statuses", new ArrayList<String>());
+                return t;
+            });
+            String traceId = asString(summary.get("traceId"));
+            addUnique((List<String>) task.get("traceIds"), traceId);
+            addUnique((List<String>) task.get("agentIds"), firstString(summary, "agentId", "agent_id"));
+            addUnique((List<String>) task.get("sessionIds"), firstString(summary, "sessionId", "session_id"));
+
+            String status = firstString(summary, "status");
+            status = status == null ? "ok" : status.toLowerCase();
+            if ("success".equals(status)) status = "ok";
+            if (!List.of("ok", "running", "pending", "error", "blocked").contains(status)) status = "error";
+            ((List<String>) task.get("_statuses")).add(status);
+            task.put("callCount", asLong(task.get("callCount")) + 1L);
+            if ("ok".equals(status)) task.put("okCount", asLong(task.get("okCount")) + 1L);
+            if ("error".equals(status)) task.put("errorCount", asLong(task.get("errorCount")) + 1L);
+            if ("blocked".equals(status)) task.put("blockedCount", asLong(task.get("blockedCount")) + 1L);
+            task.put("totalCostUsd", asDouble(task.get("totalCostUsd")) + asDouble(firstValue(summary, "costUsd", "cost_usd")));
+            task.put("totalLatencyMs", asLong(task.get("totalLatencyMs")) + asLong(firstValue(summary, "latencyMs", "latency_ms")));
+            task.put("retryCount", asLong(task.get("retryCount")) + asLong(firstValue(summary, "retryCount", "retry_count")));
+
+            Object usageObj = firstValue(summary, "usage", "tokenUsage", "token_usage");
+            if (usageObj instanceof Map<?, ?> usage) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> tokens = (Map<String, Object>) task.get("tokens");
+                long prompt = asLong(firstValue(usage, "promptTokens", "prompt_tokens"));
+                long completion = asLong(firstValue(usage, "completionTokens", "completion_tokens"));
+                tokens.put("prompt", asLong(tokens.get("prompt")) + prompt);
+                tokens.put("completion", asLong(tokens.get("completion")) + completion);
+            }
+
+            @SuppressWarnings("unchecked")
+            Map<String, Long> toolsByName = (Map<String, Long>) task.get("toolCallsByName");
+            Object callsObj = firstValue(summary, "toolCalls", "tool_calls");
+            if (callsObj instanceof List<?> calls) {
+                for (Object call : calls) {
+                    String name = call instanceof String s ? s
+                            : call instanceof Map<?, ?> m ? asString(m.get("name")) : null;
+                    if (name != null && !name.isEmpty()) {
+                        task.put("toolCallCount", asLong(task.get("toolCallCount")) + 1L);
+                        toolsByName.merge(name, 1L, Long::sum);
+                    }
+                }
+            } else {
+                task.put("toolCallCount", asLong(task.get("toolCallCount"))
+                        + asLong(firstValue(summary, "toolCallCount", "tool_call_count")));
+                Object byNameObj = firstValue(summary, "toolCallsByName", "tool_calls_by_name");
+                if (byNameObj instanceof Map<?, ?> byName) {
+                    for (Map.Entry<?, ?> entry : byName.entrySet()) {
+                        if (entry.getKey() instanceof String name) {
+                            toolsByName.merge(name, asLong(entry.getValue()), Long::sum);
+                        }
+                    }
+                }
+            }
+        }
+
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> task : tasks.values()) {
+            @SuppressWarnings("unchecked")
+            List<String> statuses = (List<String>) task.remove("_statuses");
+            boolean running = statuses.stream().anyMatch(s -> s.equals("running") || s.equals("pending"));
+            boolean failed = statuses.stream().anyMatch(s -> s.equals("error") || s.equals("blocked"));
+            if (running) task.put("outcome", "running");
+            else if (failed) task.put("outcome", statuses.contains("ok") ? "partial_error"
+                    : statuses.contains("error") ? "error" : "blocked");
+            task.put("totalCostUsd", round8(asDouble(task.get("totalCostUsd"))));
+            @SuppressWarnings("unchecked")
+            Map<String, Object> tokens = (Map<String, Object>) task.get("tokens");
+            tokens.put("total", asLong(tokens.get("prompt")) + asLong(tokens.get("completion")));
+            @SuppressWarnings("unchecked")
+            Map<String, Long> unsorted = (Map<String, Long>) task.get("toolCallsByName");
+            Map<String, Long> sorted = new LinkedHashMap<>();
+            unsorted.keySet().stream().sorted().forEach(name -> sorted.put(name, unsorted.get(name)));
+            task.put("toolCallsByName", sorted);
+            out.add(task);
+        }
+        return out;
+    }
+
+    private static String resolveRootRunId(
+            Map<String, Object> summary,
+            Map<String, Map<String, Object>> byId,
+            Map<String, String> roots) {
+        String traceId = asString(summary.get("traceId"));
+        if (traceId == null || traceId.isEmpty()) return null;
+        List<String> chain = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        Map<String, Object> current = summary;
+        String root;
+        while (true) {
+            String currentId = asString(current.get("traceId"));
+            if (currentId == null || currentId.isEmpty()) { root = traceId; break; }
+            if (roots.containsKey(currentId)) { root = roots.get(currentId); break; }
+            if (!seen.add(currentId)) { root = seen.stream().min(String::compareTo).orElse(currentId); break; }
+            chain.add(currentId);
+            root = firstString(current, "rootRunId", "root_run_id", "runId", "run_id");
+            if (root != null) break;
+            String parent = firstString(current, "parentTraceId", "parent_trace_id");
+            if (parent == null) { root = currentId; break; }
+            Map<String, Object> parentSummary = byId.get(parent);
+            if (parentSummary == null) { root = parent; break; }
+            current = parentSummary;
+        }
+        for (String id : chain) roots.put(id, root);
+        return root;
+    }
+
+    private static void addUnique(List<String> values, String value) {
+        if (value != null && !value.isEmpty() && !values.contains(value)) values.add(value);
+    }
+
+    private static String asString(Object value) {
+        return value instanceof String s && !s.isEmpty() ? s : null;
+    }
+
+    private static String firstString(Map<String, Object> map, String... keys) {
+        for (String key : keys) {
+            String value = asString(map.get(key));
+            if (value != null) return value;
+        }
+        return null;
+    }
+
+    private static Object firstValue(Map<?, ?> map, String... keys) {
+        for (String key : keys) if (map.containsKey(key)) return map.get(key);
+        return null;
+    }
+
     /** Group summaries by sessionId — trace counts, cost, duration, agents. */
     public static List<Map<String, Object>> buildSessions(List<Map<String, Object>> summaries) {
         Map<String, Map<String, Object>> sessions = new LinkedHashMap<>();
@@ -262,6 +425,7 @@ public final class InspectorAnalytics {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("total", aggregate(filtered));
         out.put("topSpend", topSpend(filtered));
+        out.put("tasks", buildTaskRecords(filtered));
         if (groupBy != null) {
             Map<String, List<Map<String, Object>>> groups = new LinkedHashMap<>();
             for (Map<String, Object> s : filtered) {

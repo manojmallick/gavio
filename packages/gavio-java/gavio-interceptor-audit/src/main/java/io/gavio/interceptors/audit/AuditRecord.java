@@ -56,7 +56,11 @@ public record AuditRecord(
         String schemaVersion,
         List<ToolCallDigest> toolCalls,
         Map<String, Object> loopGuard,
-        Map<String, Object> classifierJudge) {
+        Map<String, Object> classifierJudge,
+        String rootRunId,
+        int retryCount,
+        String status,
+        String errorType) {
 
     public static final String SCHEMA_VERSION = "1.0";
 
@@ -100,6 +104,27 @@ public record AuditRecord(
         loopGuard = loopGuard == null ? null : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(loopGuard));
         classifierJudge = classifierJudge == null ? null
                 : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(classifierJudge));
+        if (retryCount < 0) {
+            retryCount = 0;
+        }
+    }
+
+    /** Constructor retained for source compatibility before F-AGT-01 task metadata. */
+    public AuditRecord(
+            String traceId, String provider, String model, String timestampUtc,
+            String parentTraceId, String agentId, String sessionId, String subjectId,
+            String modelVersion, String promptHash, String responseHash, TokenUsage tokenUsage,
+            double costUsd, long latencyMs, List<String> piiEntityTypes,
+            Map<String, Integer> piiEntityCounts, List<String> interceptorsFired,
+            boolean cacheHit, String cacheType, String guardrailOutcome, Double riskScore,
+            PromptLineage lineage, String previousHash, String schemaVersion,
+            List<ToolCallDigest> toolCalls, Map<String, Object> loopGuard,
+            Map<String, Object> classifierJudge) {
+        this(traceId, provider, model, timestampUtc, parentTraceId, agentId, sessionId, subjectId,
+                modelVersion, promptHash, responseHash, tokenUsage, costUsd, latencyMs, piiEntityTypes,
+                piiEntityCounts, interceptorsFired, cacheHit, cacheType, guardrailOutcome, riskScore,
+                lineage, previousHash, schemaVersion, toolCalls, loopGuard, classifierJudge,
+                null, 0, null, null);
     }
 
     /** Previous full constructor retained for source compatibility before classifier-judge audit metadata. */
@@ -228,6 +253,18 @@ public record AuditRecord(
         if (classifierJudge != null) {
             data.put("classifier_judge", new LinkedHashMap<>(classifierJudge));
         }
+        if (rootRunId != null && !rootRunId.isEmpty()) {
+            data.put("root_run_id", rootRunId);
+        }
+        if (retryCount > 0) {
+            data.put("retry_count", retryCount);
+        }
+        if (status != null) {
+            data.put("status", status);
+        }
+        if (errorType != null) {
+            data.put("error_type", errorType);
+        }
         data.put("previous_hash", previousHash);
         data.put("schema_version", schemaVersion);
         return data;
@@ -248,7 +285,7 @@ public record AuditRecord(
                 subjectId, modelVersion, promptHash, responseHash, tokenUsage, costUsd, latencyMs,
                 piiEntityTypes, piiEntityCounts, interceptorsFired, cacheHit, cacheType,
                 guardrailOutcome, riskScore, lineage, hash, schemaVersion, toolCalls, loopGuard,
-                classifierJudge);
+                classifierJudge, rootRunId, retryCount, status, errorType);
     }
 
     public static Builder builder() {
@@ -283,6 +320,10 @@ public record AuditRecord(
         private List<ToolCallDigest> toolCalls = List.of();
         private Map<String, Object> loopGuard;
         private Map<String, Object> classifierJudge;
+        private String rootRunId;
+        private int retryCount;
+        private String status;
+        private String errorType;
 
         public Builder traceId(String v) {
             this.traceId = v;
@@ -415,12 +456,33 @@ public record AuditRecord(
             return this;
         }
 
+        public Builder rootRunId(String v) {
+            this.rootRunId = v;
+            return this;
+        }
+
+        public Builder retryCount(int v) {
+            this.retryCount = v;
+            return this;
+        }
+
+        public Builder status(String v) {
+            this.status = v;
+            return this;
+        }
+
+        public Builder errorType(String v) {
+            this.errorType = v;
+            return this;
+        }
+
         public AuditRecord build() {
             return new AuditRecord(traceId, provider, model, timestampUtc, parentTraceId,
                     agentId, sessionId, subjectId, modelVersion, promptHash, responseHash,
                     tokenUsage, costUsd, latencyMs, piiEntityTypes, piiEntityCounts,
                     interceptorsFired, cacheHit, cacheType, guardrailOutcome, riskScore, lineage,
-                    previousHash, SCHEMA_VERSION, toolCalls, loopGuard, classifierJudge);
+                    previousHash, SCHEMA_VERSION, toolCalls, loopGuard, classifierJudge,
+                    rootRunId, retryCount, status, errorType);
         }
     }
 }

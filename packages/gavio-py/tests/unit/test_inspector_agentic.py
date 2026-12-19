@@ -143,6 +143,25 @@ async def test_sessions_endpoint_aggregates_by_session() -> None:
         gw.inspector.stop()
 
 
+async def test_tasks_endpoint_aggregates_root_run_totals() -> None:
+    gw = _gateway()
+    try:
+        root_id, child_a, child_b = await _run_family(gw)
+        base = f"http://127.0.0.1:{gw.inspector.server.port}"
+        tasks = _get(base, "/api/tasks")["tasks"]
+        assert len(tasks) == 1
+        task = tasks[0]
+        assert task["rootRunId"] == root_id
+        assert task["traceIds"] == [root_id, child_a, child_b]
+        assert task["agentIds"] == ["orchestrator", "worker-a", "worker-b"]
+        assert task["outcome"] == "ok"
+        assert task["callCount"] == 3
+        report = _get(base, "/api/cost-report")
+        assert report["tasks"] == tasks
+    finally:
+        gw.inspector.stop()
+
+
 # ---- F-DX-08: stats ------------------------------------------------------------
 
 

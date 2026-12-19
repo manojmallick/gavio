@@ -59,6 +59,7 @@ public final class RingBuffer implements Consumer<InspectorEvent> {
         Map<String, Object> data = event.data();
         switch (event.type()) {
             case "trace.start" -> {
+                summary.put("rootRunId", data.get("rootRunId"));
                 summary.put("parentTraceId", data.get("parentTraceId"));
                 summary.put("agentId", data.get("agentId"));
                 summary.put("sessionId", data.get("sessionId"));
@@ -73,6 +74,15 @@ public final class RingBuffer implements Consumer<InspectorEvent> {
             }
             case "trace.end" -> {
                 summary.put("status", data.getOrDefault("status", "ok"));
+                if (data.containsKey("rootRunId")) {
+                    summary.put("rootRunId", data.get("rootRunId"));
+                }
+                if (data.containsKey("retryCount")) {
+                    summary.put("retryCount", data.get("retryCount"));
+                }
+                if (data.containsKey("toolCalls")) {
+                    summary.put("toolCalls", data.get("toolCalls"));
+                }
                 summary.put("latencyMs", data.get("latencyMs"));
                 summary.put("costUsd", data.get("costUsd"));
                 summary.put("cacheHit", data.get("cacheHit"));

@@ -10,6 +10,7 @@ import io.gavio.prompts.ClassifierJudgeAuditSink;
 import io.gavio.types.CacheType;
 import io.gavio.types.PromptLineage;
 import io.gavio.types.ToolCall;
+import io.gavio.types.TokenUsage;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +33,10 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
     private static final String PROMPT_HASH_KEY = "audit_prompt_hash";
     private static final String LINEAGE_KEY = "audit_lineage";
     private static final String SUBJECT_ID_KEY = "audit_subject_id";
+    private static final String STARTED_NS_KEY = "audit_started_ns";
+    private static final String PROVIDER_KEY = "audit_provider";
+    private static final String MODEL_KEY = "audit_model";
+    private static final String WRITTEN_KEY = "audit_written";
 
     private final AuditSink sink;
     private final boolean hashChain;
@@ -63,6 +68,9 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
     @Override
     public CompletableFuture<GavioRequest> before(GavioRequest request, InterceptorContext ctx) {
         ctx.state().put(PROMPT_HASH_KEY, AuditRecord.hashText(request.promptText()));
+        ctx.state().put(STARTED_NS_KEY, System.nanoTime());
+        ctx.state().put(PROVIDER_KEY, request.provider().value());
+        ctx.state().put(MODEL_KEY, request.model());
         if (request.lineage() != null) {
             ctx.state().put(LINEAGE_KEY, request.lineage());
         }
@@ -104,10 +112,53 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
                 .lineage(lineage instanceof PromptLineage pl ? pl : null)
                 .toolCalls(toolCallDigests(response))
                 .loopGuard(ctx.loopGuard())
+                .rootRunId(ctx.rootRunId())
+                .retryCount(ctx.retryCount())
+                .status("ok")
                 .build();
         record = appendRecord(record, false);
+        ctx.state().put(WRITTEN_KEY, true);
         GavioResponse withAudit = response.withAudit(record);
         return CompletableFuture.completedFuture(withAudit);
+    }
+
+    @Override
+    public void onError(Throwable error, InterceptorContext ctx) {
+        if (Boolean.TRUE.equals(ctx.state().get(WRITTEN_KEY))) {
+            return;
+        }
+        Object started = ctx.state().get(STARTED_NS_KEY);
+        long latencyMs = started instanceof Number n
+                ? Math.max(0, (System.nanoTime() - n.longValue()) / 1_000_000L)
+                : 0;
+        boolean blocked = "FAIL".equals(ctx.guardrailOutcome())
+                || (ctx.loopGuard() != null && "stop".equals(ctx.loopGuard().get("action")));
+        String status = blocked ? "blocked" : "error";
+        Object promptHash = ctx.state().get(PROMPT_HASH_KEY);
+        Object provider = ctx.state().get(PROVIDER_KEY);
+        Object model = ctx.state().get(MODEL_KEY);
+        AuditRecord record = AuditRecord.builder()
+                .traceId(ctx.traceId())
+                .parentTraceId(ctx.parentTraceId())
+                .agentId(ctx.agentId())
+                .sessionId(ctx.sessionId())
+                .timestampUtc(AuditRecord.nowUtc())
+                .provider(provider != null ? provider.toString() : "unknown")
+                .model(model != null ? model.toString() : "unknown")
+                .promptHash(promptHash != null ? promptHash.toString() : AuditRecord.hashText(""))
+                .responseHash(AuditRecord.hashText(""))
+                .tokenUsage(new TokenUsage())
+                .latencyMs(latencyMs)
+                .interceptorsFired(new ArrayList<>(ctx.interceptorsFired()))
+                .guardrailOutcome(ctx.guardrailOutcome())
+                .loopGuard(ctx.loopGuard())
+                .rootRunId(ctx.rootRunId())
+                .retryCount(ctx.retryCount())
+                .status(status)
+                .errorType(error.getClass().getSimpleName())
+                .build();
+        appendRecord(record, false);
+        ctx.state().put(WRITTEN_KEY, true);
     }
 
     @Override

@@ -77,6 +77,7 @@ def trace_start_data(
     agent_id: str | None,
     session_id: str | None,
     cost_dimensions: dict[str, str] | None = None,
+    root_run_id: str | None = None,
 ) -> dict[str, Any]:
     """trace.start data — metadata shape (no content parameters)."""
     data: dict[str, Any] = {
@@ -90,6 +91,8 @@ def trace_start_data(
     }
     if cost_dimensions:
         data["costDimensions"] = dict(cost_dimensions)
+    if root_run_id:
+        data["rootRunId"] = root_run_id
     return data
 
 
@@ -104,6 +107,7 @@ def trace_start_data_with_content(
     session_id: str | None,
     messages: list[Message],
     cost_dimensions: dict[str, str] | None = None,
+    root_run_id: str | None = None,
 ) -> dict[str, Any]:
     """trace.start data — full/redacted shape, request messages included."""
     data = trace_start_data(
@@ -115,6 +119,7 @@ def trace_start_data_with_content(
         agent_id=agent_id,
         session_id=session_id,
         cost_dimensions=cost_dimensions,
+        root_run_id=root_run_id,
     )
     data["messages"] = [
         {"role": m.get("role", ""), "content": mask_secrets(m.get("content", ""))} for m in messages

@@ -10,6 +10,10 @@
   ],
   "properties": {
     "traceId": { "type": "string" },
+    "rootRunId": { "type": "string", "minLength": 1, "description": "Resolved root task/run id (F-AGT-01), omitted for records written before task aggregation." },
+    "retryCount": { "type": "integer", "minimum": 0, "description": "Number of retries made for this call; omitted when zero for hash-chain compatibility." },
+    "status": { "type": "string", "enum": ["ok", "error", "blocked"], "description": "Call outcome; failure records contain metadata and hashes only." },
+    "errorType": { "type": "string", "description": "Exception class only; error text is never persisted." },
     "parentTraceId": { "type": ["string", "null"] },
     "agentId": { "type": ["string", "null"] },
     "sessionId": { "type": ["string", "null"] },

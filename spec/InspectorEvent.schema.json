@@ -39,6 +39,7 @@
       "required": ["provider", "model", "wallTimeUtc", "mode"],
       "properties": {
         "parentTraceId": { "type": ["string", "null"] },
+        "rootRunId": { "type": "string", "minLength": 1, "description": "Root task/run id resolved by the gateway (F-AGT-01)." },
         "agentId": { "type": ["string", "null"] },
         "sessionId": { "type": ["string", "null"] },
         "provider": { "type": "string" },
@@ -151,6 +152,21 @@
       "required": ["status", "latencyMs", "interceptorsFired"],
       "properties": {
         "status": { "type": "string", "enum": ["ok", "error", "blocked"] },
+        "rootRunId": { "type": "string", "minLength": 1 },
+        "retryCount": { "type": "integer", "minimum": 0 },
+        "toolCalls": {
+          "type": "array",
+          "description": "Metadata-only requested tool names and argument digests; never tool arguments.",
+          "items": {
+            "type": "object",
+            "required": ["name", "argumentsHash"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "argumentsHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+            },
+            "additionalProperties": false
+          }
+        },
         "latencyMs": { "type": "integer", "minimum": 0 },
         "costUsd": { "type": "number", "minimum": 0 },
         "cacheSavingsUsd": { "type": "number", "minimum": 0 },

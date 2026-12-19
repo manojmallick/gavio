@@ -54,6 +54,10 @@ export interface AuditRecordInit {
   toolCalls?: AuditToolCall[]
   loopGuard?: LoopGuardAuditEntry | null
   classifierJudge?: Record<string, unknown> | null
+  rootRunId?: string | null
+  retryCount?: number
+  status?: string | null
+  errorType?: string | null
   previousHash?: string
   schemaVersion?: string
 }
@@ -100,6 +104,11 @@ export class AuditRecord {
   loopGuard: LoopGuardAuditEntry | null
   /** Metadata-only classifier verdict; omitted when absent to preserve older chain inputs. */
   classifierJudge: Record<string, unknown> | null
+  /** Resolved task identity and call outcome (F-AGT-01); optional for legacy chain inputs. */
+  rootRunId: string | null
+  retryCount: number
+  status: string | null
+  errorType: string | null
   previousHash: string
   schemaVersion: string
 
@@ -129,6 +138,10 @@ export class AuditRecord {
     this.toolCalls = init.toolCalls ?? []
     this.loopGuard = init.loopGuard ?? null
     this.classifierJudge = init.classifierJudge ?? null
+    this.rootRunId = init.rootRunId ?? null
+    this.retryCount = init.retryCount ?? 0
+    this.status = init.status ?? null
+    this.errorType = init.errorType ?? null
     this.previousHash = init.previousHash ?? ''
     this.schemaVersion = init.schemaVersion ?? SCHEMA_VERSION
   }
@@ -173,6 +186,10 @@ export class AuditRecord {
     }
     if (this.loopGuard !== null) json['loopGuard'] = { ...this.loopGuard }
     if (this.classifierJudge !== null) json['classifierJudge'] = { ...this.classifierJudge }
+    if (this.rootRunId !== null) json['rootRunId'] = this.rootRunId
+    if (this.retryCount > 0) json['retryCount'] = this.retryCount
+    if (this.status !== null) json['status'] = this.status
+    if (this.errorType !== null) json['errorType'] = this.errorType
     return json
   }
 

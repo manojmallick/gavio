@@ -18,6 +18,9 @@ class InterceptorContext:
     """
 
     trace_id: str
+    # Stable task identity resolved by Gateway from metadata.runId or trace ancestry.
+    root_run_id: str | None = None
+    retry_count: int = 0
     agent_id: str | None = None
     parent_trace_id: str | None = None
     session_id: str | None = None

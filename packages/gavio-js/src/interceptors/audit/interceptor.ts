@@ -14,6 +14,10 @@ import { stdoutSink } from './sinks/stdout.js'
 const PROMPT_HASH_KEY = 'audit_prompt_hash'
 const LINEAGE_KEY = 'audit_lineage'
 const SUBJECT_ID_KEY = 'audit_subject_id'
+const STARTED_KEY = 'audit_started_ms'
+const PROVIDER_KEY = 'audit_provider'
+const MODEL_KEY = 'audit_model'
+const WRITTEN_KEY = 'audit_written'
 
 export const AUDIT_NAME = 'audit'
 
@@ -47,6 +51,9 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
 
   async before(request: GavioRequest, ctx: InterceptorContext): Promise<GavioRequest> {
     ctx.state[PROMPT_HASH_KEY] = AuditRecord.hashText(request.promptText())
+    ctx.state[STARTED_KEY] = performance.now()
+    ctx.state[PROVIDER_KEY] = request.provider
+    ctx.state[MODEL_KEY] = request.model
     if (request.lineage != null) ctx.state[LINEAGE_KEY] = request.lineage
     const subjectId = request.metadata['subject_id']
     if (subjectId != null) ctx.state[SUBJECT_ID_KEY] = String(subjectId)
@@ -85,10 +92,42 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
         argumentsHash: call.argumentsHash(),
       })),
       loopGuard: ctx.loopGuard !== null ? { ...ctx.loopGuard } : null,
+      rootRunId: ctx.rootRunId,
+      retryCount: ctx.retryCount,
+      status: 'ok',
     })
     await this.appendRecord(record, false)
     response.audit = record
+    ctx.state[WRITTEN_KEY] = true
     return response
+  }
+
+  async onError(error: Error, ctx: InterceptorContext): Promise<void> {
+    if (ctx.state[WRITTEN_KEY]) return
+    const started = ctx.state[STARTED_KEY]
+    const latencyMs = typeof started === 'number' ? Math.max(0, Math.round(performance.now() - started)) : 0
+    const blocked = ctx.guardrailOutcome === 'FAIL' || ctx.loopGuard?.action === 'stop'
+    const record = new AuditRecord({
+      traceId: ctx.traceId,
+      parentTraceId: ctx.parentTraceId,
+      agentId: ctx.agentId,
+      sessionId: ctx.sessionId,
+      timestampUtc: AuditRecord.nowUtc(),
+      provider: String(ctx.state[PROVIDER_KEY] ?? 'unknown'),
+      model: String(ctx.state[MODEL_KEY] ?? 'unknown'),
+      promptHash: (ctx.state[PROMPT_HASH_KEY] as string | undefined) ?? AuditRecord.hashText(''),
+      responseHash: AuditRecord.hashText(''),
+      latencyMs,
+      interceptorsFired: [...ctx.interceptorsFired],
+      guardrailOutcome: ctx.guardrailOutcome,
+      loopGuard: ctx.loopGuard !== null ? { ...ctx.loopGuard } : null,
+      rootRunId: ctx.rootRunId,
+      retryCount: ctx.retryCount,
+      status: blocked ? 'blocked' : 'error',
+      errorType: error.name || 'Error',
+    })
+    await this.appendRecord(record, false)
+    ctx.state[WRITTEN_KEY] = true
   }
 
   async recordJudgeVerdict(entry: ClassifierJudgeAuditEntry): Promise<void> {

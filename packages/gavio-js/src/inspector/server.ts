@@ -27,7 +27,7 @@ import type { PricingProvider } from '../pricing.js'
 import { TokenUsage } from '../types.js'
 import type { Message } from '../types.js'
 import { VERSION } from '../version.js'
-import { buildCostReport, buildDag, buildSessions, buildStats } from './analytics.js'
+import { buildCostReport, buildDag, buildSessions, buildStats, buildTaskRecords } from './analytics.js'
 import type { TraceBuffer, TraceRecord } from './buffer.js'
 import type { InspectorBus } from './bus.js'
 import type { InspectorMode } from './config.js'
@@ -198,6 +198,10 @@ export class InspectorServer {
     }
     if (path === '/api/sessions') {
       this.json(res, 200, { sessions: buildSessions(this.buffer.list()) })
+      return
+    }
+    if (path === '/api/tasks') {
+      this.json(res, 200, { tasks: buildTaskRecords(this.buffer.list()) })
       return
     }
     if (path === '/api/stats') {

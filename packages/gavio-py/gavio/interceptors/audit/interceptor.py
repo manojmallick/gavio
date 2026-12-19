@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import TYPE_CHECKING
 
 from ..._ids import new_trace_id
@@ -23,6 +24,10 @@ if TYPE_CHECKING:
 _PROMPT_HASH_KEY = "audit_prompt_hash"
 _LINEAGE_KEY = "audit_lineage"
 _SUBJECT_ID_KEY = "audit_subject_id"
+_STARTED_NS_KEY = "audit_started_ns"
+_PROVIDER_KEY = "audit_provider"
+_MODEL_KEY = "audit_model"
+_WRITTEN_KEY = "audit_written"
 
 
 class AuditInterceptor(Interceptor):
@@ -55,6 +60,9 @@ class AuditInterceptor(Interceptor):
 
     async def before(self, request: GavioRequest, ctx: InterceptorContext) -> GavioRequest:
         ctx.state[_PROMPT_HASH_KEY] = AuditRecord.hash_text(request.prompt_text())
+        ctx.state[_STARTED_NS_KEY] = time.perf_counter_ns()
+        ctx.state[_PROVIDER_KEY] = request.provider.value
+        ctx.state[_MODEL_KEY] = request.model
         if request.lineage is not None:
             ctx.state[_LINEAGE_KEY] = request.lineage
         subject_id = request.metadata.get("subject_id")
@@ -91,6 +99,9 @@ class AuditInterceptor(Interceptor):
                 for call in response.tool_calls
             ],
             loop_guard=dict(ctx.loop_guard) if ctx.loop_guard is not None else None,
+            root_run_id=ctx.root_run_id,
+            retry_count=ctx.retry_count,
+            status="ok",
         )
         if self.hash_chain:
             await self._append(record, strict=False)
@@ -100,7 +111,46 @@ class AuditInterceptor(Interceptor):
             except Exception:  # noqa: BLE001 - auditing must never break the call
                 logger.exception("audit sink write failed for trace %s", record.trace_id)
         response.audit = record
+        ctx.state[_WRITTEN_KEY] = True
         return response
+
+    async def on_error(self, error: Exception, ctx: InterceptorContext) -> None:
+        """Persist a content-free failure record so task outcomes include failed calls."""
+        if ctx.state.get(_WRITTEN_KEY):
+            return
+        started = ctx.state.get(_STARTED_NS_KEY)
+        latency_ms = max(0, (time.perf_counter_ns() - started) // 1_000_000) if started else 0
+        blocked = ctx.guardrail_outcome == "FAIL" or (
+            ctx.loop_guard is not None and ctx.loop_guard.get("action") == "stop"
+        )
+        status = "blocked" if blocked else "error"
+        record = AuditRecord(
+            trace_id=ctx.trace_id,
+            parent_trace_id=ctx.parent_trace_id,
+            agent_id=ctx.agent_id,
+            session_id=ctx.session_id,
+            timestamp_utc=AuditRecord.now_utc(),
+            provider=str(ctx.state.get(_PROVIDER_KEY, "unknown")),
+            model=str(ctx.state.get(_MODEL_KEY, "unknown")),
+            prompt_hash=ctx.state.get(_PROMPT_HASH_KEY, AuditRecord.hash_text("")),
+            response_hash=AuditRecord.hash_text(""),
+            latency_ms=latency_ms,
+            interceptors_fired=list(ctx.interceptors_fired),
+            guardrail_outcome=ctx.guardrail_outcome,
+            loop_guard=dict(ctx.loop_guard) if ctx.loop_guard is not None else None,
+            root_run_id=ctx.root_run_id,
+            retry_count=ctx.retry_count,
+            status=status,
+            error_type=type(error).__name__,
+        )
+        if self.hash_chain:
+            await self._append(record, strict=False)
+        else:
+            try:
+                await self.sink.write(record)
+            except Exception:  # noqa: BLE001 - auditing must never break the call
+                logger.exception("audit sink write failed for trace %s", record.trace_id)
+        ctx.state[_WRITTEN_KEY] = True
 
     async def record_judge_verdict(self, entry: ClassifierJudgeAuditEntry) -> None:
         """Append one classifier verdict, failing closed if a hash-chained write fails."""

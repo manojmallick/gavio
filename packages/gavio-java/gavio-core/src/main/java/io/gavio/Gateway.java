@@ -40,6 +40,7 @@ public final class Gateway {
     private final List<ExecutorPolicy> policies;
     private final InterceptorChain chain;
     private final Inspector inspector;
+    private final RootRunResolver rootRunResolver = new RootRunResolver();
     private final Map<String, Object> controlPlaneConfig;
 
     Gateway(ProviderAdapter adapter, String model, List<Interceptor> interceptors, boolean dryRun) {
@@ -114,12 +115,17 @@ public final class Gateway {
         return controlPlaneConfig;
     }
 
+    private InterceptorContext contextForRequest(GavioRequest request) {
+        String rootRunId = rootRunResolver.resolve(request.traceId(), request.parentTraceId(), request.metadata());
+        return InterceptorContext.fromRequest(request, dryRun, rootRunId);
+    }
+
     private TraceEmitter newEmitter() {
         return inspector == null ? null : inspector.newEmitter();
     }
 
     public CompletableFuture<GavioResponse> complete(GavioRequest request) {
-        InterceptorContext ctx = InterceptorContext.fromRequest(request, dryRun);
+        InterceptorContext ctx = contextForRequest(request);
         TraceEmitter emitter = newEmitter();
         Executor executor = buildExecutor(ctx, adapter::complete, emitter);
         return chain.execute(request, ctx, executor, emitter);
@@ -182,7 +188,7 @@ public final class Gateway {
             throw new ConfigurationException(
                     "stream() does not support tools (streaming tool-call deltas are not supported); use complete()");
         }
-        InterceptorContext ctx = InterceptorContext.fromRequest(request, dryRun);
+        InterceptorContext ctx = contextForRequest(request);
         long started = System.nanoTime();
         Executor bufferingExecutor = req -> StreamBuffer.collect(adapter.stream(req))
                 .thenApply(buffer -> adapter.buildStreamResponse(req, buffer.text(), started));
@@ -258,7 +264,7 @@ public final class Gateway {
         }
         builder.metadata("call_type", "embedding");
         GavioRequest request = builder.build();
-        InterceptorContext ctx = InterceptorContext.fromRequest(request, dryRun);
+        InterceptorContext ctx = contextForRequest(request);
         TraceEmitter emitter = newEmitter();
         Executor executor = buildExecutor(ctx, adapter::embed, emitter);
         return chain.execute(request, ctx, executor, emitter);

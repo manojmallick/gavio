@@ -67,6 +67,7 @@ public final class RetryInterceptor implements ExecutorPolicy {
                 if (attempt >= maxAttempts) {
                     break;
                 }
+                ctx.incrementRetryCount();
                 long delayMs = delayMillis(attempt);
                 LOG.warning(String.format(
                         "retry: attempt %d/%d failed (%s); backing off %dms",

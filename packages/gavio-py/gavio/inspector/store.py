@@ -49,6 +49,7 @@ def summary_from_record(record: dict[str, Any]) -> dict[str, Any]:
     usage = record.get("token_usage") or {}
     return {
         "traceId": record.get("trace_id"),
+        "rootRunId": record.get("root_run_id", record.get("rootRunId")),
         "parentTraceId": record.get("parent_trace_id"),
         "agentId": record.get("agent_id"),
         "sessionId": record.get("session_id"),
@@ -57,8 +58,9 @@ def summary_from_record(record: dict[str, Any]) -> dict[str, Any]:
         "wallTimeUtc": record.get("timestamp_utc"),
         # Audit records exist only for completed calls; blocked/error requests
         # never reach the audit interceptor's after-hook.
-        "status": "ok",
+        "status": record.get("status", "ok"),
         "latencyMs": record.get("latency_ms"),
+        "retryCount": record.get("retry_count", record.get("retryCount", 0)),
         "costUsd": record.get("cost_usd"),
         "cacheHit": record.get("cache_hit"),
         "cacheType": record.get("cache_type"),
@@ -73,6 +75,7 @@ def summary_from_record(record: dict[str, Any]) -> dict[str, Any]:
         "responseHash": record.get("response_hash"),
         "guardrailOutcome": record.get("guardrail_outcome"),
         "riskScore": record.get("risk_score"),
+        "toolCalls": record.get("tool_calls", record.get("toolCalls", [])) or [],
     }
 
 

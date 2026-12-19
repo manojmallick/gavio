@@ -283,6 +283,7 @@ compared side by side.
 | 28 | Classifier Judge + Fallback — rubric-based classification, fallback, and metadata-only audit evidence | [py](./examples/python/28-classifier-judge/) | [js](./examples/javascript/28-classifier-judge/) | [java](./examples/java/28-classifier-judge/) | no |
 | 29 | Criteria Judge + Rubric Results — per-criterion verdicts, reasons, and fallback | [py](./examples/python/29-criteria-judge/) | [js](./examples/javascript/29-criteria-judge/) | [java](./examples/java/29-criteria-judge/) | no |
 | 30 | Pairwise Prompt Gate — compare candidate and previous prompt versions with randomized judge order | [py](./examples/python/30-pairwise-prompt-gate/) | [js](./examples/javascript/30-pairwise-prompt-gate/) | [java](./examples/java/30-pairwise-prompt-gate/) | no |
+| 31 | TaskRecord aggregation — group planner/worker calls under one run id and inspect per-task totals | [py](./examples/python/31-task-record/) | [js](./examples/javascript/31-task-record/) | [java](./examples/java/31-task-record/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. All other examples run with
@@ -418,6 +419,7 @@ gated by the same [shared test vectors](./test-vectors/).
 |---|---|---|
 | Dev-time visualizer — live traces (SSE), waterfalls, PII diffs, pipeline lints, embedded UI | `F-DX-09/10` | 0.6.0 |
 | Agent call graphs + session views (`/api/dag`, `/api/sessions`) | `F-OBS-10` | 0.7.0 |
+| Root-run TaskRecords — per-task outcome, cost, tokens, call latency, tool counts, retries; `/api/tasks`, Tasks tab, and Python cost report | `F-AGT-01` | v3.4 |
 | Trace replay & edit-resend (full capture mode only) | `F-DX-11` | 0.7.0 |
 | Read-only production dashboard — RED stats, hash-chain verifier, `gavio inspect --store` | `F-DX-08` | 0.7.0 |
 | Export any trace as a PII-sanitized `GavioTestKit` test / test vector | `F-DX-12` | 0.7.0 |

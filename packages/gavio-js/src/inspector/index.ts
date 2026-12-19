@@ -2,13 +2,15 @@
 
 export { Inspector } from './inspector.js'
 export type { InspectorOptions } from './inspector.js'
-export { buildDag, buildSessions, buildStats } from './analytics.js'
+export { buildDag, buildSessions, buildStats, buildTaskRecords } from './analytics.js'
 export type {
   Dag,
   DagNode,
   SessionAggregate,
   Stats,
   StatsAggregate,
+  TaskRecord,
+  CostReport,
   SubtreeRollup,
   SummaryLike,
   UsageJson,

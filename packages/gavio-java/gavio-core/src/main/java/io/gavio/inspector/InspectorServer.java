@@ -108,6 +108,8 @@ public final class InspectorServer {
                 case "/api/dag" -> handleDag(exchange);
                 case "/api/sessions" -> sendJson(exchange, 200,
                         Map.of("sessions", InspectorAnalytics.buildSessions(buffer.summaries(0))));
+                case "/api/tasks" -> sendJson(exchange, 200,
+                        Map.of("tasks", InspectorAnalytics.buildTaskRecords(buffer.summaries(0))));
                 case "/api/stats" -> handleStats(exchange);
                 case "/api/cost-report" -> handleCostReport(exchange);
                 case "/api/simulate-cost" -> handleSimulateCost(exchange);

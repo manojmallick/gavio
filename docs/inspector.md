@@ -3,6 +3,7 @@
 **Added in v0.6.0** · Feature IDs: `F-DX-09` (core) · `F-DX-10` (UI)
 **Extended in v0.7.0** · `F-OBS-10` (agent DAG) · `F-DX-11` (replay) · `F-DX-08` (production dashboard) · `F-DX-12` (test-case export)
 **Extended in v0.11.0** · `F-COST-01/02/04` (cost attribution, reports, scoped budgets)
+**Extended for v3.4** · `F-AGT-01` (per-task totals)
 
 The Gavio Inspector is an embedded, zero-dependency dev-time visualizer. While
 a request moves through the interceptor chain, the gateway emits span events —
@@ -42,6 +43,8 @@ Or without a code change: `GAVIO_INSPECT=1` (plus `GAVIO_INSPECT_PORT` /
 - Pipeline view with ordering lints (e.g. audit registered before pii_guard)
 - Cost Intelligence — group spend by tenant, feature, endpoint, user, workflow,
   tool, model, provider, session, agent or middleware chain
+- Task totals — aggregate child-agent calls under one root run, including outcome,
+  spend, tokens, summed call latency, tool names/counts, and retries
 
 ## Capture modes
 
@@ -73,7 +76,24 @@ parity enforced by [`test-vectors/inspector/`](../test-vectors/inspector/).
   `endpoint`, `environment`, `workflow`, `tool`, or `middleware_chain`.
 - **Cost report** (`F-COST-02`) — `GET /api/cost-report?group_by=&since=`
   returns the same aggregate shape as stats plus `topSpend` lists for every
-  supported cost dimension.
+  supported cost dimension and a `tasks` array.
+- **Task records** (`F-AGT-01`) — `GET /api/tasks` and the Tasks tab return one
+  content-free [`TaskRecord`](../spec/TaskRecord.schema.json) per root run. Pass
+  `metadata.runId` (also `run_id` in Python) to group a task across processes;
+  otherwise calls are grouped using their `parentTraceId` chain, with standalone
+  calls using their own trace id. Old JSONL records without a root id are
+  grouped from parent links when available.
+- **Task outcome and totals** — `ok` means every call succeeded; `running` means
+  at least one call is still open; a mix of successful and failed/blocked calls
+  is `partial_error`; failed-only tasks are `error` or `blocked`. Cost and token
+  totals sum each recorded call; latency sums per-call durations and can exceed
+  wall time when agents run in parallel. Tool arguments and prompt/response
+  content are never included in a TaskRecord. Retry count records retries from
+  Gavio's retry policy.
+- **Persisted cost report** — `gavio cost report --audit audit.jsonl` includes
+  the same task array. New audit JSONL records include root run id, outcome, and
+  retry count; the fields are optional so older records remain readable and
+  older hash-chain inputs are unchanged.
 - **Export as test case** (`F-DX-12`) —
   `GET /api/traces/{id}/export?format=test-vector|testkit-py|testkit-java|testkit-js`;
   PII values replaced with synthetic fixtures before export.
