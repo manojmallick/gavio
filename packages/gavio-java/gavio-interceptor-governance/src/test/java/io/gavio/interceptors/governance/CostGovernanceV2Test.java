@@ -6,13 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.gavio.Gateway;
+import io.gavio.GavioRequest;
 import io.gavio.GavioException.BudgetExceededException;
 import io.gavio.GavioResponse;
+import io.gavio.RootRunResolver;
 import io.gavio.json.Json;
+import io.gavio.interceptors.InterceptorContext;
 import io.gavio.providers.MockProvider;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +43,57 @@ class CostGovernanceV2Test {
             assertEquals(policy.id(), out.get("policyId"));
             assertEquals(c.get("scope"), out.get("scope"));
         }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void budgetScopeVectors() throws IOException {
+        for (Map<String, Object> c : cases("budget-scopes.json")) {
+            BudgetPolicyV2 policy = BudgetPolicyV2.fromMap((Map<String, Object>) c.get("policy"));
+            OffsetDateTime now = OffsetDateTime.parse((String) c.get("now"));
+            RootRunResolver resolver = new RootRunResolver();
+            for (Map<String, Object> call : (List<Map<String, Object>>) (Object) c.get("calls")) {
+                GavioRequest.Builder builder = GavioRequest.builder()
+                        .message("user", "scope vector")
+                        .traceId((String) call.get("traceId"))
+                        .agentId((String) call.get("agentId"))
+                        .parentTraceId((String) call.get("parentTraceId"));
+                Object rawMetadata = call.get("metadata");
+                if (rawMetadata instanceof Map<?, ?> metadata) {
+                    for (Map.Entry<?, ?> entry : metadata.entrySet()) {
+                        builder.metadata(String.valueOf(entry.getKey()), entry.getValue());
+                    }
+                }
+                GavioRequest request = builder.build();
+                String rootRunId = resolver.resolve(
+                        request.traceId(), request.parentTraceId(), request.metadata());
+                InterceptorContext ctx = Boolean.TRUE.equals(call.get("withoutContext"))
+                        ? null : InterceptorContext.fromRequest(request, false, rootRunId);
+                String scope = BudgetPolicyEvaluator.resolvePolicyScope(policy, request, ctx, now);
+                assertEquals(call.get("expectedScope"), scope,
+                        c.get("id") + "." + call.get("traceId"));
+            }
+        }
+    }
+
+    @Test
+    void taskAgentBudgetIsolation() {
+        BudgetPolicyV2 policy = new BudgetPolicyV2(
+                "task-agent-total", "task_agent", null, "total", 0.2, 0.8,
+                "block", List.of(), null, Map.of());
+        InMemoryBudgetStore store = new InMemoryBudgetStore();
+        String planner = taskAgentScope(policy, "task-1", "planner");
+        String coder = taskAgentScope(policy, "task-1", "coder");
+        String plannerNextTask = taskAgentScope(policy, "task-2", "planner");
+        store.add(planner, 0.08);
+        store.add(planner, 0.08);
+
+        assertEquals("block", BudgetPolicyEvaluator.evaluate(
+                policy, planner, store.get(planner), 0.05).action());
+        assertEquals("allow", BudgetPolicyEvaluator.evaluate(
+                policy, coder, store.get(coder), 0.05).action());
+        assertEquals("allow", BudgetPolicyEvaluator.evaluate(
+                policy, plannerNextTask, store.get(plannerNextTask), 0.05).action());
     }
 
     @Test
@@ -108,6 +163,17 @@ class CostGovernanceV2Test {
 
         CompletionException ex = assertThrows(CompletionException.class, () -> gw.complete(req()).join());
         assertInstanceOf(BudgetExceededException.class, ex.getCause());
+    }
+
+    private static String taskAgentScope(BudgetPolicyV2 policy, String runId, String agentId) {
+        GavioRequest request = GavioRequest.builder()
+                .message("user", "budget isolation")
+                .traceId("trace-" + runId + "-" + agentId)
+                .agentId(agentId)
+                .metadata("runId", runId)
+                .build();
+        InterceptorContext ctx = InterceptorContext.fromRequest(request, false, runId);
+        return BudgetPolicyEvaluator.resolvePolicyScope(policy, request, ctx);
     }
 
     private static io.gavio.GavioRequest req() {

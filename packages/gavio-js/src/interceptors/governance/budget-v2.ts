@@ -2,6 +2,7 @@
 
 import type { InterceptorContext } from '../../context.js'
 import { BudgetExceededError } from '../../errors.js'
+import { explicitRunId } from '../../root-run.js'
 import { GavioRequest } from '../../request.js'
 import type { GavioResponse } from '../../response.js'
 import type { Interceptor } from '../base.js'
@@ -13,6 +14,7 @@ export type BudgetScopeType =
   | 'user'
   | 'feature'
   | 'agent'
+  | 'task_agent'
   | 'session'
   | 'model'
   | 'request'
@@ -172,8 +174,15 @@ export function resolvePolicyScope(
   ctx?: InterceptorContext,
   now = new Date(),
 ): string {
-  const value = policy.scopeValue ?? requestScopeValue(policy.scopeType, request, ctx)
-  const prefix = policy.scopeType === 'global' ? 'global' : `${policy.scopeType}:${value}`
+  let prefix: string
+  if (policy.scopeType === 'task_agent') {
+    const rootRunId = resolveTaskRunId(request, ctx)
+    const agentId = policy.scopeValue ?? requestScopeValue('agent', request, ctx)
+    prefix = `task_agent:${encodeScopeComponent(rootRunId)}:${encodeScopeComponent(agentId)}`
+  } else {
+    const value = policy.scopeValue ?? requestScopeValue(policy.scopeType, request, ctx)
+    prefix = policy.scopeType === 'global' ? 'global' : `${policy.scopeType}:${value}`
+  }
   return `${prefix}|${windowBucket(policy.window, now)}`
 }
 
@@ -227,6 +236,19 @@ function requestScopeValue(
   if (scopeType === 'model') return request.model
   if (scopeType === 'request') return request.traceId
   return dimension(request.metadata, scopeType) ?? 'unknown'
+}
+
+function resolveTaskRunId(request: GavioRequest, ctx?: InterceptorContext): string {
+  if (ctx?.rootRunId) return ctx.rootRunId
+  const explicit = explicitRunId(request.metadata)
+  if (explicit) return explicit
+  return request.parentTraceId || request.traceId
+}
+
+function encodeScopeComponent(value: string): string {
+  return encodeURIComponent(value).replace(/[!'()*]/g, (character) =>
+    `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
 }
 
 function dimension(metadata: Record<string, unknown>, key: string): string | undefined {

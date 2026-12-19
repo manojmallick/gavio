@@ -1,7 +1,9 @@
 package io.gavio.interceptors.governance;
 
 import io.gavio.GavioRequest;
+import io.gavio.RootRunResolver;
 import io.gavio.interceptors.InterceptorContext;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.WeekFields;
@@ -62,12 +64,48 @@ public final class BudgetPolicyEvaluator {
 
     public static String resolvePolicyScope(
             BudgetPolicyV2 policy, GavioRequest request, InterceptorContext ctx, OffsetDateTime now) {
-        String value = policy.scopeValue() != null
-                ? policy.scopeValue()
-                : requestScopeValue(policy.scopeType(), request, ctx);
-        String prefix = "global".equals(policy.scopeType())
-                ? "global" : policy.scopeType() + ":" + value;
+        String prefix;
+        if ("task_agent".equals(policy.scopeType())) {
+            String rootRunId = taskRunId(request, ctx);
+            String agentId = policy.scopeValue() != null
+                    ? policy.scopeValue()
+                    : requestScopeValue("agent", request, ctx);
+            prefix = "task_agent:" + encodeScopeComponent(rootRunId)
+                    + ":" + encodeScopeComponent(agentId);
+        } else {
+            String value = policy.scopeValue() != null
+                    ? policy.scopeValue()
+                    : requestScopeValue(policy.scopeType(), request, ctx);
+            prefix = "global".equals(policy.scopeType())
+                    ? "global" : policy.scopeType() + ":" + value;
+        }
         return prefix + "|" + windowBucket(policy.window(), now);
+    }
+
+    private static String taskRunId(GavioRequest request, InterceptorContext ctx) {
+        if (ctx != null && ctx.rootRunId() != null && !ctx.rootRunId().isEmpty()) {
+            return ctx.rootRunId();
+        }
+        String explicit = RootRunResolver.explicitRunId(request.metadata());
+        return first(explicit, request.parentTraceId(), request.traceId(), "unknown");
+    }
+
+    private static String encodeScopeComponent(String value) {
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        StringBuilder encoded = new StringBuilder();
+        char[] hex = "0123456789ABCDEF".toCharArray();
+        for (byte raw : bytes) {
+            int valueByte = raw & 0xFF;
+            if ((valueByte >= 'A' && valueByte <= 'Z')
+                    || (valueByte >= 'a' && valueByte <= 'z')
+                    || (valueByte >= '0' && valueByte <= '9')
+                    || valueByte == '-' || valueByte == '_' || valueByte == '.' || valueByte == '~') {
+                encoded.append((char) valueByte);
+            } else {
+                encoded.append('%').append(hex[valueByte >>> 4]).append(hex[valueByte & 0x0F]);
+            }
+        }
+        return encoded.toString();
     }
 
     public static String windowBucket(String window, OffsetDateTime now) {

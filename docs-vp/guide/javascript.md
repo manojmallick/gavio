@@ -351,6 +351,23 @@ const gw = new Gateway({ devMode: true })
   .use(budgetPolicyControl({ policy, estimatedRequestCostUsd: 0.02 }))
 ```
 
+For a multi-agent task, `scopeType: 'task_agent'` creates an independent
+bucket for each resolved `rootRunId` and agent ID. One policy applies its
+limit separately to planner, coder, and other agents in each task. Omit
+`scopeValue` to use the request's `agentId`.
+
+```typescript
+const taskPolicy: BudgetPolicy = {
+  id: 'task-agent-total',
+  scopeType: 'task_agent',
+  window: 'total',
+  limitUsd: 0.05,
+  hardLimitAction: 'block',
+}
+const taskGateway = new Gateway({ devMode: true })
+  .use(budgetPolicyControl({ policy: taskPolicy }))
+```
+
 ## Self-hosted Control Plane
 
 Control Plane support (v1.7.0) loads runtime config from an optional
