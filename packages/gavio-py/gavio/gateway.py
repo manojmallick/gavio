@@ -25,8 +25,8 @@ from .pricing import PricingProvider
 from .providers import ProviderAdapter, build_adapter
 from .providers.mock import MockProvider
 from .request import GavioRequest
-from .root_run import RootRunResolver
 from .response import GavioResponse
+from .root_run import RootRunResolver
 from .types import Message, PromptLineage, Provider
 
 logger = logging.getLogger("gavio.gateway")

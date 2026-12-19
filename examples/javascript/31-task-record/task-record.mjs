@@ -28,7 +28,8 @@ for (const [agentId, content] of [
 
 const task = buildTaskRecords(gateway.inspector.buffer.list())[0]
 console.log(JSON.stringify(task, null, 2))
-console.log(`\nInspector Tasks tab: http://127.0.0.1:${gateway.inspector.port}`)
+const inspectorPort = await gateway.inspector.ready()
+console.log(`\nInspector Tasks tab: http://127.0.0.1:${inspectorPort}`)
 process.stdin.resume()
 process.stdin.once('data', async () => {
   await gateway.inspector.close()
