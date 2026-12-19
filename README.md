@@ -38,7 +38,7 @@ provider, log an audit trail, track spend. Gavio ships them once, as swappable
 interceptors, with **identical behaviour across three languages** — enforced by
 [shared test vectors](./test-vectors/).
 
-- **Provider-agnostic** — OpenAI, Anthropic, Gemini, Azure, OpenRouter, Ollama, Mock. Switching is a config change.
+- **Provider-agnostic** — OpenAI, Anthropic, Gemini, Azure, Discovery Engine / Vertex AI Search, OpenRouter, Ollama, Mock. Switching is a config change.
 - **Zero mandatory dependencies** in every core (stdlib HTTP everywhere — no vendor SDKs).
 - **Dev mode** — the whole stack runs in-process with a mock provider. No API key, no network.
 - **Audit by default** — every call logged as metadata + SHA-256 content hashes (never raw text).
@@ -113,6 +113,7 @@ pipeline in reverse order:
           │                                             │  Provider Adapter    │        │
           │                                             │ OpenAI · Anthropic · │        │
           │                                             │ Gemini · Azure ·     │        │
+          │                                             │ Discovery Engine ·   │        │
           │                                             │ OpenRouter · Ollama ·│        │
           │                                             │ Mock                 │        │
           │                                             └──────────┬──────────┘        │
@@ -279,7 +280,7 @@ compared side by side.
 | 24 | Enterprise Admin v2 — scoped admin keys, rollout approvals, audit export, retention controls | [py](./examples/python/24-enterprise-admin-v2/) | [js](./examples/javascript/24-enterprise-admin-v2/) | [java](./examples/java/24-enterprise-admin-v2/) | no |
 | 25 | Platform Workflow Release — unified prompt/eval/policy/trust/runtime-profile release artifact | [py](./examples/python/25-platform-workflow-release/) | [js](./examples/javascript/25-platform-workflow-release/) | [java](./examples/java/25-platform-workflow-release/) | no |
 | 26 | Loop Guard — stop a runaway agent at 25 steps or a cost cap | [py](./examples/python/26-loop-guard/) | [js](./examples/javascript/26-loop-guard/) | [java](./examples/java/26-loop-guard/) | no |
-| 28 | Classifier Judge + Fallback — confidence-gated semantic eval with unavailable-backend fallback | [py](./examples/python/28-classifier-judge/) | [js](./examples/javascript/28-classifier-judge/) | [java](./examples/java/28-classifier-judge/) | no |
+| 28 | Classifier Judge + Fallback — rubric-based classification, fallback, and metadata-only audit evidence | [py](./examples/python/28-classifier-judge/) | [js](./examples/javascript/28-classifier-judge/) | [java](./examples/java/28-classifier-judge/) | no |
 | 29 | Criteria Judge + Rubric Results — per-criterion verdicts, reasons, and fallback | [py](./examples/python/29-criteria-judge/) | [js](./examples/javascript/29-criteria-judge/) | [java](./examples/java/29-criteria-judge/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
@@ -323,8 +324,8 @@ npm install gavio@3.2.2
 Multi-artifact Maven project: `gavio-core` plus one artifact per interceptor
 family (`gavio-interceptor-pii`, `-audit`, `-reliability`, `-cache`,
 `-governance`, `-guardrails`, `-metrics`, `-quality`), one per provider
-(`gavio-provider-openai`, `-anthropic`, `-gemini`, `-azure`, `-openrouter`,
-`-ollama`), and `gavio-testing`. Immutable records + builders,
+(`gavio-provider-openai`, `-anthropic`, `-gemini`, `-discovery-engine`,
+`-azure`, `-openrouter`, `-ollama`), and `gavio-testing`. Immutable records + builders,
 `CompletableFuture` async, Java 17+.
 
 Quickstart stack:
@@ -449,6 +450,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | Cost Governance v2 CLI — `gavio cost report` over JSONL records and budget policies | `F-COST-05` | 1.2.0 |
 | OTel conversion CLI — `gavio events convert --to otel-json` over runtime event JSONL | `F-OBS-07` | 1.3.0 |
 | **Providers** — OpenAI · Anthropic · Gemini · Azure OpenAI · Ollama · Mock (all stdlib HTTP, no vendor SDKs) | — | 0.1–0.2 |
+| **Google Vertex AI Search / Discovery Engine adapter** — answer/search modes with grounding metadata in all three SDKs | `F-ADP-05` | Unreleased |
 | **OpenRouter provider adapter** — direct OpenAI-compatible integration with attribution headers | `F-ADP-02` | 0.13.0 |
 
 Conformance-tested across all three SDKs on every push and PR

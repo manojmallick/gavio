@@ -56,6 +56,8 @@ class AuditRecord:
     # The loop guard's verdict on this call (F-REL-09): counts only. Omitted from to_dict() when
     # no guard ran, so existing hash chains still verify.
     loop_guard: dict[str, Any] | None = None
+    # Completed classifier verdict metadata; omitted when absent so prior chain inputs are stable.
+    classifier_judge: dict[str, Any] | None = None
 
     @staticmethod
     def now_utc() -> str:
@@ -72,6 +74,8 @@ class AuditRecord:
             del data["tool_calls"]
         if data["loop_guard"] is None:
             del data["loop_guard"]
+        if data["classifier_judge"] is None:
+            del data["classifier_judge"]
         return data
 
     def to_json(self) -> str:

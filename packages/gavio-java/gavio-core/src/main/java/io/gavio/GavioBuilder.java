@@ -223,6 +223,7 @@ public final class GavioBuilder {
             case "openai" -> "io.gavio.providers.openai.OpenAiAdapter";
             case "anthropic" -> "io.gavio.providers.anthropic.AnthropicAdapter";
             case "gemini" -> "io.gavio.providers.gemini.GeminiAdapter";
+            case "discovery_engine" -> "io.gavio.providers.discoveryengine.DiscoveryEngineAdapter";
             case "azure_openai" -> "io.gavio.providers.azure.AzureOpenAiAdapter";
             case "ollama" -> "io.gavio.providers.ollama.OllamaAdapter";
             case "openrouter" -> "io.gavio.providers.openrouter.OpenRouterAdapter";
@@ -257,6 +258,7 @@ public final class GavioBuilder {
             case "openai" -> "gpt-4o";
             case "anthropic" -> "claude-sonnet-4-6";
             case "openrouter" -> "openai/gpt-4o";
+            case "discovery_engine" -> "discovery_engine";
             default -> "mock";
         };
     }

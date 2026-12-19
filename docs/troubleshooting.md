@@ -27,7 +27,10 @@ The `gavio` command comes with the **Python** package. Install it in the environ
 
 ### Everything shows a cost of `0.0`
 
-Dev mode uses the mock provider, which has no price. Costs appear once you use a real provider with a known model.
+Dev mode uses the mock provider, which has no price. Other providers with no
+token-price entry also report zero or incomplete estimates. Discovery Engine
+uses Google Cloud billing rather than Gavio's token-price table; check Cloud
+Billing for its actual charges.
 
 ## Inspector
 

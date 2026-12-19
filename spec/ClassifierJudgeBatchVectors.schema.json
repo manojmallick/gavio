@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ClassifierJudgeBatchVectors.v1.json",
+  "title": "ClassifierJudgeBatchVectors",
+  "description": "Shared cross-SDK fixtures for batch classifier response mapping.",
+  "type": "object",
+  "required": ["schemaVersion", "requestCaseIds", "response", "expectedByCase"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": "gavio.classifier-judge-batch-vectors.v1" },
+    "requestCaseIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+    "response": { "$ref": "ClassifierJudgeBatchResponse.v1.json" },
+    "expectedByCase": {
+      "type": "object",
+      "additionalProperties": { "$ref": "ClassifierJudge.v1.json#/$defs/response" }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ClassifierJudgeCacheKey.v1.json",
+  "title": "ClassifierJudgeCacheKey",
+  "description": "Versioned input to the classifier judge key: sha256: plus lowercase SHA-256 of Gavio cross-SDK canonical JSON (compact UTF-8, recursive Unicode-code-point key order, ordered arrays, normalized numbers). Hash before storing; this preimage contains prompt and response text.",
+  "type": "object",
+  "required": ["schemaVersion", "adapterNames", "adapterModes", "caseId", "templateId", "templateVersion", "messages", "response", "criteria", "rubricCriteria", "rubricVersion", "policy"],
+  "properties": {
+    "schemaVersion": { "const": "gavio.classifier-judge-cache-key.v1" },
+    "adapterNames": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "adapterModes": { "type": "array", "items": { "enum": ["batch", "single"] } },
+    "caseId": { "type": "string", "minLength": 1 },
+    "templateId": { "type": "string" },
+    "templateVersion": { "type": "string" },
+    "messages": { "type": "array", "items": { "type": "object" } },
+    "response": { "type": "string" },
+    "criteria": { "type": "string", "minLength": 1 },
+    "rubricCriteria": { "type": "string", "minLength": 1 },
+    "rubricVersion": { "type": "string", "minLength": 1 },
+    "policy": {
+      "type": "object",
+      "required": ["confidenceThreshold", "onLowConfidence", "onUnavailable", "onEscalationExhausted"],
+      "properties": {
+        "confidenceThreshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "onLowConfidence": { "enum": ["escalate", "fail", "pass_with_flag"] },
+        "onUnavailable": { "enum": ["fail", "pass_with_flag"] },
+        "onEscalationExhausted": { "enum": ["fail", "pass_with_flag"] }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

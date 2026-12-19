@@ -12,11 +12,40 @@ Set the variable that matches your provider and Gavio reads it when the gateway 
 | Anthropic | `ANTHROPIC_API_KEY` | `https://api.anthropic.com/v1` |
 | Gemini | `GEMINI_API_KEY`, or `GOOGLE_API_KEY` as a fallback | `https://generativelanguage.googleapis.com/v1beta` |
 | Azure OpenAI | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` (both required), `AZURE_OPENAI_DEPLOYMENT` | your endpoint |
+| Discovery Engine / Vertex AI Search | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` | `https://discoveryengine.googleapis.com` |
 | OpenRouter | `OPENROUTER_API_KEY`, optional `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` |
 | Ollama (local) | none. Optional `OLLAMA_HOST` | `http://localhost:11434` |
 | Mock (dev mode) | none | in process |
 
 Dev mode (`.dev_mode(True)` / `devMode: true`) uses the mock provider and needs no key or network. Never commit keys; keep them in your environment or a secret manager.
+
+### Discovery Engine / Vertex AI Search (F-ADP-05)
+
+Set `DISCOVERY_ENGINE_PROJECT_ID` and `DISCOVERY_ENGINE_ENGINE_ID`. The project
+falls back to `GOOGLE_CLOUD_PROJECT`; the OAuth bearer token can be supplied
+through `DISCOVERY_ENGINE_ACCESS_TOKEN` or `GOOGLE_OAUTH_ACCESS_TOKEN`. You can
+pass `project_id` / `projectId`, `engine_id` / `engineId`, and
+`access_token` / `accessToken` directly to the adapter as well.
+
+Gavio uses `discovery_engine` as its default model label for this provider. The
+adapter calls the Discovery Engine `:answer` endpoint by default. Its defaults
+are location `global`, collection `default_collection`, serving config
+`default_search`, and citations enabled. Set mode to `search` to call the
+`:search` endpoint; search page size defaults to 5. In answer mode, system
+messages become the answer-generation preamble and the last user message
+becomes the query. Google documents the [answer API](https://docs.cloud.google.com/generative-ai-app-builder/docs/answer)
+and [search summaries](https://docs.cloud.google.com/generative-ai-app-builder/docs/get-search-summaries).
+
+OAuth access tokens expire. For automatic refresh, provide a callback called
+for each request: `token_provider` in Python or `tokenProvider` in JavaScript
+and Java. The adapter returns a `grounding` object with mode, state,
+citation/reference counts, and source references (document, title, URI) under
+`response.metadata["grounding"]` (Python and JavaScript), or
+`response.metadata().get("grounding")` (Java).
+
+Gavio estimates token usage for this provider. Discovery Engine charges are
+not token-priced by Gavio, so `cost_usd` / `costUsd` can be zero or an
+incomplete estimate; use Google Cloud Billing for actual charges.
 
 ## Inspector
 

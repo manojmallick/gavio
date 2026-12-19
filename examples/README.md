@@ -25,7 +25,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 24 | **Enterprise Admin v2** — scoped admin keys, rollout approvals, audit export, retention controls | [py](./python/24-enterprise-admin-v2/) | [js](./javascript/24-enterprise-admin-v2/) | [java](./java/24-enterprise-admin-v2/) | no |
 | 25 | **Platform Workflow Release** — unified prompt/eval/policy/trust/runtime-profile release artifact | [py](./python/25-platform-workflow-release/) | [js](./javascript/25-platform-workflow-release/) | [java](./java/25-platform-workflow-release/) | no |
 | 26 | **Loop Guard** — stop a runaway agent at 25 steps or a cost cap, per root run | [py](./python/26-loop-guard/) | [js](./javascript/26-loop-guard/) | [java](./java/26-loop-guard/) | no |
-| 28 | **Classifier Judge + Fallback** — confidence-gated semantic eval and unavailable-backend fallback | [py](./python/28-classifier-judge/) | [js](./javascript/28-classifier-judge/) | [java](./java/28-classifier-judge/) | no |
+| 28 | **Classifier Judge + Fallback** — rubric-based classification, fallback, and metadata-only audit evidence | [py](./python/28-classifier-judge/) | [js](./javascript/28-classifier-judge/) | [java](./java/28-classifier-judge/) | no |
 | 29 | **Criteria Judge + Rubric Results** — per-criterion verdicts, reasons, and fallback | [py](./python/29-criteria-judge/) | [js](./javascript/29-criteria-judge/) | [java](./java/29-criteria-judge/) | no |
 
 Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
@@ -43,11 +43,11 @@ smallest runnable project for one feature family.
 | Privacy, secrets, prompt injection, policy packs | `01`, `03`, `06`, `12` | `22` |
 | Reliability, timeout, retry, guardrails, cache | `02`, `04` | `22` |
 | Runaway-agent protection: loop guard with step and cost caps per root run | `26` | — |
-| Prompt eval: classifier and criteria judge tiers | `28`, `29` | — |
 | Cost governance, runtime labels, budget reporting | `04`, `08`, `13` | `22` |
 | Runtime events, JSONL export, OTel spans, metrics | `05`, `08`, `15` | `22` |
 | Prompt registry, eval reports, CI-style gates, release bundles | `09`, `21`, `23` | `22` |
 | Platform workflow releases across prompts, evals, policies, trust, and runtime profiles | `25` | — |
+| Rubric-based classifier judges, fallback behavior, metadata-only audit evidence | `28` | — |
 | Tool runtime, permissions, approvals, MCP metadata | `07` | `22` |
 | Control plane UI, enterprise admin, trust bundle, platform profile | `13`, `14`, `20`, `24`, `25` | `22` |
 | Ecosystem integration metadata, adapter payloads, generated trust evidence, and sample production apps | `15` | `22` |
@@ -100,11 +100,12 @@ or port an example, update `matrix.json` and both tables in the same change.
 
 ## Run against the in-repo SDKs
 
-The example manifests depend on the **published** packages (`gavio>=3.2.2`,
-`gavio@^3.2.2`, Maven `gavio-*:3.2.2`). CI instead runs every example against
-the code in this repository, so an unreleased feature can ship with its example
-before the release is cut. Nothing in the examples is edited; the override is
-applied by [`scripts/run-examples.mjs`](../scripts/run-examples.mjs):
+Most example manifests depend on the **published** packages (`gavio>=3.2.2`,
+`gavio@^3.2.2`, Maven `gavio-*:3.2.2`). The v3.3 classifier judge preview
+examples use the in-repository SDKs until that feature is released: Python and
+JavaScript point to their local packages, and Java's README shows how to install
+the current Maven artifacts locally. CI runs examples against this repository's
+SDKs through [`scripts/run-examples.mjs`](../scripts/run-examples.mjs):
 
 | SDK | Override |
 |---|---|

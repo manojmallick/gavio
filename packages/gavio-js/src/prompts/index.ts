@@ -20,7 +20,6 @@ import type {
   CriteriaJudgeConfigInit,
   CriteriaJudgeResult,
   CriteriaJudgeRequestInit,
-  CriteriaVerdictValue,
 } from './judge.js'
 
 const PLACEHOLDER = /{{\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*}}/g
@@ -423,13 +422,21 @@ export class EvalSuite {
     complete: CompletionFn,
     options: { judge?: ClassifierJudge; criteriaJudge?: CriteriaJudge } = {},
   ): Promise<EvalReport> {
-    const cases: EvalCaseResult[] = []
+    const prepared: Array<{
+      testCase: EvalCase
+      prompt: RenderedPrompt
+      output: string
+      assertions: EvalAssertionResult[]
+      judgeIndex?: number
+      criteriaJudgeResult?: CriteriaJudgeResult
+    }> = []
+    const requests: JudgeRequest[] = []
+    const configs: ClassifierJudgeConfig[] = []
     for (const testCase of this.cases) {
       const prompt = registry.render(testCase.templateId, testCase.variables, testCase.templateVersion)
       const output = await complete(prompt, testCase)
       const assertions = testCase.assertions.map((assertion) => assertion.check(output))
-      let judgeResult: ClassifierJudgeResult | undefined
-      let criteriaJudgeResult: CriteriaJudgeResult | undefined
+      const preparedCase: (typeof prepared)[number] = { testCase, prompt, output, assertions }
       if (testCase.judge !== null) {
         if (testCase.judge instanceof CriteriaJudgeConfig) {
           const request = new CriteriaJudgeRequest({
@@ -440,23 +447,34 @@ export class EvalSuite {
             criteria: testCase.judge.criteria,
             response: output,
           })
-          const activeJudge = options.criteriaJudge ?? new CriteriaJudge()
-          criteriaJudgeResult = await activeJudge.evaluate(request, testCase.judge)
+          preparedCase.criteriaJudgeResult = await (options.criteriaJudge ?? new CriteriaJudge())
+            .evaluate(request, testCase.judge)
         } else {
-          const request = new JudgeRequest({
+          preparedCase.judgeIndex = requests.length
+          requests.push(new JudgeRequest({
             caseId: testCase.id,
             templateId: testCase.templateId,
             templateVersion: prompt.lineage.templateVersion ?? '',
             messages: prompt.messages,
             criteria: testCase.judge.criteria,
             response: output,
-          })
-          const activeJudge = options.judge ?? new ClassifierJudge()
-          judgeResult = await activeJudge.evaluate(request, testCase.judge)
+          }))
+          configs.push(testCase.judge)
         }
       }
+      prepared.push(preparedCase)
+    }
+
+    const judgeResults = requests.length > 0
+      ? await (options.judge ?? new ClassifierJudge()).evaluateBatch(requests, configs)
+      : []
+    const cases: EvalCaseResult[] = []
+    for (const item of prepared) {
+      const judgeResult = item.judgeIndex === undefined ? undefined : judgeResults[item.judgeIndex]
+      const { testCase, prompt, output, assertions } = item
       const passedAssertions = assertions.filter((assertion) => assertion.passed).length
-      const passedCriteria = criteriaJudgeResult?.results.filter((item) => item.passed).length ?? 0
+      const criteriaJudgeResult = item.criteriaJudgeResult
+      const passedCriteria = criteriaJudgeResult?.results.filter((result) => result.passed).length ?? 0
       const passed = assertions.every((assertion) => assertion.passed)
         && (judgeResult?.passed ?? true)
         && (criteriaJudgeResult?.passed ?? true)
@@ -574,13 +592,26 @@ export function promptEvalLink(init: PromptEvalLinkInit): PromptEvalLink {
 
 export {
   ClassifierJudge,
+  ClassifierJudgeAuditEntry,
+  ClassifierJudgeBatchResponse,
+  ClassifierJudgeBatchResult,
   ClassifierJudgeConfig,
   CriteriaJudge,
   CriteriaJudgeConfig,
   CriteriaJudgeRequest,
+  ClassifierRubric,
+  ClassifierRubricCalibrationCase,
+  ClassifierRubricCalibrationCaseResult,
+  ClassifierRubricCalibrationReport,
+  ClassifierRubricCalibrationSet,
+  InMemoryClassifierJudgeCache,
   JudgeRequest,
-}
+} from './judge.js'
 export {
+  CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION,
+  CLASSIFIER_JUDGE_CACHE_KEY_SCHEMA_VERSION,
+  CLASSIFIER_RUBRIC_CALIBRATION_REPORT_SCHEMA_VERSION,
+  CLASSIFIER_RUBRIC_SCHEMA_VERSION,
   CLASSIFIER_REQUEST_SCHEMA_VERSION,
   CLASSIFIER_RESPONSE_SCHEMA_VERSION,
   CLASSIFIER_RESULT_SCHEMA_VERSION,
@@ -593,15 +624,28 @@ export {
   JudgeUnavailableError,
 } from './judge.js'
 export type {
+  BatchJudgeAdapter,
+  ClassifierJudgeCache,
+  ClassifierJudgeAuditSink,
+  ClassifierJudgeAuditEntryInit,
+  ClassifierJudgeAdapter,
   ClassifierAction,
+  ClassifierJudgeBatchResponseInit,
+  ClassifierJudgeBatchResultInit,
   ClassifierFallbackAction,
-  ClassifierJudgeResponseInit,
+  ClassifierRubricInit,
+  ClassifierRubricCalibrationCaseInit,
+  ClassifierRubricCalibrationCaseResultInit,
+  ClassifierRubricCalibrationReportInit,
+  ClassifierRubricCalibrationSetInit,
   CriteriaJudgeAdapter,
   CriteriaJudgeCriterionInit,
   CriteriaJudgeOutcomeInit,
   CriteriaJudgeResponseInit,
   CriteriaJudgeResult,
   CriteriaJudgeVerdictInit,
+  CriteriaVerdictValue,
+  ClassifierJudgeResponseInit,
   JudgeAdapter,
   JudgeRequestInit,
 } from './judge.js'
@@ -610,7 +654,6 @@ export type {
   ClassifierJudgeResult,
   CriteriaJudgeConfigInit,
   CriteriaJudgeRequestInit,
-  CriteriaVerdictValue,
 }
 
 export function evaluatePromptVersionGate(report: EvalReport, link: PromptEvalLink | PromptEvalLinkInit): PromptVersionGate {

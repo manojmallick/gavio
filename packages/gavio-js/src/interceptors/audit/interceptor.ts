@@ -4,6 +4,8 @@ import type { InterceptorContext } from '../../context.js'
 import type { GavioRequest } from '../../request.js'
 import type { GavioResponse } from '../../response.js'
 import type { PromptLineage } from '../../types.js'
+import { newTraceId } from '../../ids.js'
+import type { ClassifierJudgeAuditEntry, ClassifierJudgeAuditSink } from '../../prompts/judge.js'
 import type { Interceptor } from '../base.js'
 import { AuditRecord } from './record.js'
 import type { AuditSink } from './sink.js'
@@ -29,13 +31,14 @@ export interface AuditInterceptorOptions {
  * prompt in `before` and the response in `after` — content is never stored,
  * only digests and metadata.
  */
-class AuditInterceptor implements Interceptor {
+export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
   readonly name = AUDIT_NAME
   readonly dryRunSafe = true // auditing is observation-only, so it always runs
 
   private readonly sink: AuditSink
   private readonly hashChain: boolean
   private lastHash = ''
+  private appendQueue: Promise<void> = Promise.resolve()
 
   constructor(options: AuditInterceptorOptions = {}) {
     this.sink = resolveSink(options.sink)
@@ -83,19 +86,40 @@ class AuditInterceptor implements Interceptor {
       })),
       loopGuard: ctx.loopGuard !== null ? { ...ctx.loopGuard } : null,
     })
-    if (this.hashChain) {
-      record.previousHash = this.lastHash
-      this.lastHash = record.contentHash()
-    }
+    await this.appendRecord(record, false)
     response.audit = record
-    try {
-      await this.sink.write(record)
-    } catch {
-      // Auditing must never break the call.
-      // eslint-disable-next-line no-console
-      console.error(`[gavio:audit] sink write failed for trace ${record.traceId}`)
-    }
     return response
+  }
+
+  async recordJudgeVerdict(entry: ClassifierJudgeAuditEntry): Promise<void> {
+    if (!this.hashChain) throw new Error('classifier judge audit requires hashChain: true')
+    const record = new AuditRecord({
+      traceId: newTraceId(),
+      provider: 'classifier_judge',
+      model: entry.result.adapter ?? 'unknown',
+      timestampUtc: AuditRecord.nowUtc(),
+      promptHash: entry.promptHash,
+      responseHash: entry.responseHash,
+      classifierJudge: entry.toJSON(),
+    })
+    await this.appendRecord(record, true)
+  }
+
+  private appendRecord(record: AuditRecord, strict: boolean): Promise<void> {
+    const write = this.appendQueue.then(async () => {
+      if (this.hashChain) record.previousHash = this.lastHash
+      try {
+        await this.sink.write(record)
+      } catch (error) {
+        if (strict) throw error
+        // eslint-disable-next-line no-console
+        console.error(`[gavio:audit] sink write failed for trace ${record.traceId}`)
+        return
+      }
+      if (this.hashChain) this.lastHash = record.contentHash()
+    })
+    this.appendQueue = write.catch(() => undefined)
+    return write
   }
 }
 
@@ -105,7 +129,7 @@ function resolveSink(sink: AuditSink | 'stdout' | undefined): AuditSink {
 }
 
 /** Factory: build an audit interceptor. */
-export function auditInterceptor(options: AuditInterceptorOptions = {}): Interceptor {
+export function auditInterceptor(options: AuditInterceptorOptions = {}): AuditInterceptor {
   return new AuditInterceptor(options)
 }
 

@@ -2,7 +2,7 @@
 
 > Since v1.4.0: `F-EVAL-01` and `F-EVAL-02`. Since v2.1.0: `F-EVAL-03`.
 > Since v2.2.0: `F-EVAL-04`. Since v2.4.0: `F-EVAL-05`.
-> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), and `F-EVAL-08` (criteria judge).
+> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), `F-EVAL-08` (criteria judge), `F-EVAL-10` (batch classifier judge), and `F-EVAL-11` (judge result cache).
 
 The Prompt Registry stores versioned chat templates and renders them into Gavio
 messages with `PromptLineage` attached. Eval suites run deterministic cases
@@ -257,6 +257,74 @@ one score check alongside deterministic assertions. See
 `spec/ClassifierJudgeVectors.schema.json` plus
 `test-vectors/prompts/classifier-judge.json` for the shared contract.
 
+## Batched Classifier Judge (F-EVAL-10 preview)
+
+`EvalSuite` gathers classifier requests for a suite before invoking a
+batch-capable adapter. Python adapters implement `judge_batch(requests)`;
+JavaScript and Java adapters implement `judgeBatch(requests)`. Each response
+includes a `caseId`, so the adapter may return results in any order. The SDK
+requires exactly one result per requested case. Missing, duplicate, or
+unexpected IDs mark the batch adapter unavailable and use the next fallback.
+Only low-confidence cases continue to another tier. Existing single-request
+adapters remain supported and are called once per case.
+
+The response contract is in `spec/ClassifierJudgeBatchResponse.schema.json`,
+with shared vectors in `test-vectors/prompts/classifier-judge-batch.json`.
+`benchmarks/eval-judge-batch/README.md` publishes adapter-call and fixed-delay
+latency comparisons; it does not estimate provider token billing.
+
+## Classifier Judge Cache (F-EVAL-11 preview)
+
+`ClassifierJudge` has an in-memory cache with no default entry limit.
+Reuse the same judge object across `EvalSuite` runs, or pass the same
+`ClassifierJudgeCache` implementation to multiple judges. `InMemoryClassifierJudgeCache`
+accepts an optional maximum capacity for long-lived processes. Call
+`clear_cache()` in Python or `clearCache()` in JavaScript and Java to force
+fresh judgments.
+
+The versioned SHA-256 key includes case ID, template identity and version,
+rendered messages, generated response, request and rubric criteria, optional
+`rubricVersion`, adapter names and modes in fallback order, and classifier
+policy. If no rubric version is supplied, rubric criteria contributes a
+content hash. The cache stores only the digest as its key, and stores
+metadata-only judge output as its value.
+Change an adapter name when its model or configuration changes. Unavailable
+outcomes are not cached. Batch adapters receive only cache misses, so an
+unchanged rerun makes zero adapter calls once all verdicts are cached.
+
+See `spec/ClassifierJudgeCacheKey.schema.json` and
+`test-vectors/prompts/classifier-judge-cache-key.json` for the shared key
+contract.
+
+## Versioned Rubrics and Calibration (F-EVAL-12 preview)
+
+A `ClassifierRubric` groups stable criteria and judge policy under an explicit
+ID and version. Its versioned calibration set contains labeled `pass` and
+`fail` examples with prompt messages and candidate answers. Run it with
+`ClassifierJudge.calibrate(rubric)` in all three SDKs. Calibration uses the
+normal batch, fallback, confidence, and cache paths.
+
+Every example must match its expected label with an available, sufficiently
+confident judge result. A known-bad answer labeled `fail` that receives `pass`
+fails the report, as does an unavailable or low-confidence result. Use the
+report's `passed` field as the CI gate. It contains rubric/set identity,
+aggregate counts, case IDs, expected and actual labels, confidence,
+availability, and flags. It never includes prompt messages, candidate
+responses, or rubric criteria. Changing the rubric version changes the judge
+cache identity.
+
+See `spec/ClassifierRubric.schema.json` and
+`test-vectors/prompts/classifier-rubric-calibration.json` for the shared
+contract.
+
+Python CI usage:
+
+```python
+report = await judge.calibrate(rubric)
+if not report.passed:
+    raise SystemExit("classifier rubric calibration failed")
+```
+
 Shared vectors live in `test-vectors/prompts/registry-evals.json`,
 `test-vectors/prompts/registry-v2.json`, and
 `test-vectors/prompts/workflow.json`, and
@@ -311,6 +379,3 @@ cross-SDK examples in `examples/{python,javascript,java}/29-criteria-judge`.
 - `examples/python/28-classifier-judge`,
   `examples/javascript/28-classifier-judge`, and
   `examples/java/28-classifier-judge` show fallback behavior in all SDKs.
-- `examples/python/29-criteria-judge`,
-  `examples/javascript/29-criteria-judge`, and
-  `examples/java/29-criteria-judge` show per-rubric verdicts and reasons.

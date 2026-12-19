@@ -5,6 +5,7 @@ public enum Provider {
     OPENAI("openai"),
     ANTHROPIC("anthropic"),
     GEMINI("gemini"),
+    DISCOVERY_ENGINE("discovery_engine"),
     AZURE_OPENAI("azure_openai"),
     OPENROUTER("openrouter"),
     OLLAMA("ollama"),

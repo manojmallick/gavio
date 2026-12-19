@@ -9,6 +9,8 @@ serialise to shapes valid against these schemas.
 | [`GavioRequest.schema.json`](./GavioRequest.schema.json) | The provider-agnostic request |
 | [`GavioResponse.schema.json`](./GavioResponse.schema.json) | The enriched response |
 | [`AuditRecord.schema.json`](./AuditRecord.schema.json) | The per-request audit entry (hashes only) |
+| [`ClassifierJudgeAudit.schema.json`](./ClassifierJudgeAudit.schema.json) | Metadata-only classifier verdict embedded in a hash-chained audit record |
+| [`EvalJudgeEvidence.schema.json`](./EvalJudgeEvidence.schema.json) | Recorded-fixture agreement and cost evidence for v3.3 judge tiers |
 | [`GavioRuntimeEvent.schema.json`](./GavioRuntimeEvent.schema.json) | The public runtime event/export envelope |
 | [`GavioOtelSpan.schema.json`](./GavioOtelSpan.schema.json) | OpenTelemetry-style span JSON produced from runtime events |
 | [`PromptTemplate.schema.json`](./PromptTemplate.schema.json) | Versioned prompt template registered in the Prompt Registry |
@@ -16,6 +18,12 @@ serialise to shapes valid against these schemas.
 | [`EvalReport.schema.json`](./EvalReport.schema.json) | Metadata-safe Prompt Registry eval report |
 | [`ClassifierJudge.schema.json`](./ClassifierJudge.schema.json) | Versioned classifier judge request, response, policy, and metadata-only result |
 | [`ClassifierJudgeVectors.schema.json`](./ClassifierJudgeVectors.schema.json) | Shared cross-SDK classifier confidence and fallback fixtures |
+| [`ClassifierJudgeBatchResponse.schema.json`](./ClassifierJudgeBatchResponse.schema.json) | Versioned classifier batch response mapped to case IDs |
+| [`ClassifierJudgeBatchVectors.schema.json`](./ClassifierJudgeBatchVectors.schema.json) | Shared cross-SDK batch classifier response mapping fixtures |
+| [`ClassifierJudgeCacheKey.schema.json`](./ClassifierJudgeCacheKey.schema.json) | Versioned preimage for opaque SHA-256 classifier judge cache keys |
+| [`ClassifierJudgeCacheKeyVectors.schema.json`](./ClassifierJudgeCacheKeyVectors.schema.json) | Shared cross-SDK fixtures for stable cache key generation |
+| [`ClassifierRubric.schema.json`](./ClassifierRubric.schema.json) | Versioned classifier rubric, labeled calibration set, and metadata-only calibration report |
+| [`ClassifierRubricCalibrationVectors.schema.json`](./ClassifierRubricCalibrationVectors.schema.json) | Shared cross-SDK calibration vectors, including a known-bad answer incorrectly labeled `pass` |
 | [`CriteriaJudge.schema.json`](./CriteriaJudge.schema.json) | Versioned criteria judge request, response, policy, and per-criterion result |
 | [`CriteriaJudgeVectors.schema.json`](./CriteriaJudgeVectors.schema.json) | Shared cross-SDK criteria verdict, validation, fallback, and privacy fixtures |
 | [`ToolDefinition.schema.json`](./ToolDefinition.schema.json) | Tool Runtime v2 registry entry with schemas, permissions, risk, and MCP metadata |

@@ -1,0 +1,183 @@
+{
+  "featureId": "F-ADP-05",
+  "provider": "discovery_engine",
+  "requestCases": [
+    {
+      "id": "answer-with-system-preamble",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Only cite verified EU regulations."
+        },
+        {
+          "role": "user",
+          "content": "What does NIS2 Article 23 require?"
+        }
+      ],
+      "options": {
+        "mode": "answer",
+        "includeCitations": true,
+        "ignoreAdversarialQuery": true,
+        "pageSize": 5
+      },
+      "expectedPayload": {
+        "query": {
+          "text": "What does NIS2 Article 23 require?"
+        },
+        "answerGenerationSpec": {
+          "includeCitations": true,
+          "ignoreAdversarialQuery": true,
+          "promptSpec": {
+            "preamble": "Only cite verified EU regulations."
+          }
+        }
+      }
+    },
+    {
+      "id": "search-with-summary",
+      "messages": [
+        {
+          "role": "user",
+          "content": "WBSO 2026 rate"
+        }
+      ],
+      "options": {
+        "mode": "search",
+        "includeCitations": true,
+        "ignoreAdversarialQuery": true,
+        "pageSize": 3
+      },
+      "expectedPayload": {
+        "query": "WBSO 2026 rate",
+        "pageSize": 3,
+        "contentSearchSpec": {
+          "snippetSpec": {
+            "returnSnippet": true
+          },
+          "summarySpec": {
+            "summaryResultCount": 3,
+            "includeCitations": true,
+            "ignoreAdversarialQuery": true
+          }
+        }
+      }
+    }
+  ],
+  "responseCases": [
+    {
+      "id": "answer-citations-and-references",
+      "promptText": "What does NIS2 Article 23 require?",
+      "payload": {
+        "answer": {
+          "state": "SUCCEEDED",
+          "answerText": "NIS2 Article 23 sets incident-notification deadlines [1].",
+          "citations": [
+            {
+              "startIndex": "0",
+              "endIndex": "57",
+              "sources": [
+                {
+                  "referenceId": "0"
+                }
+              ]
+            }
+          ],
+          "references": [
+            {
+              "chunkInfo": {
+                "documentMetadata": {
+                  "document": "projects/123/locations/global/dataStores/eu/documents/nis2-art-23",
+                  "title": "NIS2 Article 23",
+                  "uri": "https://eur-lex.europa.eu/nis2"
+                }
+              }
+            },
+            {
+              "structuredDocumentInfo": {
+                "document": "projects/123/locations/global/dataStores/eu/documents/nis2-guidance",
+                "structData": {
+                  "title": "NIS2 guidance",
+                  "uri": "https://example.eu/nis2-guidance"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "expectedContent": "NIS2 Article 23 sets incident-notification deadlines [1].",
+      "expectedGrounding": {
+        "mode": "answer",
+        "state": "SUCCEEDED",
+        "citationCount": 1,
+        "referenceCount": 2,
+        "references": [
+          {
+            "document": "projects/123/locations/global/dataStores/eu/documents/nis2-art-23",
+            "title": "NIS2 Article 23",
+            "uri": "https://eur-lex.europa.eu/nis2"
+          },
+          {
+            "document": "projects/123/locations/global/dataStores/eu/documents/nis2-guidance",
+            "title": "NIS2 guidance",
+            "uri": "https://example.eu/nis2-guidance"
+          }
+        ]
+      }
+    },
+    {
+      "id": "search-summary-and-derived-document-data",
+      "promptText": "WBSO 2026 rate",
+      "payload": {
+        "summary": {
+          "summaryText": "The WBSO rate depends on the company's R&D tax bracket.",
+          "summaryWithMetadata": {
+            "citationMetadata": {
+              "citations": [
+                {
+                  "startIndex": "0",
+                  "endIndex": "56",
+                  "sources": [
+                    {
+                      "referenceId": "0"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "results": [
+          {
+            "document": {
+              "name": "projects/123/locations/global/dataStores/tax/documents/wbso-rates",
+              "id": "wbso-rates",
+              "derivedStructData": {
+                "title": "WBSO rates 2026",
+                "link": "https://example.nl/wbso-2026",
+                "snippets": [
+                  {
+                    "snippet": "The 2026 WBSO rate is based on the first tax bracket."
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "expectedContent": "The WBSO rate depends on the company's R&D tax bracket.",
+      "expectedGrounding": {
+        "mode": "search",
+        "state": null,
+        "citationCount": 1,
+        "referenceCount": 1,
+        "references": [
+          {
+            "document": "projects/123/locations/global/dataStores/tax/documents/wbso-rates",
+            "title": "WBSO rates 2026",
+            "uri": "https://example.nl/wbso-2026"
+          }
+        ]
+      }
+    }
+  ]
+}

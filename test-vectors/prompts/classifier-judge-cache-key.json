@@ -1,0 +1,27 @@
+{
+  "$schema": "../../spec/ClassifierJudgeCacheKeyVectors.schema.json",
+  "schemaVersion": "gavio.classifier-judge-cache-key-vectors.v1",
+  "input": {
+    "schemaVersion": "gavio.classifier-judge-cache-key.v1",
+    "adapterNames": ["test-primary"],
+    "adapterModes": ["single"],
+    "caseId": "cache-vector-case",
+    "templateId": "support.reply",
+    "templateVersion": "2026-07-12",
+    "messages": [
+      { "role": "system", "content": "Reply clearly." },
+      { "role": "user", "content": "Question about refund." }
+    ],
+    "response": "The refund should arrive within five business days.",
+    "criteria": "State the refund timeline accurately.",
+    "rubricCriteria": "State the refund timeline accurately.",
+    "rubricVersion": "support-answer-v1",
+    "policy": {
+      "confidenceThreshold": 0.8,
+      "onLowConfidence": "fail",
+      "onUnavailable": "fail",
+      "onEscalationExhausted": "fail"
+    }
+  },
+  "expectedCacheKey": "sha256:ebf84d5b415a7feee82b9e09b01d24be967ed7136e4440ff90a3f0c4bbe91a44"
+}

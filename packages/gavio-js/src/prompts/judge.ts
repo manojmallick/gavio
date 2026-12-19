@@ -1,10 +1,17 @@
 /** Versioned classifier-judge contracts and confidence/fallback policy. */
 
+import { createHash } from 'node:crypto'
+
+import { canonicalJson } from '../canonical-json.js'
 import type { Message } from '../types.js'
 
 export const CLASSIFIER_REQUEST_SCHEMA_VERSION = 'gavio.classifier-judge-request.v1'
 export const CLASSIFIER_RESPONSE_SCHEMA_VERSION = 'gavio.classifier-judge-response.v1'
 export const CLASSIFIER_RESULT_SCHEMA_VERSION = 'gavio.classifier-judge-result.v1'
+export const CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION = 'gavio.classifier-judge-batch-response.v1'
+export const CLASSIFIER_JUDGE_CACHE_KEY_SCHEMA_VERSION = 'gavio.classifier-judge-cache-key.v1'
+export const CLASSIFIER_RUBRIC_SCHEMA_VERSION = 'gavio.classifier-rubric.v1'
+export const CLASSIFIER_RUBRIC_CALIBRATION_REPORT_SCHEMA_VERSION = 'gavio.classifier-rubric-calibration-report.v1'
 
 export type ClassifierAction = 'escalate' | 'fail' | 'pass_with_flag'
 export type ClassifierFallbackAction = 'fail' | 'pass_with_flag'
@@ -17,6 +24,8 @@ export interface ClassifierJudgeConfigInit {
   onLowConfidence?: ClassifierAction
   onUnavailable?: ClassifierFallbackAction
   onEscalationExhausted?: ClassifierFallbackAction
+  rubricVersion?: string
+  rubricId?: string
 }
 
 export class ClassifierJudgeConfig {
@@ -26,6 +35,8 @@ export class ClassifierJudgeConfig {
   readonly onLowConfidence: ClassifierAction
   readonly onUnavailable: ClassifierFallbackAction
   readonly onEscalationExhausted: ClassifierFallbackAction
+  readonly rubricVersion: string | null
+  readonly rubricId: string | null
 
   constructor(init: ClassifierJudgeConfigInit) {
     if (init.type !== undefined && init.type !== 'classifier') {
@@ -50,11 +61,19 @@ export class ClassifierJudgeConfig {
     if (!['fail', 'pass_with_flag'].includes(onEscalationExhausted)) {
       throw new Error('onEscalationExhausted must be fail or pass_with_flag')
     }
+    if (init.rubricVersion !== undefined && (typeof init.rubricVersion !== 'string' || init.rubricVersion.trim().length === 0)) {
+      throw new Error('rubricVersion must be a non-empty string')
+    }
+    if (init.rubricId !== undefined && (typeof init.rubricId !== 'string' || init.rubricId.trim().length === 0)) {
+      throw new Error('rubricId must be a non-empty string')
+    }
     this.criteria = init.criteria
     this.confidenceThreshold = threshold
     this.onLowConfidence = onLowConfidence
     this.onUnavailable = onUnavailable
     this.onEscalationExhausted = onEscalationExhausted
+    this.rubricVersion = init.rubricVersion ?? null
+    this.rubricId = init.rubricId ?? null
   }
 
   static from(init: ClassifierJudgeConfigInit): ClassifierJudgeConfig {
@@ -62,7 +81,7 @@ export class ClassifierJudgeConfig {
   }
 
   toJSON(): Record<string, unknown> {
-    return {
+    const data: Record<string, unknown> = {
       type: this.type,
       criteria: this.criteria,
       confidenceThreshold: this.confidenceThreshold,
@@ -70,6 +89,9 @@ export class ClassifierJudgeConfig {
       onUnavailable: this.onUnavailable,
       onEscalationExhausted: this.onEscalationExhausted,
     }
+    if (this.rubricVersion !== null) data.rubricVersion = this.rubricVersion
+    if (this.rubricId !== null) data.rubricId = this.rubricId
+    return data
   }
 }
 
@@ -155,9 +177,71 @@ export class ClassifierJudgeResponse {
   }
 }
 
-export interface JudgeAdapter {
+export interface ClassifierJudgeAdapter {
   readonly name: string
+}
+
+export interface JudgeAdapter extends ClassifierJudgeAdapter {
   judge(request: JudgeRequest): Promise<ClassifierJudgeResponse | ClassifierJudgeResponseInit>
+}
+
+export interface BatchJudgeAdapter extends ClassifierJudgeAdapter {
+  judgeBatch(requests: JudgeRequest[]): Promise<ClassifierJudgeBatchResponse | ClassifierJudgeBatchResponseInit>
+}
+
+export interface ClassifierJudgeBatchResultInit {
+  caseId: string
+  response: ClassifierJudgeResponse | ClassifierJudgeResponseInit
+}
+
+export class ClassifierJudgeBatchResult {
+  readonly caseId: string
+  readonly response: ClassifierJudgeResponse
+
+  constructor(init: ClassifierJudgeBatchResultInit) {
+    if (typeof init.caseId !== 'string' || init.caseId.trim().length === 0) {
+      throw new Error('classifier batch result caseId must not be empty')
+    }
+    this.caseId = init.caseId
+    this.response = ClassifierJudgeResponse.from(init.response)
+  }
+
+  toJSON(): Record<string, unknown> {
+    return { caseId: this.caseId, response: this.response.toJSON() }
+  }
+}
+
+export interface ClassifierJudgeBatchResponseInit {
+  schemaVersion: typeof CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION
+  results: ClassifierJudgeBatchResultInit[]
+}
+
+export class ClassifierJudgeBatchResponse {
+  readonly schemaVersion = CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION
+  readonly results: ClassifierJudgeBatchResult[]
+
+  constructor(init: ClassifierJudgeBatchResponseInit) {
+    if (init.schemaVersion !== CLASSIFIER_BATCH_RESPONSE_SCHEMA_VERSION) {
+      throw new Error(`unsupported classifier batch response schema: ${init.schemaVersion}`)
+    }
+    if (!Array.isArray(init.results)) {
+      throw new Error('classifier batch response results must be an array')
+    }
+    this.results = init.results.map((result) =>
+      result instanceof ClassifierJudgeBatchResult ? result : new ClassifierJudgeBatchResult(result))
+  }
+
+  static from(value: ClassifierJudgeBatchResponse | ClassifierJudgeBatchResponseInit): ClassifierJudgeBatchResponse {
+    if (value instanceof ClassifierJudgeBatchResponse) return value
+    return new ClassifierJudgeBatchResponse(value)
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      schemaVersion: this.schemaVersion,
+      results: this.results.map((result) => result.toJSON()),
+    }
+  }
 }
 
 export class JudgeUnavailableError extends Error {
@@ -181,98 +265,595 @@ export interface ClassifierJudgeResult {
   flags: string[]
 }
 
-export class ClassifierJudge {
-  private readonly adapters: JudgeAdapter[]
+export interface ClassifierJudgeAuditEntryInit {
+  caseId: string
+  rubricId: string | null
+  rubricVersion: string | null
+  promptHash: string
+  responseHash: string
+  result: ClassifierJudgeResult
+}
 
-  constructor(adapters: JudgeAdapter[] = []) {
+/** Hash references and result metadata only; prompt/response text is not retained. */
+export class ClassifierJudgeAuditEntry {
+  readonly schemaVersion = 'gavio.classifier-judge-audit.v1'
+  readonly caseId: string
+  readonly rubricId: string | null
+  readonly rubricVersion: string | null
+  readonly promptHash: string
+  readonly responseHash: string
+  readonly result: ClassifierJudgeResult
+
+  constructor(init: ClassifierJudgeAuditEntryInit) {
+    this.caseId = init.caseId
+    this.rubricId = init.rubricId
+    this.rubricVersion = init.rubricVersion
+    this.promptHash = init.promptHash
+    this.responseHash = init.responseHash
+    this.result = { ...init.result, flags: [...init.result.flags] }
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      schemaVersion: this.schemaVersion,
+      caseId: this.caseId,
+      rubricId: this.rubricId,
+      rubricVersion: this.rubricVersion,
+      result: { ...this.result, flags: [...this.result.flags] },
+    }
+  }
+}
+
+export interface ClassifierJudgeAuditSink {
+  recordJudgeVerdict(entry: ClassifierJudgeAuditEntry): Promise<void>
+}
+
+export interface ClassifierJudgeCache {
+  get(key: string): ClassifierJudgeResult | undefined
+  set(key: string, value: ClassifierJudgeResult): void
+  clear(): void
+}
+
+/** LRU cache containing opaque hashes and judge result metadata only. */
+export class InMemoryClassifierJudgeCache implements ClassifierJudgeCache {
+  private readonly entries = new Map<string, ClassifierJudgeResult>()
+
+  constructor(readonly maxEntries: number | null = null) {
+    if (maxEntries !== null && (!Number.isInteger(maxEntries) || maxEntries < 1)) {
+      throw new Error('maxEntries must be a positive integer')
+    }
+  }
+
+  get size(): number {
+    return this.entries.size
+  }
+
+  get(key: string): ClassifierJudgeResult | undefined {
+    const value = this.entries.get(key)
+    if (value !== undefined) {
+      this.entries.delete(key)
+      this.entries.set(key, value)
+      return cloneJudgeResult(value)
+    }
+    return undefined
+  }
+
+  set(key: string, value: ClassifierJudgeResult): void {
+    this.entries.delete(key)
+    this.entries.set(key, cloneJudgeResult(value))
+    while (this.maxEntries !== null && this.entries.size > this.maxEntries) {
+      const oldest = this.entries.keys().next().value as string | undefined
+      if (oldest === undefined) break
+      this.entries.delete(oldest)
+    }
+  }
+
+  clear(): void {
+    this.entries.clear()
+  }
+}
+
+export interface ClassifierRubricCalibrationCaseInit {
+  id: string
+  messages: Message[]
+  response: string
+  expectedLabel: ClassifierLabel
+}
+
+/** A labeled prompt/answer pair; its text is sent to the judge and excluded from reports. */
+export class ClassifierRubricCalibrationCase {
+  readonly id: string
+  readonly messages: Message[]
+  readonly response: string
+  readonly expectedLabel: ClassifierLabel
+
+  constructor(init: ClassifierRubricCalibrationCaseInit) {
+    if (typeof init.id !== 'string' || init.id.trim().length === 0) {
+      throw new Error('rubric calibration case id must not be empty')
+    }
+    if (!Array.isArray(init.messages) || init.messages.length === 0) {
+      throw new Error('rubric calibration messages must be a non-empty array')
+    }
+    if (init.messages.some((message) =>
+      typeof message !== 'object'
+      || message === null
+      || typeof message.role !== 'string'
+      || typeof message.content !== 'string')) {
+      throw new Error('rubric calibration messages require string role and content fields')
+    }
+    if (typeof init.response !== 'string') {
+      throw new Error('rubric calibration response must be a string')
+    }
+    if (init.expectedLabel !== 'pass' && init.expectedLabel !== 'fail') {
+      throw new Error('rubric calibration expectedLabel must be pass or fail')
+    }
+    this.id = init.id
+    this.messages = init.messages.map((message) => ({ ...message }))
+    this.response = init.response
+    this.expectedLabel = init.expectedLabel
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      id: this.id,
+      messages: this.messages.map((message) => ({ ...message })),
+      response: this.response,
+      expectedLabel: this.expectedLabel,
+    }
+  }
+}
+
+export interface ClassifierRubricCalibrationSetInit {
+  id: string
+  version: string
+  cases: Array<ClassifierRubricCalibrationCase | ClassifierRubricCalibrationCaseInit>
+}
+
+/** Versioned labeled examples owned by one classifier rubric. */
+export class ClassifierRubricCalibrationSet {
+  readonly id: string
+  readonly version: string
+  readonly cases: ClassifierRubricCalibrationCase[]
+
+  constructor(init: ClassifierRubricCalibrationSetInit) {
+    if (typeof init.id !== 'string' || init.id.trim().length === 0) {
+      throw new Error('rubric calibration set id must not be empty')
+    }
+    if (typeof init.version !== 'string' || init.version.trim().length === 0) {
+      throw new Error('rubric calibration set version must not be empty')
+    }
+    if (!Array.isArray(init.cases) || init.cases.length === 0) {
+      throw new Error('rubric calibration set must contain calibration cases')
+    }
+    this.cases = init.cases.map((item) => item instanceof ClassifierRubricCalibrationCase
+      ? item
+      : new ClassifierRubricCalibrationCase(item))
+    if (new Set(this.cases.map((item) => item.id)).size !== this.cases.length) {
+      throw new Error('rubric calibration case IDs must be unique')
+    }
+    const labels = new Set(this.cases.map((item) => item.expectedLabel))
+    if (!labels.has('pass') || !labels.has('fail')) {
+      throw new Error('rubric calibration set must include expected pass and fail cases')
+    }
+    this.id = init.id
+    this.version = init.version
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      id: this.id,
+      version: this.version,
+      cases: this.cases.map((item) => item.toJSON()),
+    }
+  }
+}
+
+export interface ClassifierRubricInit {
+  schemaVersion?: typeof CLASSIFIER_RUBRIC_SCHEMA_VERSION
+  id: string
+  version: string
+  criteria: string
+  calibrationSet: ClassifierRubricCalibrationSet | ClassifierRubricCalibrationSetInit
+  confidenceThreshold?: number
+  onLowConfidence?: ClassifierAction
+  onUnavailable?: ClassifierFallbackAction
+  onEscalationExhausted?: ClassifierFallbackAction
+}
+
+/** Versioned classifier policy with known-good and known-bad calibration examples. */
+export class ClassifierRubric {
+  readonly id: string
+  readonly version: string
+  readonly criteria: string
+  readonly calibrationSet: ClassifierRubricCalibrationSet
+  readonly confidenceThreshold: number
+  readonly onLowConfidence: ClassifierAction
+  readonly onUnavailable: ClassifierFallbackAction
+  readonly onEscalationExhausted: ClassifierFallbackAction
+
+  constructor(init: ClassifierRubricInit) {
+    if (init.schemaVersion !== undefined && init.schemaVersion !== CLASSIFIER_RUBRIC_SCHEMA_VERSION) {
+      throw new Error(`unsupported classifier rubric schema version: ${init.schemaVersion}`)
+    }
+    if (typeof init.id !== 'string' || init.id.trim().length === 0) {
+      throw new Error('classifier rubric id must not be empty')
+    }
+    if (typeof init.version !== 'string' || init.version.trim().length === 0) {
+      throw new Error('classifier rubric version must not be empty')
+    }
+    this.id = init.id
+    this.version = init.version
+    this.criteria = init.criteria
+    this.calibrationSet = init.calibrationSet instanceof ClassifierRubricCalibrationSet
+      ? init.calibrationSet
+      : new ClassifierRubricCalibrationSet(init.calibrationSet)
+    this.confidenceThreshold = init.confidenceThreshold ?? 0.8
+    this.onLowConfidence = init.onLowConfidence ?? 'fail'
+    this.onUnavailable = init.onUnavailable ?? 'fail'
+    this.onEscalationExhausted = init.onEscalationExhausted ?? 'fail'
+    this.judgeConfig()
+  }
+
+  judgeConfig(): ClassifierJudgeConfig {
+    return new ClassifierJudgeConfig({
+      criteria: this.criteria,
+      rubricVersion: this.version,
+      rubricId: this.id,
+      confidenceThreshold: this.confidenceThreshold,
+      onLowConfidence: this.onLowConfidence,
+      onUnavailable: this.onUnavailable,
+      onEscalationExhausted: this.onEscalationExhausted,
+    })
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      schemaVersion: CLASSIFIER_RUBRIC_SCHEMA_VERSION,
+      id: this.id,
+      version: this.version,
+      criteria: this.criteria,
+      confidenceThreshold: this.confidenceThreshold,
+      onLowConfidence: this.onLowConfidence,
+      onUnavailable: this.onUnavailable,
+      onEscalationExhausted: this.onEscalationExhausted,
+      calibrationSet: this.calibrationSet.toJSON(),
+    }
+  }
+}
+
+export interface ClassifierRubricCalibrationCaseResultInit {
+  id: string
+  expectedLabel: ClassifierLabel
+  actualLabel: ClassifierLabel | null
+  confidence: number | null
+  availability: 'available' | 'unavailable'
+  passed: boolean
+  flags: string[]
+}
+
+/** Text-free outcome for one calibration case. */
+export class ClassifierRubricCalibrationCaseResult {
+  readonly id: string
+  readonly expectedLabel: ClassifierLabel
+  readonly actualLabel: ClassifierLabel | null
+  readonly confidence: number | null
+  readonly availability: 'available' | 'unavailable'
+  readonly passed: boolean
+  readonly flags: string[]
+
+  constructor(init: ClassifierRubricCalibrationCaseResultInit) {
+    this.id = init.id
+    this.expectedLabel = init.expectedLabel
+    this.actualLabel = init.actualLabel
+    this.confidence = init.confidence
+    this.availability = init.availability
+    this.passed = init.passed
+    this.flags = [...init.flags]
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      id: this.id,
+      expectedLabel: this.expectedLabel,
+      actualLabel: this.actualLabel,
+      confidence: this.confidence,
+      availability: this.availability,
+      passed: this.passed,
+      flags: [...this.flags],
+    }
+  }
+}
+
+export interface ClassifierRubricCalibrationReportInit {
+  rubricId: string
+  rubricVersion: string
+  calibrationSetId: string
+  calibrationSetVersion: string
+  cases: ClassifierRubricCalibrationCaseResult[]
+}
+
+/** Metadata-only result of checking a rubric against its labeled calibration set. */
+export class ClassifierRubricCalibrationReport {
+  readonly rubricId: string
+  readonly rubricVersion: string
+  readonly calibrationSetId: string
+  readonly calibrationSetVersion: string
+  readonly cases: ClassifierRubricCalibrationCaseResult[]
+  readonly totalCases: number
+  readonly passedCases: number
+  readonly failedCases: number
+  readonly passed: boolean
+
+  constructor(init: ClassifierRubricCalibrationReportInit) {
+    this.rubricId = init.rubricId
+    this.rubricVersion = init.rubricVersion
+    this.calibrationSetId = init.calibrationSetId
+    this.calibrationSetVersion = init.calibrationSetVersion
+    this.cases = [...init.cases]
+    this.totalCases = this.cases.length
+    this.passedCases = this.cases.filter((item) => item.passed).length
+    this.failedCases = this.totalCases - this.passedCases
+    this.passed = this.failedCases === 0
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      schemaVersion: CLASSIFIER_RUBRIC_CALIBRATION_REPORT_SCHEMA_VERSION,
+      rubricId: this.rubricId,
+      rubricVersion: this.rubricVersion,
+      calibrationSetId: this.calibrationSetId,
+      calibrationSetVersion: this.calibrationSetVersion,
+      totalCases: this.totalCases,
+      passedCases: this.passedCases,
+      failedCases: this.failedCases,
+      passed: this.passed,
+      cases: this.cases.map((item) => item.toJSON()),
+    }
+  }
+}
+
+export class ClassifierJudge {
+  private readonly adapters: ClassifierJudgeAdapter[]
+
+  constructor(
+    adapters: Array<JudgeAdapter | BatchJudgeAdapter> = [],
+    private readonly cache: ClassifierJudgeCache = new InMemoryClassifierJudgeCache(),
+    private readonly auditSink?: ClassifierJudgeAuditSink,
+  ) {
     this.adapters = [...adapters]
     for (const adapter of this.adapters) {
       if (typeof adapter.name !== 'string' || adapter.name.trim().length === 0) {
         throw new Error('judge adapters require a non-empty name')
       }
+      if (!isBatchJudgeAdapter(adapter) && typeof (adapter as JudgeAdapter).judge !== 'function') {
+        throw new Error('judge adapters require judge or judgeBatch')
+      }
     }
   }
 
   async evaluate(request: JudgeRequest, config: ClassifierJudgeConfig): Promise<ClassifierJudgeResult> {
-    let attempts = 0
-    let escalated = false
-    let hadUnavailable = false
-    let lastResponse: ClassifierJudgeResponse | null = null
-    let lastAdapter: string | null = null
+    const results = await this.evaluateBatch([request], [config])
+    return results[0]!
+  }
 
-    for (let index = 0; index < this.adapters.length; index += 1) {
-      const adapter = this.adapters[index]!
-      attempts += 1
-      let rawResponse: ClassifierJudgeResponse | ClassifierJudgeResponseInit
-      try {
-        rawResponse = await adapter.judge(request)
-      } catch (error) {
-        if (error instanceof JudgeUnavailableError) {
-          hadUnavailable = true
+  async calibrate(rubric: ClassifierRubric): Promise<ClassifierRubricCalibrationReport> {
+    const config = rubric.judgeConfig()
+    const requests = rubric.calibrationSet.cases.map((item) => new JudgeRequest({
+      caseId: item.id,
+      templateId: rubric.id,
+      templateVersion: rubric.version,
+      messages: item.messages,
+      criteria: rubric.criteria,
+      response: item.response,
+    }))
+    const results = await this.evaluateBatch(requests, requests.map(() => config))
+    const cases = rubric.calibrationSet.cases.map((item, index) => {
+      const result = results[index]!
+      return new ClassifierRubricCalibrationCaseResult({
+        id: item.id,
+        expectedLabel: item.expectedLabel,
+        actualLabel: result.label,
+        confidence: result.confidence,
+        availability: result.availability,
+        passed: result.availability === 'available'
+          && result.label === item.expectedLabel
+          && !result.flags.includes('low_confidence'),
+        flags: [...result.flags],
+      })
+    })
+    return new ClassifierRubricCalibrationReport({
+      rubricId: rubric.id,
+      rubricVersion: rubric.version,
+      calibrationSetId: rubric.calibrationSet.id,
+      calibrationSetVersion: rubric.calibrationSet.version,
+      cases,
+    })
+  }
+
+  clearCache(): void {
+    this.cache.clear()
+  }
+
+  async evaluateBatch(
+    requests: JudgeRequest[],
+    configs: ClassifierJudgeConfig[],
+  ): Promise<ClassifierJudgeResult[]> {
+    if (requests.length !== configs.length) {
+      throw new Error('classifier batch requests and configs must have the same length')
+    }
+    if (new Set(requests.map((request) => request.caseId)).size !== requests.length) {
+      throw new Error('classifier batch request case IDs must be unique')
+    }
+    if (requests.length === 0) return []
+
+    const states = requests.map((request, index) => {
+      const config = configs[index]!
+      const cacheKey = classifierJudgeCacheKey(request, config, this.adapters)
+      return {
+        request,
+        config,
+        cacheKey,
+        attempts: 0,
+        escalated: false,
+        hadUnavailable: false,
+        lastResponse: null as ClassifierJudgeResponse | null,
+        lastAdapter: null as string | null,
+        result: cloneJudgeResult(this.cache.get(cacheKey)),
+      }
+    })
+
+    for (const adapter of this.adapters) {
+      const pending = states.filter((state) => state.result === undefined)
+      if (pending.length === 0) break
+
+      if (isBatchJudgeAdapter(adapter)) {
+        pending.forEach((state) => { state.attempts += 1 })
+        let rawResponse: ClassifierJudgeBatchResponse | ClassifierJudgeBatchResponseInit
+        try {
+          rawResponse = await adapter.judgeBatch(pending.map((state) => state.request))
+        } catch (error) {
+          if (!(error instanceof JudgeUnavailableError)) throw error
+          pending.forEach((state) => { state.hadUnavailable = true })
           continue
         }
-        throw error
+        let responseMap: Map<string, ClassifierJudgeResponse>
+        try {
+          responseMap = classifierBatchResponseMap(rawResponse, new Set(pending.map((state) => state.request.caseId)))
+        } catch {
+          pending.forEach((state) => { state.hadUnavailable = true })
+          continue
+        }
+        pending.forEach((state) => {
+          applyClassifierResponse(state, responseMap.get(state.request.caseId)!, adapter.name)
+        })
+        continue
       }
 
-      const response = ClassifierJudgeResponse.from(rawResponse)
-      lastResponse = response
-      lastAdapter = adapter.name
+      const singleAdapter = adapter as JudgeAdapter
+      for (const state of pending) {
+        state.attempts += 1
+        let rawResponse: ClassifierJudgeResponse | ClassifierJudgeResponseInit
+        try {
+          rawResponse = await singleAdapter.judge(state.request)
+        } catch (error) {
+          if (!(error instanceof JudgeUnavailableError)) throw error
+          state.hadUnavailable = true
+          continue
+        }
+        applyClassifierResponse(state, ClassifierJudgeResponse.from(rawResponse), adapter.name)
+      }
+    }
 
-      // Equality is decisive: confidence at the configured threshold is accepted.
-      if (response.confidence >= config.confidenceThreshold) {
-        return result({
-          label: response.label,
-          confidence: response.confidence,
-          confidenceThreshold: config.confidenceThreshold,
-          action: escalated ? 'escalate' : response.label,
-          availability: 'available',
-          passed: response.label === 'pass',
-          attempts,
-          adapter: lastAdapter,
-          escalated,
-          flags: hadUnavailable ? ['judge_unavailable'] : [],
+    for (const state of states) {
+      if (state.result !== undefined) continue
+      if (state.lastResponse !== null) {
+        state.result = lowConfidenceResult(
+          state.lastResponse,
+          state.config,
+          state.config.onEscalationExhausted,
+          state.attempts,
+          state.lastAdapter,
+          state.escalated,
+          state.hadUnavailable,
+        )
+      } else {
+        const action = state.config.onUnavailable
+        state.result = result({
+          label: null,
+          confidence: null,
+          confidenceThreshold: state.config.confidenceThreshold,
+          action,
+          availability: 'unavailable',
+          passed: action === 'pass_with_flag',
+          attempts: state.attempts,
+          adapter: null,
+          escalated: state.escalated,
+          flags: ['judge_unavailable'],
         })
       }
-
-      if (config.onLowConfidence !== 'escalate') {
-        return lowConfidenceResult(
-          response,
-          config,
-          config.onLowConfidence,
-          attempts,
-          lastAdapter,
-          escalated,
-          hadUnavailable,
-        )
+    }
+    for (const state of states) {
+      if (cacheableResult(state.result)) this.cache.set(state.cacheKey, cloneJudgeResult(state.result!))
+    }
+    if (this.auditSink !== undefined) {
+      for (const state of states) {
+        const result = state.result!
+        await this.auditSink.recordJudgeVerdict(new ClassifierJudgeAuditEntry({
+          caseId: state.request.caseId,
+          rubricId: state.config.rubricId,
+          rubricVersion: state.config.rubricVersion,
+          promptHash: createHash('sha256').update(canonicalJson(state.request.toJSON())).digest('hex'),
+          responseHash: createHash('sha256').update(canonicalJson(result)).digest('hex'),
+          result,
+        }))
       }
-      escalated = true
     }
+    return states.map((state) => state.result!)
+  }
+}
 
-    if (lastResponse !== null) {
-      return lowConfidenceResult(
-        lastResponse,
-        config,
-        config.onEscalationExhausted,
-        attempts,
-        lastAdapter,
-        escalated,
-        hadUnavailable,
-      )
+function isBatchJudgeAdapter(adapter: ClassifierJudgeAdapter): adapter is BatchJudgeAdapter {
+  return typeof (adapter as BatchJudgeAdapter).judgeBatch === 'function'
+}
+
+function classifierBatchResponseMap(
+  raw: ClassifierJudgeBatchResponse | ClassifierJudgeBatchResponseInit,
+  expectedCaseIds: Set<string>,
+): Map<string, ClassifierJudgeResponse> {
+  const batch = ClassifierJudgeBatchResponse.from(raw)
+  const responseMap = new Map<string, ClassifierJudgeResponse>()
+  for (const item of batch.results) {
+    if (!expectedCaseIds.has(item.caseId) || responseMap.has(item.caseId)) {
+      throw new Error('classifier batch response case IDs do not match requests')
     }
+    responseMap.set(item.caseId, item.response)
+  }
+  if (responseMap.size !== expectedCaseIds.size) {
+    throw new Error('classifier batch response case IDs do not match requests')
+  }
+  return responseMap
+}
 
-    const action = config.onUnavailable
-    return result({
-      label: null,
-      confidence: null,
-      confidenceThreshold: config.confidenceThreshold,
-      action,
-      availability: 'unavailable',
-      passed: action === 'pass_with_flag',
-      attempts,
-      adapter: null,
-      escalated,
-      flags: ['judge_unavailable'],
+function applyClassifierResponse(
+  state: {
+    config: ClassifierJudgeConfig
+    attempts: number
+    escalated: boolean
+    hadUnavailable: boolean
+    lastResponse: ClassifierJudgeResponse | null
+    lastAdapter: string | null
+    result: ClassifierJudgeResult | undefined
+  },
+  response: ClassifierJudgeResponse,
+  adapter: string,
+): void {
+  state.lastResponse = response
+  state.lastAdapter = adapter
+  if (response.confidence >= state.config.confidenceThreshold) {
+    state.result = result({
+      label: response.label,
+      confidence: response.confidence,
+      confidenceThreshold: state.config.confidenceThreshold,
+      action: state.escalated ? 'escalate' : response.label,
+      availability: 'available',
+      passed: response.label === 'pass',
+      attempts: state.attempts,
+      adapter,
+      escalated: state.escalated,
+      flags: state.hadUnavailable ? ['judge_unavailable'] : [],
     })
+  } else if (state.config.onLowConfidence !== 'escalate') {
+    state.result = lowConfidenceResult(
+      response,
+      state.config,
+      state.config.onLowConfidence,
+      state.attempts,
+      adapter,
+      state.escalated,
+      state.hadUnavailable,
+    )
+  } else {
+    state.escalated = true
   }
 }
 
@@ -303,6 +884,46 @@ function result(value: Omit<ClassifierJudgeResult, 'schemaVersion'>): Classifier
   return { schemaVersion: CLASSIFIER_RESULT_SCHEMA_VERSION, ...value }
 }
 
+function classifierJudgeCacheKey(
+  request: JudgeRequest,
+  config: ClassifierJudgeConfig,
+  adapters: ClassifierJudgeAdapter[],
+): string {
+  const criteriaDigest = createHash('sha256').update(config.criteria, 'utf8').digest('hex')
+  const payload = {
+    schemaVersion: CLASSIFIER_JUDGE_CACHE_KEY_SCHEMA_VERSION,
+    adapterNames: adapters.map((adapter) => adapter.name),
+    adapterModes: adapters.map((adapter) => isBatchJudgeAdapter(adapter) ? 'batch' : 'single'),
+    caseId: request.caseId,
+    templateId: request.templateId,
+    templateVersion: request.templateVersion,
+    messages: request.messages,
+    response: request.response,
+    criteria: request.criteria,
+    rubricCriteria: config.criteria,
+    rubricVersion: config.rubricVersion ?? `criteria-sha256:${criteriaDigest}`,
+    policy: {
+      confidenceThreshold: config.confidenceThreshold,
+      onLowConfidence: config.onLowConfidence,
+      onUnavailable: config.onUnavailable,
+      onEscalationExhausted: config.onEscalationExhausted,
+    },
+  }
+  return `sha256:${createHash('sha256').update(canonicalJson(payload), 'utf8').digest('hex')}`
+}
+
+function cacheableResult(value: ClassifierJudgeResult | undefined): value is ClassifierJudgeResult {
+  return value !== undefined
+    && value.availability === 'available'
+    && !value.flags.includes('judge_unavailable')
+}
+
+function cloneJudgeResult(value: ClassifierJudgeResult): ClassifierJudgeResult
+function cloneJudgeResult(value: undefined): undefined
+function cloneJudgeResult(value: ClassifierJudgeResult | undefined): ClassifierJudgeResult | undefined
+function cloneJudgeResult(value: ClassifierJudgeResult | undefined): ClassifierJudgeResult | undefined {
+  return value === undefined ? undefined : { ...value, flags: [...value.flags] }
+}
 export const CRITERIA_REQUEST_SCHEMA_VERSION = 'gavio.criteria-judge-request.v1'
 export const CRITERIA_RESPONSE_SCHEMA_VERSION = 'gavio.criteria-judge-response.v1'
 export const CRITERIA_RESULT_SCHEMA_VERSION = 'gavio.criteria-judge-result.v1'

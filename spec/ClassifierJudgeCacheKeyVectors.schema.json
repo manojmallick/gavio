@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ClassifierJudgeCacheKeyVectors.v1.json",
+  "title": "ClassifierJudgeCacheKeyVectors",
+  "description": "Shared cross-SDK fixtures for the versioned classifier judge cache key.",
+  "type": "object",
+  "required": ["schemaVersion", "input", "expectedCacheKey"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": "gavio.classifier-judge-cache-key-vectors.v1" },
+    "input": { "$ref": "ClassifierJudgeCacheKey.v1.json" },
+    "expectedCacheKey": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+  },
+  "additionalProperties": false
+}

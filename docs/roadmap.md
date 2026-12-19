@@ -92,7 +92,7 @@ the next tier only when the current one is unsure.
 | `F-EVAL-12` | Versioned rubrics with labelled calibration sets, including deliberately bad answers | A rubric that passes known-bad answers fails CI |
 | `F-EVAL-13` | Judge audit: every verdict written to the hash-chained audit record as metadata only | Verdicts verify with the existing chain verifier |
 
-**Exit gate:** published judge agreement on the calibration sets and cost per 1,000 cases by tier, generated in CI from recorded fixtures.
+**Exit gate evidence:** [recorded-fixture judge agreement and cost per 1,000 cases by tier](../benchmarks/eval-judge-evidence/latest.json), regenerated and uploaded by [the benchmarks workflow](../.github/workflows/benchmarks.yml). See the [audit wiring and evidence notes](classifier-judge-audit.md) and [fixture details](../benchmarks/eval-judge-evidence/README.md).
 
 ## v3.4: Agents
 
@@ -134,7 +134,7 @@ Replaces metadata-only adapter payloads with drop-in middleware and adds the pro
 | `F-INT-05` | Spring AI `ChatModel` decorator and Spring Boot auto-config (separate artifact) | Sample app with PII, audit and residency on |
 | `F-INT-06` | Vercel AI SDK middleware and LlamaIndex callback | Samples in `examples/integrations` |
 | `F-ADP-04` | AWS Bedrock adapter (stdlib SigV4, declared regions) | Vectors pass in three SDKs; EU region routing works |
-| `F-ADP-05` | Google Vertex AI adapter | Same |
+| `F-ADP-05` | Google Vertex AI Search / Discovery Engine adapter (pulled forward to Unreleased; see [CHANGELOG](../CHANGELOG.md)) | Vectors pass in Python, JavaScript, and Java |
 | `F-ADP-06` | Mistral (La Plateforme) adapter | Same |
 | `F-ADP-07` | vLLM / TGI adapter with self-hosted health checks | Same |
 
