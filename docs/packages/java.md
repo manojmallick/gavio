@@ -168,6 +168,20 @@ Gateway gw = Gateway.builder()
     .build();
 ```
 
+For a multi-agent task, `task_agent` creates an independent bucket for each
+resolved `rootRunId` and agent ID. One policy applies its limit separately to
+planner, coder, and other agents in each task. Leave `scopeValue` null to use
+the request's `agentId`.
+
+```java
+var taskPolicy = new BudgetPolicyV2(
+    "task-agent-total", "task_agent", null, "total", 0.05, 0.8,
+    "block", List.of(), null, Map.of());
+var taskGateway = Gateway.builder()
+    .use(BudgetPolicyControl.builder(taskPolicy).build())
+    .build();
+```
+
 ### Loop guard (F-REL-09)
 
 `LoopGuard` stops a runaway agent. It counts the provider calls of one **root run** and, before

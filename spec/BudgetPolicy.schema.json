@@ -12,11 +12,11 @@
     },
     "scopeType": {
       "type": "string",
-      "enum": ["global", "tenant", "team", "user", "feature", "agent", "session", "model", "request"]
+      "enum": ["global", "tenant", "team", "user", "feature", "agent", "task_agent", "session", "model", "request"]
     },
     "scopeValue": {
       "type": ["string", "null"],
-      "description": "Optional concrete scope value. Null means the policy applies to the request's resolved scope value."
+      "description": "Optional concrete scope value. Null means the policy applies to the request's resolved scope value. For task_agent, a non-null value overrides the agent segment for calls using this policy; the task segment is always the resolved rootRunId."
     },
     "window": {
       "type": "string",

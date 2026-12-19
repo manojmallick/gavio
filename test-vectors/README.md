@@ -47,6 +47,7 @@ offending SDK's test-vector run goes red.
 | [`inspector/cost-report.json`](./inspector/cost-report.json) | Cost Intelligence cases (F-COST-02) — run the Inspector cost-report builder over trace summaries with attribution dimensions, compare total spend, grouped spend, retry overhead, cache savings, and top-spend dimensions. |
 | [`task-record/task-record.json`](./task-record/task-record.json) | TaskRecord cases (F-AGT-01) — group explicit and parent-linked root runs, including legacy metadata gaps, standalone/running calls, retries, tool-call array and aggregate fallback parity, and mixed outcomes. |
 | [`cost-governance/budget-decisions.json`](./cost-governance/budget-decisions.json) | Cost Governance v2 cases — evaluate shared `BudgetPolicy` decisions for allow, warn, block, fallback, downgrade, and dry-run actions. |
+| [`cost-governance/budget-scopes.json`](./cost-governance/budget-scopes.json) | Cost Governance v2 scope cases (F-AGT-02) — key task-agent spend by resolved root run, agent, and policy window across explicit, parent-linked, standalone, and missing-agent calls. |
 | [`cost-governance/cost-report.json`](./cost-governance/cost-report.json) | Cost Governance v2 report cases — attach budget remaining and forecast fields to Cost Intelligence reports. |
 
 ## Case formats
@@ -193,6 +194,19 @@ node scripts/gen-ecosystem-trust-matrix.mjs --check
   "currentSpendUsd": 0.95,
   "requestCostUsd": 0.1,
   "expected": { "allowed": false, "action": "block" }
+}
+```
+
+`cost-governance/budget-scopes.json`:
+```json
+{
+  "id": "task-agent-root-run-and-agent-isolation",
+  "now": "2026-12-19T13:14:00Z",
+  "policy": { "id": "task-agent-weekly", "scopeType": "task_agent", "window": "weekly" },
+  "calls": [
+    { "traceId": "trace-root", "agentId": "planner", "metadata": { "runId": "run-42" }, "expectedScope": "task_agent:run-42:planner|2026-W51" },
+    { "traceId": "trace-coder", "agentId": "coder", "parentTraceId": "trace-root", "expectedScope": "task_agent:run-42:coder|2026-W51" }
+  ]
 }
 ```
 

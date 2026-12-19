@@ -369,6 +369,23 @@ const gw = new Gateway({ devMode: true })
   .use(budgetPolicyControl({ policy, estimatedRequestCostUsd: 0.02 }))
 ```
 
+For a multi-agent task, `scopeType: 'task_agent'` creates an independent
+bucket for each resolved `rootRunId` and agent ID. One policy applies its
+limit separately to planner, coder, and other agents in each task. Omit
+`scopeValue` to use the request's `agentId`.
+
+```typescript
+const taskPolicy: BudgetPolicy = {
+  id: 'task-agent-total',
+  scopeType: 'task_agent',
+  window: 'total',
+  limitUsd: 0.05,
+  hardLimitAction: 'block',
+}
+const taskGateway = new Gateway({ devMode: true })
+  .use(budgetPolicyControl({ policy: taskPolicy }))
+```
+
 ## Runtime export
 
 Runtime export (v1.1.0, `F-EXP-01`) writes the Inspector event envelope as

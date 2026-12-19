@@ -12,6 +12,10 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 ## [Unreleased]
 
 ### Added
+- **Per-agent task budgets (F-AGT-02).** Cost Governance v2 adds the
+  `task_agent` scope, which keys spend by resolved root run, agent, and policy
+  window. Shared vectors cover explicit run IDs, trace ancestry, standalone
+  calls, and all SDKs.
 - **Google Vertex AI Search / Discovery Engine provider (F-ADP-05).** Adds answer
   and enterprise-search modes, citation/source grounding metadata, a default
   `discovery_engine` model label, and shared request/response vectors across

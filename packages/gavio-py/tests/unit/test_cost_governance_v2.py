@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 
 from gavio import Gateway
 from gavio.cli import main as cli_main
+from gavio.context import InterceptorContext
 from gavio.exceptions import BudgetExceededError
 from gavio.interceptors.governance import (
     BudgetPolicy,
@@ -14,8 +16,11 @@ from gavio.interceptors.governance import (
     InMemoryBudgetStore,
     build_cost_governance_report,
     evaluate_budget,
+    resolve_policy_scope,
 )
 from gavio.providers.mock import MockProvider
+from gavio.request import GavioRequest
+from gavio.root_run import RootRunResolver
 
 _VECTORS = Path(__file__).resolve().parents[4] / "test-vectors" / "cost-governance"
 
@@ -38,6 +43,80 @@ def test_budget_decision_vectors(case: dict) -> None:
         assert decision.get(key) == value
     assert decision["policyId"] == case["policy"]["id"]
     assert decision["scope"] == case["scope"]
+
+
+@pytest.mark.parametrize("case", _load("budget-scopes.json"), ids=lambda c: c["id"])
+def test_budget_scope_vectors(case: dict) -> None:
+    policy = BudgetPolicy.from_dict(case["policy"])
+    now = datetime.fromisoformat(case["now"].replace("Z", "+00:00"))
+    resolver = RootRunResolver()
+
+    for call in case["calls"]:
+        request = GavioRequest(
+            messages=[{"role": "user", "content": "scope vector"}],
+            model="mock",
+            provider="mock",
+            trace_id=call["traceId"],
+            agent_id=call.get("agentId"),
+            parent_trace_id=call.get("parentTraceId"),
+            metadata=call.get("metadata", {}),
+        )
+        root_run_id = resolver.resolve(
+            request.trace_id, request.parent_trace_id, request.metadata
+        )
+        ctx = None
+        if not call.get("withoutContext", False):
+            ctx = InterceptorContext(
+                trace_id=request.trace_id,
+                root_run_id=root_run_id,
+                agent_id=request.agent_id,
+                parent_trace_id=request.parent_trace_id,
+            )
+        assert resolve_policy_scope(policy, request, ctx, now=now) == call["expectedScope"]
+
+
+def test_task_agent_budget_isolation() -> None:
+    policy = BudgetPolicy(
+        id="task-agent-total",
+        scope_type="task_agent",
+        window="total",
+        limit_usd=0.2,
+        hard_limit_action="block",
+    )
+    store = InMemoryBudgetStore()
+
+    def scope(run_id: str, agent_id: str) -> str:
+        request = GavioRequest(
+            messages=[{"role": "user", "content": "budget isolation"}],
+            model="mock",
+            provider="mock",
+            trace_id=f"trace-{run_id}-{agent_id}",
+            agent_id=agent_id,
+            metadata={"runId": run_id},
+        )
+        ctx = InterceptorContext(
+            trace_id=request.trace_id, root_run_id=run_id, agent_id=agent_id
+        )
+        return resolve_policy_scope(policy, request, ctx)
+
+    planner = scope("task-1", "planner")
+    coder = scope("task-1", "coder")
+    planner_next_task = scope("task-2", "planner")
+    store.add(planner, 0.08)
+    store.add(planner, 0.08)
+
+    assert evaluate_budget(
+        policy, scope=planner, current_spend_usd=store.get(planner), request_cost_usd=0.05
+    ).action == "block"
+    assert evaluate_budget(
+        policy, scope=coder, current_spend_usd=store.get(coder), request_cost_usd=0.05
+    ).action == "allow"
+    assert evaluate_budget(
+        policy,
+        scope=planner_next_task,
+        current_spend_usd=store.get(planner_next_task),
+        request_cost_usd=0.05,
+    ).action == "allow"
 
 
 @pytest.mark.parametrize("case", _load("cost-report.json"), ids=lambda c: c["id"])

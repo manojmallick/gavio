@@ -294,6 +294,22 @@ policy = BudgetPolicy(
 gw = Gateway.builder().use(BudgetPolicyControl(policy, estimated_request_cost_usd=0.02))
 ```
 
+For a multi-agent task, `scope_type="task_agent"` creates an independent
+bucket for each resolved `rootRunId` and agent ID. A single policy applies its
+limit separately to planner, coder, and other agents in each task. Omit
+`scope_value` to use the request's `agent_id`.
+
+```python
+task_policy = BudgetPolicy(
+    id="task-agent-total",
+    scope_type="task_agent",
+    window="total",
+    limit_usd=0.05,
+    hard_limit_action="block",
+)
+gw = Gateway.builder().use(BudgetPolicyControl(task_policy)).build()
+```
+
 ```bash
 gavio cost report --audit audit.jsonl --group-by tenant --budget-policy budgets.json --pretty
 ```

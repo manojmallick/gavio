@@ -239,7 +239,7 @@
     },
     {
       "id": "31",
-      "title": "TaskRecord aggregation",
+      "title": "Task records and per-agent task budgets",
       "needsKey": "no",
       "python": { "path": "examples/python/31-task-record" },
       "javascript": { "path": "examples/javascript/31-task-record" },

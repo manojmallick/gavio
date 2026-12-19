@@ -577,6 +577,28 @@ BudgetPolicyControl(
 )
 ```
 
+For agent workflows, `scope_type="task_agent"` keeps a separate budget bucket
+for each resolved root task and agent. The root ID comes from the same resolver
+used by TaskRecord: `metadata.runId`, the parent trace chain, or the standalone
+request's trace ID. Calls by the same agent in one task accumulate, while other
+agents and other tasks use separate buckets. Leave `scope_value` unset to use
+each request's agent ID; a concrete value overrides the agent segment for all
+calls using that policy. The task and agent segments use UTF-8 RFC 3986
+percent-encoding, so IDs containing separators cannot collide.
+
+```python
+task_policy = BudgetPolicy(
+    id="task-agent-total",
+    scope_type="task_agent",
+    window="total",
+    limit_usd=0.05,
+    hard_limit_action="block",
+)
+gateway = Gateway.builder().use(
+    BudgetPolicyControl(task_policy, estimated_request_cost_usd=0.02)
+).build()
+```
+
 #### Cost-optimiser routing (`F-GOV-06`)
 
 `CostRouter` reroutes a request to a cheaper `simple_model` when a pluggable

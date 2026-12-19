@@ -10,11 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Protocol
+from urllib.parse import quote
 
 from ...context import InterceptorContext
 from ...exceptions import BudgetExceededError
 from ...request import GavioRequest
 from ...response import GavioResponse
+from ...root_run import explicit_run_id
 from ..base import Interceptor
 
 _SCOPE_STATE = "budget_v2:scope"
@@ -321,9 +323,34 @@ def resolve_policy_scope(
 ) -> str:
     """Resolve policy scope and window into a stable spend key."""
 
-    value = policy.scope_value or _request_scope_value(policy.scope_type, request, ctx)
-    prefix = "global" if policy.scope_type == "global" else f"{policy.scope_type}:{value}"
+    if policy.scope_type == "task_agent":
+        root_run_id = _resolve_task_run_id(request, ctx)
+        agent_id = (
+            policy.scope_value
+            if policy.scope_value is not None
+            else _request_scope_value("agent", request, ctx)
+        )
+        prefix = (
+            f"task_agent:{_encode_scope_component(root_run_id)}:"
+            f"{_encode_scope_component(agent_id)}"
+        )
+    else:
+        value = policy.scope_value or _request_scope_value(policy.scope_type, request, ctx)
+        prefix = "global" if policy.scope_type == "global" else f"{policy.scope_type}:{value}"
     return f"{prefix}|{window_bucket(policy.window, now=now)}"
+
+
+def _resolve_task_run_id(
+    request: GavioRequest, ctx: InterceptorContext | None
+) -> str:
+    if ctx is not None and ctx.root_run_id:
+        return ctx.root_run_id
+    return explicit_run_id(request.metadata) or request.parent_trace_id or request.trace_id
+
+
+def _encode_scope_component(value: str) -> str:
+    """Percent-encode a scope component using RFC 3986 unreserved characters."""
+    return quote(value, safe="-_.~")
 
 
 def window_bucket(window: str, *, now: datetime | None = None) -> str:

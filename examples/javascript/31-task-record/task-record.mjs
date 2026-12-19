@@ -1,30 +1,58 @@
 // Show content-free task totals for an orchestrator and its worker calls.
 
-import { Gateway } from 'gavio'
+import { BudgetExceededError, Gateway, PricingProvider } from 'gavio'
 import { buildTaskRecords } from 'gavio/inspector'
+import { InMemoryBudgetStore, budgetPolicyControl } from 'gavio/interceptors/governance'
 
-const gateway = new Gateway({ devMode: true, inspect: true })
-const runId = 'demo-task-31'
-const sessionId = 'demo-session-31'
+const runId = 'demo-task-agent-budget'
+const sessionId = 'demo-session-agent-budget'
+const policy = {
+  id: 'per-agent-task-total',
+  scopeType: 'task_agent',
+  window: 'total',
+  limitUsd: 0.03,
+  hardLimitAction: 'block',
+}
+const store = new InMemoryBudgetStore()
+const pricing = new PricingProvider({ mock: [10, 0] })
+const gateway = new Gateway({ devMode: true, inspect: true, model: 'mock', pricing })
+  .use(budgetPolicyControl({ policy, store, estimatedRequestCostUsd: 0.02 }))
 
 const root = await gateway.complete({
-  messages: [{ role: 'user', content: 'Plan a short market research task.' }],
+  messages: [{ role: 'user', content: 'Plan' }],
   agentId: 'planner',
   sessionId,
   metadata: { runId },
 })
-for (const [agentId, content] of [
-  ['researcher', 'Find three public market signals.'],
-  ['writer', 'Summarize the research signals.'],
-]) {
+await gateway.complete({
+  messages: [{ role: 'user', content: 'Code' }],
+  agentId: 'coder',
+  parentTraceId: root.traceId,
+  sessionId,
+  metadata: { runId },
+})
+await gateway.complete({
+  messages: [{ role: 'user', content: 'Review' }],
+  agentId: 'planner',
+  parentTraceId: root.traceId,
+  sessionId,
+  metadata: { runId },
+})
+try {
   await gateway.complete({
-    messages: [{ role: 'user', content }],
-    agentId,
+    messages: [{ role: 'user', content: 'Finalize' }],
+    agentId: 'planner',
     parentTraceId: root.traceId,
     sessionId,
     metadata: { runId },
   })
+} catch (error) {
+  if (!(error instanceof BudgetExceededError)) throw error
+  console.log(`Planner's task budget blocked the final call: ${error.message}`)
 }
+
+console.log(`Planner spend: $${store.get(`task_agent:${runId}:planner|total`).toFixed(4)}`)
+console.log(`Coder spend: $${store.get(`task_agent:${runId}:coder|total`).toFixed(4)}`)
 
 const task = buildTaskRecords(gateway.inspector.buffer.list())[0]
 console.log(JSON.stringify(task, null, 2))

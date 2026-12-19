@@ -1,0 +1,134 @@
+{
+  "cases": [
+    {
+      "id": "task-agent-root-run-and-agent-isolation",
+      "policy": {
+        "id": "task-agent-weekly",
+        "scopeType": "task_agent",
+        "window": "weekly",
+        "limitUsd": 1.0,
+        "hardLimitAction": "block"
+      },
+      "now": "2026-12-19T13:14:00Z",
+      "calls": [
+        {
+          "traceId": "trace-root",
+          "agentId": "planner",
+          "metadata": { "runId": "run:alpha|β" },
+          "withoutContext": true,
+          "expectedScope": "task_agent:run%3Aalpha%7C%CE%B2:planner|2026-W51"
+        },
+        {
+          "traceId": "trace-coder",
+          "agentId": "coder",
+          "parentTraceId": "trace-root",
+          "expectedScope": "task_agent:run%3Aalpha%7C%CE%B2:coder|2026-W51"
+        },
+        {
+          "traceId": "trace-planner-follow-up",
+          "agentId": "planner",
+          "parentTraceId": "trace-coder",
+          "expectedScope": "task_agent:run%3Aalpha%7C%CE%B2:planner|2026-W51"
+        },
+        {
+          "traceId": "trace-unknown-agent",
+          "parentTraceId": "trace-root",
+          "expectedScope": "task_agent:run%3Aalpha%7C%CE%B2:unknown|2026-W51"
+        },
+        {
+          "traceId": "trace-independent",
+          "agentId": "planner",
+          "expectedScope": "task_agent:trace-independent:planner|2026-W51"
+        },
+        {
+          "traceId": "trace-external-parent",
+          "agentId": "coder",
+          "parentTraceId": "upstream-root",
+          "withoutContext": true,
+          "expectedScope": "task_agent:upstream-root:coder|2026-W51"
+        }
+      ]
+    },
+    {
+      "id": "task-agent-daily-window-and-scope-value",
+      "policy": {
+        "id": "planner-daily",
+        "scopeType": "task_agent",
+        "scopeValue": "planner",
+        "window": "daily",
+        "limitUsd": 1.0,
+        "hardLimitAction": "block"
+      },
+      "now": "2026-12-19T13:14:00Z",
+      "calls": [
+        {
+          "traceId": "trace-daily",
+          "agentId": "coder",
+          "metadata": { "runId": "daily-run" },
+          "withoutContext": true,
+          "expectedScope": "task_agent:daily-run:planner|2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "task-agent-monthly-window",
+      "policy": {
+        "id": "task-agent-monthly",
+        "scopeType": "task_agent",
+        "window": "monthly",
+        "limitUsd": 1.0,
+        "hardLimitAction": "block"
+      },
+      "now": "2026-12-19T13:14:00Z",
+      "calls": [
+        {
+          "traceId": "trace-monthly",
+          "agentId": "planner",
+          "metadata": { "runId": "monthly-run" },
+          "withoutContext": true,
+          "expectedScope": "task_agent:monthly-run:planner|2026-12"
+        }
+      ]
+    },
+    {
+      "id": "task-agent-total-window",
+      "policy": {
+        "id": "task-agent-total",
+        "scopeType": "task_agent",
+        "window": "total",
+        "limitUsd": 1.0,
+        "hardLimitAction": "block"
+      },
+      "now": "2026-12-19T13:14:00Z",
+      "calls": [
+        {
+          "traceId": "trace-total",
+          "agentId": "coder",
+          "metadata": { "runId": "total-run" },
+          "withoutContext": true,
+          "expectedScope": "task_agent:total-run:coder|total"
+        }
+      ]
+    },
+    {
+      "id": "legacy-agent-key-is-unchanged",
+      "policy": {
+        "id": "legacy-agent-monthly",
+        "scopeType": "agent",
+        "window": "monthly",
+        "limitUsd": 1.0,
+        "hardLimitAction": "block"
+      },
+      "now": "2026-12-19T13:14:00Z",
+      "calls": [
+        {
+          "traceId": "trace-legacy",
+          "agentId": "planner",
+          "metadata": { "runId": "ignored-by-agent-scope" },
+          "withoutContext": true,
+          "expectedScope": "agent:planner|2026-12"
+        }
+      ]
+    }
+  ]
+}
