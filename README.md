@@ -281,6 +281,7 @@ compared side by side.
 | 25 | Platform Workflow Release — unified prompt/eval/policy/trust/runtime-profile release artifact | [py](./examples/python/25-platform-workflow-release/) | [js](./examples/javascript/25-platform-workflow-release/) | [java](./examples/java/25-platform-workflow-release/) | no |
 | 26 | Loop Guard — stop a runaway agent at 25 steps or a cost cap | [py](./examples/python/26-loop-guard/) | [js](./examples/javascript/26-loop-guard/) | [java](./examples/java/26-loop-guard/) | no |
 | 28 | Classifier Judge + Fallback — rubric-based classification, fallback, and metadata-only audit evidence | [py](./examples/python/28-classifier-judge/) | [js](./examples/javascript/28-classifier-judge/) | [java](./examples/java/28-classifier-judge/) | no |
+| 29 | Criteria Judge + Rubric Results — per-criterion verdicts, reasons, and fallback | [py](./examples/python/29-criteria-judge/) | [js](./examples/javascript/29-criteria-judge/) | [java](./examples/java/29-criteria-judge/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. All other examples run with

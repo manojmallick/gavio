@@ -20,6 +20,7 @@ import {
 } from './index.js'
 import type {
   ClassifierJudge,
+  CriteriaJudge,
   EvalCaseInit,
   EvalReport,
   PromptEvalLink,
@@ -54,6 +55,7 @@ export interface RunEvalFileOptions {
   baselinePath?: string | null
   maxRegression?: number
   judge?: ClassifierJudge
+  criteriaJudge?: CriteriaJudge
 }
 
 export class EvalRunResult {
@@ -118,7 +120,10 @@ export async function runEvalFile(
   const report = await suite.run(
     registry,
     (_prompt, testCase) => outputs.get(testCase.id) as string,
-    options.judge === undefined ? {} : { judge: options.judge },
+    {
+      ...(options.judge === undefined ? {} : { judge: options.judge }),
+      ...(options.criteriaJudge === undefined ? {} : { criteriaJudge: options.criteriaJudge }),
+    },
   )
   const baselineScore =
     options.baselinePath === undefined || options.baselinePath === null

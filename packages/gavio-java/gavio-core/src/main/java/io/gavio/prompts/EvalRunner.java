@@ -34,18 +34,28 @@ public final class EvalRunner {
             Double failUnder,
             Path baselinePath,
             double maxRegression,
-            ClassifierJudge judge) {
+            ClassifierJudge judge,
+            CriteriaJudge criteriaJudge) {
 
         public Options {
             templatePaths = List.copyOf(templatePaths == null ? List.of() : templatePaths);
         }
 
         public Options(List<Path> templatePaths, Double failUnder, Path baselinePath, double maxRegression) {
-            this(templatePaths, failUnder, baselinePath, maxRegression, null);
+            this(templatePaths, failUnder, baselinePath, maxRegression, null, null);
+        }
+
+        public Options(
+                List<Path> templatePaths,
+                Double failUnder,
+                Path baselinePath,
+                double maxRegression,
+                ClassifierJudge judge) {
+            this(templatePaths, failUnder, baselinePath, maxRegression, judge, null);
         }
 
         public static Options defaults() {
-            return new Options(List.of(), null, null, 0.0, null);
+            return new Options(List.of(), null, null, 0.0, null, null);
         }
     }
 
@@ -65,13 +75,16 @@ public final class EvalRunner {
         PromptRegistry registry = new PromptRegistry(parsed);
         EvalSuite suite = EvalSuite.fromMap(normalizeSuite(suitePayload(payload)));
         Map<String, String> outputs = outputMap(payload, suite);
-        EvalReport report = options.judge() == null
-                ? suite.run(registry, (prompt, testCase) -> outputs.get(testCase.id()))
-                : suite.runAsync(
+        boolean hasJudgeCases = suite.cases().stream()
+                .anyMatch(testCase -> testCase.judge() != null || testCase.criteriaJudge() != null);
+        EvalReport report = hasJudgeCases
+                ? suite.runAsync(
                                 registry,
                                 (prompt, testCase) -> outputs.get(testCase.id()),
-                                options.judge())
-                        .join();
+                                options.judge(),
+                                options.criteriaJudge())
+                        .join()
+                : suite.run(registry, (prompt, testCase) -> outputs.get(testCase.id()));
         Double baselineScore = options.baselinePath() == null ? null : loadBaselineScore(options.baselinePath());
         EvalGate gate = evaluateGate(report, options.failUnder(), baselineScore, options.maxRegression());
         List<PromptEvalLink> links = workflowLinks(payload, templates, suite.id());

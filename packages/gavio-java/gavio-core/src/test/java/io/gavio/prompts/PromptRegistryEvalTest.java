@@ -142,6 +142,103 @@ class PromptRegistryEvalTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void criteriaJudgeRunsSharedCoverageFallbackAndPrivacyVectors() throws Exception {
+        Map<String, Object> vectors = loadCriteriaJudgeVector();
+        Map<String, Object> rawRequest = (Map<String, Object>) vectors.get("request");
+        Map<String, Object> configMap = Map.of("type", "criteria", "criteria", rawRequest.get("criteria"));
+        CriteriaJudgeConfig config = CriteriaJudgeConfig.fromMap(configMap);
+        CriteriaJudgeRequest request = new CriteriaJudgeRequest(
+                (String) rawRequest.get("caseId"),
+                (String) rawRequest.get("templateId"),
+                (String) rawRequest.get("templateVersion"),
+                messages(rawRequest.get("messages")),
+                config.criteria(),
+                (String) rawRequest.get("response"));
+        assertEquals(CriteriaJudgeRequest.SCHEMA_VERSION, request.toMap().get("schemaVersion"));
+
+        for (Map<String, Object> vector : (List<Map<String, Object>>) vectors.get("cases")) {
+            List<CriteriaJudgeAdapter> adapters = new ArrayList<>();
+            for (Map<String, Object> step : (List<Map<String, Object>>) vector.get("adapterResults")) {
+                adapters.add(criteriaVectorAdapter(step));
+            }
+            CriteriaJudge judge = new CriteriaJudge(adapters);
+            if (vector.containsKey("expectedError")) {
+                RuntimeException error = assertThrows(RuntimeException.class, () -> judge.evaluate(request, config).join());
+                assertTrue(error.getCause().getMessage().contains((String) vector.get("expectedError")));
+                continue;
+            }
+
+            Map<String, Object> result = judge.evaluate(request, config).join().toMap();
+            assertEquals(Json.write(vector.get("expected")), Json.write(result));
+            String serialized = Json.write(result);
+            assertFalse(serialized.contains((String) rawRequest.get("response")));
+            assertFalse(serialized.contains((String) ((Map<String, Object>) ((List<Object>) rawRequest.get("messages")).get(0)).get("content")));
+            for (Map<String, Object> criterion : (List<Map<String, Object>>) rawRequest.get("criteria")) {
+                assertFalse(serialized.contains((String) criterion.get("text")));
+            }
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void criteriaJudgeScoresEachCriterionInEvalSuiteAndFileRunner() throws Exception {
+        Map<String, Object> vectors = loadVector();
+        List<Map<String, Object>> templateVectors = (List<Map<String, Object>>) vectors.get("templates");
+        PromptRegistry registry = new PromptRegistry();
+        for (Map<String, Object> template : templateVectors) {
+            registry.register(PromptTemplate.fromMap(template));
+        }
+        Map<String, Object> rawRequest = (Map<String, Object>) loadCriteriaJudgeVector().get("request");
+        Map<String, Object> configMap = Map.of("type", "criteria", "criteria", rawRequest.get("criteria"));
+        Map<String, Object> caseMap = new java.util.LinkedHashMap<>();
+        caseMap.put("id", "criteria-case");
+        caseMap.put("templateId", templateVectors.get(0).get("id"));
+        caseMap.put("templateVersion", templateVectors.get(0).get("version"));
+        caseMap.put("variables", templateVectors.get(0).get("variables"));
+        caseMap.put("assertions", List.of());
+        caseMap.put("judge", configMap);
+        CriteriaJudgeAdapter mixed = new CriteriaJudgeAdapter() {
+            @Override
+            public String name() {
+                return "mixed";
+            }
+
+            @Override
+            public CompletableFuture<CriteriaJudgeResponse> judge(CriteriaJudgeRequest request) {
+                return CompletableFuture.completedFuture(new CriteriaJudgeResponse(List.of(
+                        new CriteriaJudgeVerdict("refund-policy", "pass", "Explains the outcome."),
+                        new CriteriaJudgeVerdict("next-step", "fail", "No next step is offered."))));
+            }
+        };
+        String output = (String) rawRequest.get("response");
+        CriteriaJudge criteriaJudge = new CriteriaJudge(List.of(mixed));
+        EvalSuite suite = EvalSuite.fromMap(Map.of("id", "criteria", "cases", List.of(caseMap)));
+        EvalReport report = suite.runAsync(registry, (_prompt, _case) -> output, null, criteriaJudge).join();
+        assertFalse(report.cases().get(0).passed());
+        assertEquals(0.5, report.cases().get(0).score(), 1e-9);
+        String serialized = Json.write(report.toMap());
+        assertFalse(serialized.contains(output));
+        for (Map<String, Object> criterion : (List<Map<String, Object>>) rawRequest.get("criteria")) {
+            assertFalse(serialized.contains((String) criterion.get("text")));
+        }
+
+        Map<String, Object> fileCase = new java.util.LinkedHashMap<>(caseMap);
+        fileCase.put("mockOutput", output);
+        Path suitePath = Files.createTempFile("gavio-criteria-eval", ".json");
+        Files.writeString(suitePath, Json.write(Map.of(
+                "id", "criteria-file",
+                "templates", List.of(templateVectors.get(0)),
+                "cases", List.of(fileCase))));
+        EvalRunResult fileResult = EvalRunner.run(
+                suitePath,
+                new EvalRunner.Options(List.of(), null, null, 0.0, null, criteriaJudge));
+        assertFalse(fileResult.report().cases().get(0).passed());
+        assertEquals(0.5, fileResult.report().cases().get(0).score(), 1e-9);
+        assertFalse(Json.write(fileResult.toMap()).contains(output));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void evalSuiteOnlyInvokesClassifierForOptedInCases() throws Exception {
         Map<String, Object> vectors = loadVector();
         List<Map<String, Object>> templateVectors = (List<Map<String, Object>>) vectors.get("templates");
@@ -406,6 +503,10 @@ class PromptRegistryEvalTest {
         return Json.parseObject(Files.readString(repoRoot().resolve("test-vectors/prompts/classifier-judge.json")));
     }
 
+    private static Map<String, Object> loadCriteriaJudgeVector() throws Exception {
+        return Json.parseObject(Files.readString(repoRoot().resolve("test-vectors/prompts/criteria-judge.json")));
+    }
+
     @SuppressWarnings("unchecked")
     private static JudgeAdapter vectorAdapter(Map<String, Object> step) {
         return new JudgeAdapter() {
@@ -421,6 +522,25 @@ class PromptRegistryEvalTest {
                 }
                 return CompletableFuture.completedFuture(
                         ClassifierJudgeResponse.fromMap((Map<String, Object>) step.get("response")));
+            }
+        };
+    }
+
+    @SuppressWarnings("unchecked")
+    private static CriteriaJudgeAdapter criteriaVectorAdapter(Map<String, Object> step) {
+        return new CriteriaJudgeAdapter() {
+            @Override
+            public String name() {
+                return (String) step.get("name");
+            }
+
+            @Override
+            public CompletableFuture<CriteriaJudgeResponse> judge(CriteriaJudgeRequest request) {
+                if (Boolean.TRUE.equals(step.get("unavailable"))) {
+                    return CompletableFuture.failedFuture(new JudgeUnavailableException("fixture unavailable"));
+                }
+                return CompletableFuture.completedFuture(
+                        CriteriaJudgeResponse.fromMap((Map<String, Object>) step.get("response")));
             }
         };
     }

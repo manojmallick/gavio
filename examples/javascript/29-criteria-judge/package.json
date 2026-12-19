@@ -1,0 +1,7 @@
+{
+  "name": "gavio-example-criteria-judge",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node criteria-judge.mjs" },
+  "dependencies": { "gavio": "file:../../../packages/gavio-js" }
+}

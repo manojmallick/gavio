@@ -6,8 +6,21 @@ import { readFileSync } from 'node:fs'
 import { GavioRequest } from '../request.js'
 import { PromptLineage, Provider } from '../types.js'
 import type { Message, PromptLineageInit, Provider as ProviderType } from '../types.js'
-import { ClassifierJudge, ClassifierJudgeConfig, JudgeRequest } from './judge.js'
-import type { ClassifierJudgeConfigInit, ClassifierJudgeResult } from './judge.js'
+import {
+  ClassifierJudge,
+  ClassifierJudgeConfig,
+  CriteriaJudge,
+  CriteriaJudgeConfig,
+  CriteriaJudgeRequest,
+  JudgeRequest,
+} from './judge.js'
+import type {
+  ClassifierJudgeConfigInit,
+  ClassifierJudgeResult,
+  CriteriaJudgeConfigInit,
+  CriteriaJudgeResult,
+  CriteriaJudgeRequestInit,
+} from './judge.js'
 
 const PLACEHOLDER = /{{\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*}}/g
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
@@ -319,7 +332,7 @@ export interface EvalCaseInit {
   assertions: EvalAssertionInit[]
   metadata?: Record<string, unknown>
   triage?: EvalFailureTriageInit | null
-  judge?: ClassifierJudgeConfigInit | null
+  judge?: ClassifierJudgeConfigInit | CriteriaJudgeConfigInit | null
 }
 
 export interface EvalFailureTriageInit {
@@ -348,7 +361,7 @@ export class EvalCase {
   readonly assertions: EvalAssertion[]
   readonly metadata: Record<string, unknown>
   readonly triage: EvalFailureTriage | null
-  readonly judge: ClassifierJudgeConfig | null
+  readonly judge: ClassifierJudgeConfig | CriteriaJudgeConfig | null
 
   constructor(init: EvalCaseInit) {
     this.id = init.id
@@ -359,7 +372,11 @@ export class EvalCase {
     this.metadata = sanitizeWorkflowMetadata(init.metadata ?? {})
     const triage = init.triage ?? (isRecord(init.metadata?.triage) ? init.metadata.triage : null)
     this.triage = triage === null ? null : normalizeTriage(triage as EvalFailureTriageInit)
-    this.judge = init.judge == null ? null : new ClassifierJudgeConfig(init.judge)
+    this.judge = init.judge == null
+      ? null
+      : init.judge.type === 'criteria'
+        ? new CriteriaJudgeConfig(init.judge)
+        : new ClassifierJudgeConfig(init.judge)
   }
 }
 
@@ -374,6 +391,7 @@ export interface EvalCaseResult {
   lineage: PromptLineageInit
   triage?: EvalFailureTriage
   judge?: ClassifierJudgeResult
+  criteriaJudge?: CriteriaJudgeResult
 }
 
 export interface EvalReport {
@@ -402,7 +420,7 @@ export class EvalSuite {
   async run(
     registry: PromptRegistry,
     complete: CompletionFn,
-    options: { judge?: ClassifierJudge } = {},
+    options: { judge?: ClassifierJudge; criteriaJudge?: CriteriaJudge } = {},
   ): Promise<EvalReport> {
     const prepared: Array<{
       testCase: EvalCase
@@ -410,6 +428,7 @@ export class EvalSuite {
       output: string
       assertions: EvalAssertionResult[]
       judgeIndex?: number
+      criteriaJudgeResult?: CriteriaJudgeResult
     }> = []
     const requests: JudgeRequest[] = []
     const configs: ClassifierJudgeConfig[] = []
@@ -419,16 +438,29 @@ export class EvalSuite {
       const assertions = testCase.assertions.map((assertion) => assertion.check(output))
       const preparedCase: (typeof prepared)[number] = { testCase, prompt, output, assertions }
       if (testCase.judge !== null) {
-        preparedCase.judgeIndex = requests.length
-        requests.push(new JudgeRequest({
-          caseId: testCase.id,
-          templateId: testCase.templateId,
-          templateVersion: prompt.lineage.templateVersion ?? '',
-          messages: prompt.messages,
-          criteria: testCase.judge.criteria,
-          response: output,
-        }))
-        configs.push(testCase.judge)
+        if (testCase.judge instanceof CriteriaJudgeConfig) {
+          const request = new CriteriaJudgeRequest({
+            caseId: testCase.id,
+            templateId: testCase.templateId,
+            templateVersion: prompt.lineage.templateVersion ?? '',
+            messages: prompt.messages,
+            criteria: testCase.judge.criteria,
+            response: output,
+          })
+          preparedCase.criteriaJudgeResult = await (options.criteriaJudge ?? new CriteriaJudge())
+            .evaluate(request, testCase.judge)
+        } else {
+          preparedCase.judgeIndex = requests.length
+          requests.push(new JudgeRequest({
+            caseId: testCase.id,
+            templateId: testCase.templateId,
+            templateVersion: prompt.lineage.templateVersion ?? '',
+            messages: prompt.messages,
+            criteria: testCase.judge.criteria,
+            response: output,
+          }))
+          configs.push(testCase.judge)
+        }
       }
       prepared.push(preparedCase)
     }
@@ -441,11 +473,17 @@ export class EvalSuite {
       const judgeResult = item.judgeIndex === undefined ? undefined : judgeResults[item.judgeIndex]
       const { testCase, prompt, output, assertions } = item
       const passedAssertions = assertions.filter((assertion) => assertion.passed).length
-      const passed = assertions.every((assertion) => assertion.passed) && (judgeResult?.passed ?? true)
-      const checkCount = assertions.length + (judgeResult === undefined ? 0 : 1)
+      const criteriaJudgeResult = item.criteriaJudgeResult
+      const passedCriteria = criteriaJudgeResult?.results.filter((result) => result.passed).length ?? 0
+      const passed = assertions.every((assertion) => assertion.passed)
+        && (judgeResult?.passed ?? true)
+        && (criteriaJudgeResult?.passed ?? true)
+      const checkCount = assertions.length
+        + (criteriaJudgeResult?.results.length ?? 0)
+        + (judgeResult === undefined ? 0 : 1)
       const score = checkCount === 0
         ? 0
-        : round8((passedAssertions + (judgeResult?.passed ? 1 : 0)) / checkCount)
+        : round8((passedAssertions + passedCriteria + (judgeResult?.passed ? 1 : 0)) / checkCount)
       const result: EvalCaseResult = {
         id: testCase.id,
         templateId: testCase.templateId,
@@ -458,6 +496,7 @@ export class EvalSuite {
       }
       if (!passed && testCase.triage !== null) result.triage = testCase.triage
       if (judgeResult !== undefined) result.judge = judgeResult
+      if (criteriaJudgeResult !== undefined) result.criteriaJudge = criteriaJudgeResult
       cases.push(result)
     }
     const passedCases = cases.filter((testCase) => testCase.passed).length
@@ -557,6 +596,9 @@ export {
   ClassifierJudgeBatchResponse,
   ClassifierJudgeBatchResult,
   ClassifierJudgeConfig,
+  CriteriaJudge,
+  CriteriaJudgeConfig,
+  CriteriaJudgeRequest,
   ClassifierRubric,
   ClassifierRubricCalibrationCase,
   ClassifierRubricCalibrationCaseResult,
@@ -573,7 +615,12 @@ export {
   CLASSIFIER_REQUEST_SCHEMA_VERSION,
   CLASSIFIER_RESPONSE_SCHEMA_VERSION,
   CLASSIFIER_RESULT_SCHEMA_VERSION,
+  CRITERIA_REQUEST_SCHEMA_VERSION,
+  CRITERIA_RESPONSE_SCHEMA_VERSION,
+  CRITERIA_RESULT_SCHEMA_VERSION,
   ClassifierJudgeResponse,
+  CriteriaJudgeResponse,
+  CriteriaJudgeVerdict,
   JudgeUnavailableError,
 } from './judge.js'
 export type {
@@ -591,11 +638,23 @@ export type {
   ClassifierRubricCalibrationCaseResultInit,
   ClassifierRubricCalibrationReportInit,
   ClassifierRubricCalibrationSetInit,
+  CriteriaJudgeAdapter,
+  CriteriaJudgeCriterionInit,
+  CriteriaJudgeOutcomeInit,
+  CriteriaJudgeResponseInit,
+  CriteriaJudgeResult,
+  CriteriaJudgeVerdictInit,
+  CriteriaVerdictValue,
   ClassifierJudgeResponseInit,
   JudgeAdapter,
   JudgeRequestInit,
 } from './judge.js'
-export type { ClassifierJudgeConfigInit, ClassifierJudgeResult }
+export type {
+  ClassifierJudgeConfigInit,
+  ClassifierJudgeResult,
+  CriteriaJudgeConfigInit,
+  CriteriaJudgeRequestInit,
+}
 
 export function evaluatePromptVersionGate(report: EvalReport, link: PromptEvalLink | PromptEvalLinkInit): PromptVersionGate {
   const parsed = 'promptId' in link && 'promptVersion' in link && 'suiteId' in link

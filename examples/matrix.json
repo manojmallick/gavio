@@ -220,6 +220,14 @@
       "python": { "path": "examples/python/28-classifier-judge" },
       "javascript": { "path": "examples/javascript/28-classifier-judge" },
       "java": { "path": "examples/java/28-classifier-judge" }
+    },
+    {
+      "id": "29",
+      "title": "Criteria Judge + Rubric Results",
+      "needsKey": "no",
+      "python": { "path": "examples/python/29-criteria-judge" },
+      "javascript": { "path": "examples/javascript/29-criteria-judge" },
+      "java": { "path": "examples/java/29-criteria-judge" }
     }
   ]
 }

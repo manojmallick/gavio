@@ -13,12 +13,28 @@ public record EvalCase(
         List<EvalAssertion> assertions,
         Map<String, Object> metadata,
         EvalFailureTriage triage,
-        ClassifierJudgeConfig judge) {
+        ClassifierJudgeConfig judge,
+        CriteriaJudgeConfig criteriaJudge) {
 
     public EvalCase {
         variables = Map.copyOf(variables == null ? Map.of() : variables);
         assertions = List.copyOf(assertions == null ? List.of() : assertions);
         metadata = Map.copyOf(metadata == null ? Map.of() : EvalFailureTriage.sanitize(metadata));
+        if (judge != null && criteriaJudge != null) {
+            throw new IllegalArgumentException("an eval case may use only one judge policy");
+        }
+    }
+
+    public EvalCase(
+            String id,
+            String templateId,
+            String templateVersion,
+            Map<String, Object> variables,
+            List<EvalAssertion> assertions,
+            Map<String, Object> metadata,
+            EvalFailureTriage triage,
+            ClassifierJudgeConfig judge) {
+        this(id, templateId, templateVersion, variables, assertions, metadata, triage, judge, null);
     }
 
     public EvalCase(
@@ -53,6 +69,17 @@ public record EvalCase(
         if (rawTriage == null && metadata.get("triage") instanceof Map<?, ?> t) {
             rawTriage = t;
         }
+        Object rawJudge = data.get("judge");
+        ClassifierJudgeConfig classifierJudge = null;
+        CriteriaJudgeConfig criteriaJudge = null;
+        if (rawJudge instanceof Map<?, ?> judgeMap) {
+            Map<String, Object> parsedJudge = (Map<String, Object>) judgeMap;
+            if ("criteria".equals(parsedJudge.get("type"))) {
+                criteriaJudge = CriteriaJudgeConfig.fromMap(parsedJudge);
+            } else {
+                classifierJudge = ClassifierJudgeConfig.fromMap(parsedJudge);
+            }
+        }
         return new EvalCase(
                 String.valueOf(data.get("id")),
                 String.valueOf(data.get("templateId")),
@@ -63,8 +90,7 @@ public record EvalCase(
                 rawTriage instanceof Map<?, ?> t
                         ? EvalFailureTriage.fromMap((Map<String, Object>) t)
                         : null,
-                data.get("judge") instanceof Map<?, ?> judge
-                        ? ClassifierJudgeConfig.fromMap((Map<String, Object>) judge)
-                        : null);
+                classifierJudge,
+                criteriaJudge);
     }
 }

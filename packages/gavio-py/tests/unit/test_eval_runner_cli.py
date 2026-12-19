@@ -10,7 +10,11 @@ from gavio.cli import main as cli_main
 from gavio.prompts import (
     ClassifierJudge,
     ClassifierJudgeResponse,
+    CriteriaJudge,
+    CriteriaJudgeRequest,
+    CriteriaJudgeResponse,
     JudgeRequest,
+    junit_xml,
     run_eval_file,
 )
 
@@ -157,6 +161,60 @@ def test_eval_run_file_accepts_classifier_judge_adapter(tmp_path: Path) -> None:
     assert result.report.cases[0].passed
     assert result.report.cases[0].judge is not None
     assert "Avery refund approved" not in json.dumps(result.to_dict())
+
+
+def test_eval_run_file_reports_each_criteria_result_in_json_and_junit(tmp_path: Path) -> None:
+    templates = tmp_path / "templates.json"
+    templates.write_text(json.dumps({"templates": [_template()]}), encoding="utf-8")
+    suite_payload = _suite("Avery refund approved")
+    suite_payload["templatesFile"] = "templates.json"
+    suite_payload["cases"][0]["assertions"] = []
+    suite_payload["cases"][0]["judge"] = {
+        "type": "criteria",
+        "criteria": [
+            {"id": "refund-policy", "text": "Explain the refund policy secret."},
+            {"id": "next-step", "text": "Give a next step secret."},
+        ],
+    }
+    suite = tmp_path / "suite.json"
+    suite.write_text(json.dumps(suite_payload), encoding="utf-8")
+
+    class MockCriteriaJudge:
+        name = "mock-criteria"
+
+        async def judge(self, _request: CriteriaJudgeRequest) -> CriteriaJudgeResponse:
+            return CriteriaJudgeResponse.from_dict({
+                "schemaVersion": "gavio.criteria-judge-response.v1",
+                "results": [
+                    {
+                        "criterionId": "refund-policy",
+                        "verdict": "pass",
+                        "reason": "Explains the outcome.",
+                    },
+                    {
+                        "criterionId": "next-step",
+                        "verdict": "fail",
+                        "reason": "No next step is offered.",
+                    },
+                ],
+            })
+
+    result = run_eval_file(suite, criteria_judge=CriteriaJudge([MockCriteriaJudge()]))
+    serialized = json.dumps(result.to_dict())
+    assert result.report.cases[0].passed is False
+    assert result.report.cases[0].score == 0.5
+    assert result.passed is False
+    assert "Avery refund approved" not in serialized
+    assert "Explain the refund policy secret." not in serialized
+
+    junit = ET.fromstring(junit_xml(result))
+    properties = {
+        item.attrib["name"]: item.attrib["value"]
+        for item in junit.findall("./testcase/properties/property")
+    }
+    assert properties["gavio.criteria.refund-policy.verdict"] == "pass"
+    assert properties["gavio.criteria.next-step.reason"] == "No next step is offered."
+    assert "next-step: No next step is offered." in junit.findtext("./testcase/failure")
 
 
 def test_eval_run_cli_reports_prompt_workflow_and_triage(

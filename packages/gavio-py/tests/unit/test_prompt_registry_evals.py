@@ -9,6 +9,10 @@ from gavio.prompts import (
     ClassifierJudge,
     ClassifierJudgeConfig,
     ClassifierJudgeResponse,
+    CriteriaJudge,
+    CriteriaJudgeConfig,
+    CriteriaJudgeRequest,
+    CriteriaJudgeResponse,
     EvalCase,
     EvalSuite,
     JudgeRequest,
@@ -42,6 +46,10 @@ def _load_classifier_judge() -> dict:
     return json.loads((_VECTORS / "classifier-judge.json").read_text(encoding="utf-8"))
 
 
+def _load_criteria_judge() -> dict:
+    return json.loads((_VECTORS / "criteria-judge.json").read_text(encoding="utf-8"))
+
+
 class _VectorJudgeAdapter:
     def __init__(self, vector: dict) -> None:
         self.name = vector["name"]
@@ -51,6 +59,17 @@ class _VectorJudgeAdapter:
         if self.result.get("unavailable"):
             raise JudgeUnavailableError("fixture unavailable")
         return ClassifierJudgeResponse.from_dict(self.result["response"])
+
+
+class _VectorCriteriaJudgeAdapter:
+    def __init__(self, vector: dict) -> None:
+        self.name = vector["name"]
+        self.result = vector
+
+    async def judge(self, _request: CriteriaJudgeRequest) -> CriteriaJudgeResponse:
+        if self.result.get("unavailable"):
+            raise JudgeUnavailableError("fixture unavailable")
+        return CriteriaJudgeResponse.from_dict(self.result["response"])
 
 
 def _assert_workflow_content_safe(serialized: str, vector: dict) -> None:
@@ -153,6 +172,97 @@ async def test_classifier_judge_shared_vectors_cover_threshold_and_fallback_acti
         assert raw_request["criteria"] not in serialized
         assert raw_request["response"] not in serialized
         assert raw_request["messages"][0]["content"] not in serialized
+
+
+@pytest.mark.asyncio
+async def test_criteria_judge_shared_vectors_cover_results_validation_and_fallback() -> None:
+    vectors = _load_criteria_judge()
+    raw_request = vectors["request"]
+    config = CriteriaJudgeConfig.from_dict(
+        {"type": "criteria", "criteria": raw_request["criteria"]}
+    )
+    request = CriteriaJudgeRequest(
+        case_id=raw_request["caseId"],
+        template_id=raw_request["templateId"],
+        template_version=raw_request["templateVersion"],
+        messages=tuple(raw_request["messages"]),
+        criteria=config.criteria,
+        response=raw_request["response"],
+    )
+    assert request.to_dict()["schemaVersion"] == "gavio.criteria-judge-request.v1"
+
+    for vector in vectors["cases"]:
+        judge = CriteriaJudge(
+            _VectorCriteriaJudgeAdapter(adapter) for adapter in vector["adapterResults"]
+        )
+        if "expectedError" in vector:
+            with pytest.raises(ValueError, match=vector["expectedError"]):
+                await judge.evaluate(request, config)
+            continue
+
+        result = await judge.evaluate(request, config)
+
+        assert result.to_dict() == vector["expected"]
+        serialized = json.dumps(result.to_dict())
+        assert raw_request["response"] not in serialized
+        assert raw_request["messages"][0]["content"] not in serialized
+        for criterion in raw_request["criteria"]:
+            assert criterion["text"] not in serialized
+
+
+@pytest.mark.asyncio
+async def test_eval_suite_scores_each_criterion_and_keeps_criteria_reports_safe() -> None:
+    vectors = _load()
+    raw_request = _load_criteria_judge()["request"]
+    registry = PromptRegistry(vectors["templates"])
+    config = CriteriaJudgeConfig.from_dict(
+        {"type": "criteria", "criteria": raw_request["criteria"]}
+    )
+
+    class MixedCriteriaAdapter:
+        name = "mixed"
+
+        async def judge(self, _request: CriteriaJudgeRequest) -> CriteriaJudgeResponse:
+            return CriteriaJudgeResponse.from_dict({
+                "schemaVersion": "gavio.criteria-judge-response.v1",
+                "results": [
+                    {
+                        "criterionId": "next-step",
+                        "verdict": "fail",
+                        "reason": "No next step is offered.",
+                    },
+                    {
+                        "criterionId": "refund-policy",
+                        "verdict": "pass",
+                        "reason": "Explains the outcome.",
+                    },
+                ],
+            })
+
+    case = EvalCase.from_dict({
+        "id": "criteria-case",
+        "templateId": vectors["templates"][0]["id"],
+        "templateVersion": vectors["templates"][0]["version"],
+        "variables": vectors["templates"][0]["variables"],
+        "assertions": [],
+        "judge": config.to_dict(),
+    })
+    output = raw_request["response"]
+    report = await EvalSuite("criteria", (case,)).run(
+        registry,
+        lambda _prompt, _case: output,
+        criteria_judge=CriteriaJudge([MixedCriteriaAdapter()]),
+    )
+
+    data = report.to_dict()
+    serialized = json.dumps(data)
+    assert report.cases[0].passed is False
+    assert report.cases[0].score == 0.5
+    assert data["cases"][0]["criteriaJudge"]["results"][1]["verdict"] == "fail"
+    assert raw_request["response"] not in serialized
+    assert raw_request["messages"][0]["content"] not in serialized
+    for criterion in raw_request["criteria"]:
+        assert criterion["text"] not in serialized
 
 
 @pytest.mark.asyncio
