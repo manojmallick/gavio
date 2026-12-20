@@ -1,12 +1,16 @@
 package io.gavio.interceptors.reliability;
 
 import io.gavio.GavioException.ProviderException;
+import io.gavio.GavioException.ResidencyPolicyBlockedException;
 import io.gavio.GavioRequest;
 import io.gavio.GavioResponse;
 import io.gavio.interceptors.Executor;
 import io.gavio.interceptors.ExecutorPolicy;
 import io.gavio.interceptors.InterceptorContext;
 import io.gavio.providers.ProviderAdapter;
+import io.gavio.residency.ResidencyPolicy;
+import io.gavio.residency.ResidencyPolicy.Decision;
+import io.gavio.types.EndpointRegion;
 import io.gavio.types.Provider;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,8 +62,31 @@ public final class FallbackChain implements ExecutorPolicy {
                 primaryError.getClass().getSimpleName(), fallbacks.size()));
 
         Throwable lastError = primaryError;
+        List<EligibleFallback> eligible = new ArrayList<>();
+        List<Decision> denied = new ArrayList<>();
         for (ProviderAdapter adapter : fallbacks) {
+            Decision decision = ResidencyPolicy.evaluate(request.residency(), adapter.endpointRegions());
+            if (decision != null && !decision.allowed()) {
+                denied.add(decision);
+            } else {
+                eligible.add(new EligibleFallback(adapter, decision));
+            }
+        }
+        if (request.residency() != null && eligible.isEmpty() && !denied.isEmpty()) {
+            Decision decision = denied.get(0);
+            ResidencyPolicy.record(ctx, decision);
+            throw new ResidencyPolicyBlockedException(
+                    decision.requested().toWire(),
+                    decision.endpointRegions().stream().map(EndpointRegion::toMap).toList(),
+                    ctx.dryRun() ? "dry_run_would_block" : "fallback_region_not_allowed");
+        }
+
+        for (EligibleFallback candidate : eligible) {
+            ProviderAdapter adapter = candidate.adapter();
             try {
+                if (candidate.decision() != null) {
+                    ResidencyPolicy.record(ctx, candidate.decision());
+                }
                 GavioRequest rerouted = request.withProvider(Provider.coerce(adapter.providerName()));
                 return CompletableFuture.completedFuture(adapter.complete(rerouted).join());
             } catch (Throwable wrapper) {
@@ -74,6 +101,9 @@ public final class FallbackChain implements ExecutorPolicy {
             }
         }
         throw asRuntime(lastError);
+    }
+
+    private record EligibleFallback(ProviderAdapter adapter, Decision decision) {
     }
 
     private static Throwable unwrap(Throwable t) {

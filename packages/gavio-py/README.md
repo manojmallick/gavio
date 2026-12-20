@@ -85,6 +85,27 @@ async for chunk in gw.stream(messages=[{"role": "user", "content": "Hi"}]):
     print(chunk, end="")
 ```
 
+## Data residency
+
+Declare every endpoint region an adapter may use. A scoped request fails closed when the adapter
+has no region declaration or any declared endpoint does not match:
+
+```python
+from gavio import EndpointRegion, Gateway, with_endpoint_regions
+from gavio.providers.mock import MockProvider
+
+adapter = with_endpoint_regions(MockProvider(), [EndpointRegion("eu-west-1", "eu")])
+gateway = Gateway.builder().adapter(adapter).build()
+response = await gateway.complete(
+    [{"role": "user", "content": "Hello"}], residency="eu"
+)
+```
+
+Use a region list such as `residency=["eu-west-1"]` to pin the request to explicit endpoint
+identifiers. The request selector and decision metadata are documented in the
+[canonical spec](../../spec/README.md#data-residency-f-res-01); see [example 32](../../examples/python/32-data-residency/)
+for a runnable allow-and-block flow.
+
 ## Tool Runtime
 
 ```python

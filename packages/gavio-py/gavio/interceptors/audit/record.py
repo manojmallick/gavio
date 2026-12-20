@@ -63,6 +63,8 @@ class AuditRecord:
     retry_count: int = 0
     status: str | None = None
     error_type: str | None = None
+    # Residency request, endpoint region, and decision only; omitted when unset.
+    data_residency: list[dict[str, Any]] = field(default_factory=list)
     # MCP governance decisions and redaction categories only; never raw tool content.
     mcp_calls: list[dict[str, Any]] = field(default_factory=list)
 
@@ -79,6 +81,8 @@ class AuditRecord:
         data["token_usage"] = self.token_usage.to_dict()
         if not data["tool_calls"]:
             del data["tool_calls"]
+        if not data["data_residency"]:
+            del data["data_residency"]
         if not data["mcp_calls"]:
             del data["mcp_calls"]
         if data["loop_guard"] is None:

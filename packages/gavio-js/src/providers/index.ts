@@ -15,6 +15,8 @@ import { openrouterAdapter } from './openrouter.js'
 
 export type { ProviderAdapter } from './base.js'
 export { BaseProviderAdapter } from './base.js'
+export { withEndpointRegions } from './region-aware.js'
+export type { EndpointRegion } from '../residency.js'
 export { mockProvider } from './mock.js'
 export type { MockProviderOptions } from './mock.js'
 export { openaiAdapter } from './openai.js'

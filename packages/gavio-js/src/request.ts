@@ -4,6 +4,7 @@ import { canonicalJson } from './canonical-json.js'
 import { newTraceId } from './ids.js'
 import { messageText, messageToolCalls } from './tool-calling.js'
 import { coerceProvider, PromptLineage } from './types.js'
+import { normalizeResidency } from './residency.js'
 import type {
   Message,
   PromptLineageInit,
@@ -11,6 +12,7 @@ import type {
   ToolChoice,
   ToolDefinition,
 } from './types.js'
+import type { ResidencyRequirement } from './residency.js'
 
 export interface GavioRequestInit {
   messages: Message[]
@@ -29,6 +31,8 @@ export interface GavioRequestInit {
   tools?: ToolDefinition[] | null
   /** `auto`, `none`, `required` or `{ name }`. Ignored when `tools` is empty (F-ADP-03). */
   toolChoice?: ToolChoice | null
+  /** Restrict provider endpoint processing to the EU or an explicit region list (F-RES-01). */
+  residency?: ResidencyRequirement | string[] | null
 }
 
 /**
@@ -50,6 +54,7 @@ export class GavioRequest {
   lineage: PromptLineage | null
   tools: ToolDefinition[] | null
   toolChoice: ToolChoice | null
+  residency: ResidencyRequirement | null
 
   constructor(init: GavioRequestInit) {
     this.messages = init.messages
@@ -65,6 +70,7 @@ export class GavioRequest {
     this.lineage = init.lineage != null ? PromptLineage.from(init.lineage) : null
     this.tools = init.tools ?? null
     this.toolChoice = init.toolChoice ?? null
+    this.residency = normalizeResidency(init.residency)
   }
 
   get temperature(): number {
@@ -114,6 +120,7 @@ export class GavioRequest {
         typeof this.toolChoice === 'object' && this.toolChoice !== null
           ? { ...this.toolChoice }
           : this.toolChoice,
+      residency: this.residency,
     })
   }
 }

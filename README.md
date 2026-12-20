@@ -285,6 +285,7 @@ compared side by side.
 | 29 | Criteria Judge + Rubric Results — per-criterion verdicts, reasons, and fallback | [py](./examples/python/29-criteria-judge/) | [js](./examples/javascript/29-criteria-judge/) | [java](./examples/java/29-criteria-judge/) | no |
 | 30 | Pairwise Prompt Gate — compare candidate and previous prompt versions with randomized judge order | [py](./examples/python/30-pairwise-prompt-gate/) | [js](./examples/javascript/30-pairwise-prompt-gate/) | [java](./examples/java/30-pairwise-prompt-gate/) | no |
 | 31 | Task records and per-agent task budgets — give planner and coder separate caps within one root run, then inspect per-task totals | [py](./examples/python/31-task-record/) | [js](./examples/javascript/31-task-record/) | [java](./examples/java/31-task-record/) | no |
+| 32 | Data residency — declare endpoint regions, allow EU requests, and audit blocked non-EU routing | [py](./examples/python/32-data-residency/) | [js](./examples/javascript/32-data-residency/) | [java](./examples/java/32-data-residency/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. All other examples run with

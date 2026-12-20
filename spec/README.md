@@ -146,6 +146,26 @@ audit record (`AuditRecord.loopGuard`, omitted when no guard is installed).
 - **Privacy.** Decisions and the audit entry hold counts, a cost and a time only — never prompts,
   responses or tool arguments.
 
+## Data residency (F-RES-01)
+
+`GavioRequest.residency` is optional. Set it to `"eu"` for any declared EU-jurisdiction
+endpoint, or to a non-empty list of endpoint identifiers or jurisdictions such as
+`["eu-west-1"]`. Region identifiers and jurisdictions are normalized to lowercase. A request
+without a selector keeps the existing routing behavior.
+
+Every adapter that may route across endpoints must declare the complete endpoint set with
+`with_endpoint_regions` (Python), `withEndpointRegions` (JavaScript), or
+`RegionAwareAdapter.withEndpointRegions` (Java). Adapters without declarations are treated as
+unknown for a scoped request and fail closed. All possible endpoints must match; this avoids
+claiming a request is resident when an adapter can silently choose a different region.
+
+Residency is checked before completion, embedding, streaming, and each fallback call. A
+non-matching call is never sent, including in dry-run mode. Dry runs record `would_block` in
+Inspector and audit metadata. Audit events contain only the selector, declared endpoint regions,
+and `allow`, `deny`, or `would_block`; no prompt or response content is copied. The event array is
+omitted when residency was not requested so older audit hash-chain inputs remain stable. Shared
+matching cases are in [`../test-vectors/residency/residency.json`](../test-vectors/residency/residency.json).
+
 ## Task records (F-AGT-01)
 
 `TaskRecord` aggregates per-call Inspector summaries by a resolved `rootRunId`.

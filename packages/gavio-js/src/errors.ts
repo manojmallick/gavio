@@ -47,6 +47,17 @@ export class PiiBlockedError extends GavioError {
   }
 }
 
+/** A request's residency selector does not match the provider endpoint. */
+export class ResidencyPolicyBlockedError extends GavioError {
+  constructor(
+    readonly requestedResidency: string | readonly string[],
+    readonly endpointRegions: Array<{ id: string; jurisdiction: string }>,
+    readonly reason: string,
+  ) {
+    super(`residency policy blocked provider call: ${reason}`)
+  }
+}
+
 /** An MCP call was rejected by the configured server allow-list. */
 export class McpGovernanceBlockedError extends GavioError {
   readonly server: string | null

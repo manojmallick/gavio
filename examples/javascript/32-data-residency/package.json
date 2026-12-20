@@ -1,0 +1,8 @@
+{
+  "name": "gavio-example-data-residency",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node data-residency.mjs" },
+  "dependencies": { "gavio": "file:../../../packages/gavio-js" }
+}

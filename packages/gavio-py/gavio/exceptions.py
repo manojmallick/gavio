@@ -56,6 +56,21 @@ class PiiBlockedError(GavioError):
         )
 
 
+class ResidencyPolicyBlockedError(GavioError):
+    """A request's residency selector does not match the provider endpoint."""
+
+    def __init__(
+        self,
+        requested_residency: str | list[str],
+        endpoint_regions: list[dict[str, str]],
+        reason: str,
+    ) -> None:
+        self.requested_residency = requested_residency
+        self.endpoint_regions = endpoint_regions
+        self.reason = reason
+        super().__init__(f"residency policy blocked provider call: {reason}")
+
+
 class McpGovernanceBlockedError(GavioError):
     """An MCP call was rejected by the configured server allow-list."""
 

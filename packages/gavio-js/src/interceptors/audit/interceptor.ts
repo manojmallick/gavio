@@ -97,6 +97,7 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
       rootRunId: ctx.rootRunId,
       retryCount: ctx.retryCount,
       status: 'ok',
+      dataResidency: residencyEvents(ctx),
     })
     await this.appendRecord(record, false)
     response.audit = record
@@ -108,10 +109,8 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
     if (ctx.state[WRITTEN_KEY]) return
     const started = ctx.state[STARTED_KEY]
     const latencyMs = typeof started === 'number' ? Math.max(0, Math.round(performance.now() - started)) : 0
-    const blocked =
-      ctx.guardrailOutcome === 'FAIL' ||
-      ctx.loopGuard?.action === 'stop' ||
-      ctx.state['mcp_governance_blocked'] === true
+    const blocked = ctx.guardrailOutcome === 'FAIL' || ctx.loopGuard?.action === 'stop'
+      || ctx.state['data_residency_blocked'] === true || ctx.state['mcp_governance_blocked'] === true
     const record = new AuditRecord({
       traceId: ctx.traceId,
       parentTraceId: ctx.parentTraceId,
@@ -131,6 +130,7 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
       retryCount: ctx.retryCount,
       status: blocked ? 'blocked' : 'error',
       errorType: error.name || 'Error',
+      dataResidency: residencyEvents(ctx),
     })
     await this.appendRecord(record, false)
     ctx.state[WRITTEN_KEY] = true
@@ -194,6 +194,15 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
     this.appendQueue = write.catch(() => undefined)
     return write
   }
+}
+
+function residencyEvents(ctx: InterceptorContext): Array<Record<string, unknown>> {
+  const events = ctx.state['data_residency_events']
+  return Array.isArray(events)
+    ? events.filter((event): event is Record<string, unknown> =>
+        event !== null && typeof event === 'object' && !Array.isArray(event))
+      .map((event) => ({ ...event }))
+    : []
 }
 
 function resolveSink(sink: AuditSink | 'stdout' | undefined): AuditSink {

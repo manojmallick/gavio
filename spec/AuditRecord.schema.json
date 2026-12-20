@@ -107,10 +107,47 @@
       "$ref": "./ClassifierJudgeAudit.schema.json",
       "description": "Metadata-only classifier verdict (F-EVAL-13). Omitted when absent so prior records keep their original hash-chain input. Python and Java bind this top-level key as classifier_judge."
     },
+    "dataResidency": {
+      "$ref": "#/$defs/dataResidencyEvents",
+      "description": "Metadata-only request residency decisions (F-RES-01). Omitted when no residency selector was used, preserving earlier hash-chain inputs. Python and Java bind this top-level key as data_residency."
+    },
+    "data_residency": {
+      "$ref": "#/$defs/dataResidencyEvents",
+      "description": "Python and Java spelling of dataResidency. Metadata only and omitted when no residency selector was used."
+    },
     "previousHash": { "type": "string", "description": "SHA-256 of the previous record (hash-chain, F-OBS-02, v0.2.0). Empty in v0.1.0." },
     "schemaVersion": { "type": "string", "const": "1.0" }
   },
   "$defs": {
+    "dataResidencyEvents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["requestedResidency", "endpointRegions", "outcome"],
+        "properties": {
+          "requestedResidency": {
+            "oneOf": [
+              { "type": "string", "const": "eu" },
+              { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+            ]
+          },
+          "endpointRegions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "jurisdiction"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1 },
+                "jurisdiction": { "type": "string", "minLength": 1 }
+              },
+              "additionalProperties": false
+            }
+          },
+          "outcome": { "type": "string", "enum": ["allow", "deny", "would_block"] }
+        },
+        "additionalProperties": false
+      }
+    },
     "promptLineage": {
       "type": "object",
       "description": "Provenance for a rendered prompt. RAG chunk text is never stored — only source references.",

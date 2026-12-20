@@ -118,6 +118,7 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
                 .rootRunId(ctx.rootRunId())
                 .retryCount(ctx.retryCount())
                 .status("ok")
+                .dataResidency(dataResidencyEvents(ctx))
                 .build();
         record = appendRecord(record, false);
         ctx.state().put(WRITTEN_KEY, true);
@@ -136,6 +137,7 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
                 : 0;
         boolean blocked = "FAIL".equals(ctx.guardrailOutcome())
                 || (ctx.loopGuard() != null && "stop".equals(ctx.loopGuard().get("action")))
+                || Boolean.TRUE.equals(ctx.state().get("data_residency_blocked"))
                 || Boolean.TRUE.equals(ctx.state().get("mcp_governance_blocked"));
         String status = blocked ? "blocked" : "error";
         Object promptHash = ctx.state().get(PROMPT_HASH_KEY);
@@ -161,6 +163,7 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
                 .retryCount(ctx.retryCount())
                 .status(status)
                 .errorType(error.getClass().getSimpleName())
+                .dataResidency(dataResidencyEvents(ctx))
                 .build();
         appendRecord(record, false);
         ctx.state().put(WRITTEN_KEY, true);
@@ -213,6 +216,25 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
             digests.add(new AuditRecord.ToolCallDigest(call.name(), call.argumentsHash()));
         }
         return digests;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> dataResidencyEvents(InterceptorContext ctx) {
+        Object value = ctx.state().get("data_residency_events");
+        if (!(value instanceof List<?> events)) {
+            return List.of();
+        }
+        List<Map<String, Object>> copied = new ArrayList<>();
+        for (Object event : events) {
+            if (event instanceof Map<?, ?> map) {
+                Map<String, Object> metadata = new HashMap<>();
+                for (Map.Entry<?, ?> entry : map.entrySet()) {
+                    if (entry.getKey() instanceof String key) metadata.put(key, entry.getValue());
+                }
+                copied.add(metadata);
+            }
+        }
+        return copied;
     }
 
     private static List<Map<String, Object>> mcpGovernanceEvents(InterceptorContext ctx) {

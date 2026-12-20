@@ -288,6 +288,7 @@ export {
   ServerError,
   TimeoutError,
   PiiBlockedError,
+  ResidencyPolicyBlockedError,
   McpGovernanceBlockedError,
   BudgetExceededError,
   LoopGuardError,
@@ -295,3 +296,6 @@ export {
   ToolRuntimeError,
   MalformedToolCallError,
 } from './errors.js'
+export { evaluateResidency } from './residency.js'
+export type { EndpointRegion, ResidencyDecision, ResidencyRequirement } from './residency.js'
+export { withEndpointRegions } from './providers/region-aware.js'

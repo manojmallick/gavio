@@ -71,6 +71,30 @@ for await (const chunk of gw.stream({ messages: [{ role: 'user', content: 'Hi' }
 }
 ```
 
+## Data residency
+
+Declare every endpoint region an adapter may use. A scoped request fails closed when the adapter
+has no region declaration or any declared endpoint does not match:
+
+```js
+import { Gateway, withEndpointRegions } from 'gavio'
+import { mockProvider } from 'gavio/providers'
+
+const adapter = withEndpointRegions(mockProvider(), [
+  { id: 'eu-west-1', jurisdiction: 'eu' },
+])
+const gateway = new Gateway({ adapter })
+const response = await gateway.complete({
+  messages: [{ role: 'user', content: 'Hello' }],
+  residency: 'eu',
+})
+```
+
+Use a region list such as `residency: ['eu-west-1']` to pin the request to explicit endpoint
+identifiers. The request selector and decision metadata are documented in the
+[canonical spec](../../spec/README.md#data-residency-f-res-01); see [example 32](../../examples/javascript/32-data-residency/)
+for a runnable allow-and-block flow.
+
 ## Tool Runtime
 
 ```typescript

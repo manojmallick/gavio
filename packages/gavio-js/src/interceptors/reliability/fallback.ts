@@ -1,9 +1,10 @@
 /** fallbackChain (F-REL-02) — route to a secondary provider on failure. */
 
 import type { InterceptorContext } from '../../context.js'
-import { ProviderError } from '../../errors.js'
+import { ProviderError, ResidencyPolicyBlockedError } from '../../errors.js'
 import type { ProviderAdapter } from '../../providers/base.js'
 import type { GavioRequest } from '../../request.js'
+import { evaluateResidency, recordResidencyDecision } from '../../residency.js'
 import type { GavioResponse } from '../../response.js'
 import { coerceProvider } from '../../types.js'
 import type { Executor, ExecutorPolicy } from '../base.js'
@@ -45,8 +46,25 @@ class FallbackChain implements ExecutorPolicy {
     } catch (primaryError) {
       if (!(primaryError instanceof ProviderError)) throw primaryError
       let lastError: unknown = primaryError
+      const eligible: Array<{ adapter: ProviderAdapter; decision: ReturnType<typeof evaluateResidency> }> = []
+      const denied = []
       for (const adapter of this.fallbacks) {
+        const decision = evaluateResidency(request.residency, adapter.endpointRegions ?? [])
+        if (decision !== null && !decision.allowed) denied.push(decision)
+        else eligible.push({ adapter, decision })
+      }
+      if (request.residency !== null && eligible.length === 0 && denied.length > 0) {
+        const decision = denied[0]!
+        recordResidencyDecision(ctx, decision)
+        throw new ResidencyPolicyBlockedError(
+          decision.requestedResidency,
+          decision.endpointRegions,
+          ctx.dryRun ? 'dry_run_would_block' : 'fallback_region_not_allowed',
+        )
+      }
+      for (const { adapter, decision } of eligible) {
         try {
+          if (decision !== null) recordResidencyDecision(ctx, decision)
           const rerouted = request.copyWithMessages(request.messages)
           rerouted.provider = coerceProvider(adapter.providerName)
           return await adapter.complete(rerouted)

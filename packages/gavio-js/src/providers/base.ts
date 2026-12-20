@@ -5,10 +5,13 @@ import { GavioRequest } from '../request.js'
 import { GavioResponse } from '../response.js'
 import type { ProviderCompletion } from '../tool-calling.js'
 import { TokenUsage } from '../types.js'
+import type { EndpointRegion } from '../residency.js'
 
 /** Adapter to one LLM provider. */
 export interface ProviderAdapter {
   readonly providerName: string
+  /** Regions this adapter's endpoint may process in; absent means unknown. */
+  readonly endpointRegions?: readonly EndpointRegion[]
   complete(request: GavioRequest): Promise<GavioResponse>
   stream?(request: GavioRequest): AsyncIterable<string>
   /** Build a response from a fully buffered stream (F-REL-06). */
@@ -22,6 +25,7 @@ export interface ProviderAdapter {
 /** Base class with a shared pricing provider and response builder. */
 export abstract class BaseProviderAdapter implements ProviderAdapter {
   protected readonly pricing: PricingProvider
+  readonly endpointRegions: readonly EndpointRegion[] = []
 
   constructor(pricing?: PricingProvider) {
     this.pricing = pricing ?? new PricingProvider()

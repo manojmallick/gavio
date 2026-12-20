@@ -25,6 +25,7 @@ from .pricing import PricingProvider
 from .providers import ProviderAdapter, build_adapter
 from .providers.mock import MockProvider
 from .request import GavioRequest
+from .residency import enforce_residency
 from .response import GavioResponse
 from .root_run import RootRunResolver
 from .types import Message, PromptLineage, Provider
@@ -104,6 +105,7 @@ class Gateway:
         agent_id: str | None = None,
         parent_trace_id: str | None = None,
         session_id: str | None = None,
+        residency: str | list[str] | None = None,
         metadata: dict[str, Any] | None = None,
         images: list[bytes] | None = None,
         lineage: PromptLineage | None = None,
@@ -118,6 +120,7 @@ class Gateway:
             agent_id=agent_id,
             parent_trace_id=parent_trace_id,
             session_id=session_id,
+            residency=residency,
             options=options,
             metadata=metadata or {},
             images=images or [],
@@ -140,6 +143,7 @@ class Gateway:
         agent_id: str | None = None,
         parent_trace_id: str | None = None,
         session_id: str | None = None,
+        residency: str | list[str] | None = None,
         metadata: dict[str, Any] | None = None,
         **options: Any,
     ) -> AsyncIterator[str]:
@@ -158,6 +162,7 @@ class Gateway:
             agent_id=agent_id,
             parent_trace_id=parent_trace_id,
             session_id=session_id,
+            residency=residency,
             options=options,
             metadata=metadata or {},
         )
@@ -165,17 +170,26 @@ class Gateway:
         started = time.monotonic()
         buffer = StreamBuffer()
 
-        async def buffering_executor(req: GavioRequest) -> GavioResponse:
+        async def provider_call(req: GavioRequest) -> GavioResponse:
             async for chunk in self._adapter.stream(req):
                 buffer.append(chunk)
             return self._adapter.build_stream_response(req, buffer.text(), started)
 
         emitter = self._inspector.emitter(request) if self._inspector else None
+        provider_executor = (
+            emitter.wrap_provider_call(self._adapter.provider_name, provider_call)
+            if emitter is not None
+            else provider_call
+        )
+
+        async def buffering_executor(req: GavioRequest) -> GavioResponse:
+            enforce_residency(req.residency, self._adapter.endpoint_regions, ctx)
+            return await provider_executor(req)
+
         if emitter is None:
             response = await self._chain.execute(request, ctx, buffering_executor)
         else:
-            executor = emitter.wrap_provider_call(self._adapter.provider_name, buffering_executor)
-            response = await self._execute_traced(request, ctx, executor, emitter)
+            response = await self._execute_traced(request, ctx, buffering_executor, emitter)
         # Post-interceptors have run on the fully buffered response; emit it now.
         yield response.content
 
@@ -187,6 +201,7 @@ class Gateway:
         agent_id: str | None = None,
         parent_trace_id: str | None = None,
         session_id: str | None = None,
+        residency: str | list[str] | None = None,
         metadata: dict[str, Any] | None = None,
         **options: Any,
     ) -> GavioResponse:
@@ -204,6 +219,7 @@ class Gateway:
             agent_id=agent_id,
             parent_trace_id=parent_trace_id,
             session_id=session_id,
+            residency=residency,
             options=options,
             metadata={**(metadata or {}), "call_type": "embedding"},
         )
@@ -235,14 +251,17 @@ class Gateway:
         call: Executor | None = None,
     ) -> Executor:
         provider_call = call or self._adapter.complete
+        provider_executor = (
+            emitter.wrap_provider_call(self._adapter.provider_name, provider_call)
+            if emitter is not None
+            else provider_call
+        )
 
         async def base(request: GavioRequest) -> GavioResponse:
-            return await provider_call(request)
+            enforce_residency(request.residency, self._adapter.endpoint_regions, ctx)
+            return await provider_executor(request)
 
         executor: Executor = base
-        # provider.call.* events wrap the innermost call — one pair per attempt.
-        if emitter is not None:
-            executor = emitter.wrap_provider_call(self._adapter.provider_name, executor)
         # Wrap so the first-registered policy ends up outermost.
         for policy in reversed(self._policies):
             executor = self._wrap_policy(policy, executor, ctx)

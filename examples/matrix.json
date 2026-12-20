@@ -244,6 +244,14 @@
       "python": { "path": "examples/python/31-task-record" },
       "javascript": { "path": "examples/javascript/31-task-record" },
       "java": { "path": "examples/java/31-task-record" }
+    },
+    {
+      "id": "32",
+      "title": "Data residency",
+      "needsKey": "no",
+      "python": { "path": "examples/python/32-data-residency" },
+      "javascript": { "path": "examples/javascript/32-data-residency" },
+      "java": { "path": "examples/java/32-data-residency" }
     }
   ]
 }

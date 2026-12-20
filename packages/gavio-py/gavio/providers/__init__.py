@@ -16,6 +16,7 @@ from .mock import MockProvider
 from .ollama import OllamaAdapter
 from .openai import OpenAIAdapter
 from .openrouter import OpenRouterAdapter
+from .region_aware import RegionAwareAdapter, with_endpoint_regions
 
 __all__ = [
     "Provider",
@@ -28,6 +29,8 @@ __all__ = [
     "DiscoveryEngineAdapter",
     "OllamaAdapter",
     "OpenRouterAdapter",
+    "RegionAwareAdapter",
+    "with_endpoint_regions",
     "build_adapter",
 ]
 

@@ -1,0 +1,57 @@
+{
+  "version": "1.0",
+  "description": "Request-level data residency matching. An empty endpoint declaration is unknown and fails closed for a scoped request.",
+  "cases": [
+    {
+      "id": "no-selector-preserves-existing-routing",
+      "requestedResidency": null,
+      "endpointRegions": [],
+      "allowed": null
+    },
+    {
+      "id": "eu-selector-allows-eu-jurisdiction",
+      "requestedResidency": "eu",
+      "endpointRegions": [{ "id": "eu-west-1", "jurisdiction": "eu" }],
+      "allowed": true
+    },
+    {
+      "id": "eu-selector-denies-us-jurisdiction",
+      "requestedResidency": "eu",
+      "endpointRegions": [{ "id": "us-east-1", "jurisdiction": "us" }],
+      "allowed": false
+    },
+    {
+      "id": "explicit-region-allows-exact-endpoint",
+      "requestedResidency": ["eu-west-1"],
+      "endpointRegions": [{ "id": "eu-west-1", "jurisdiction": "eu" }],
+      "allowed": true
+    },
+    {
+      "id": "explicit-jurisdiction-allows-endpoint-in-jurisdiction",
+      "requestedResidency": ["eu"],
+      "endpointRegions": [{ "id": "eu-west-1", "jurisdiction": "eu" }],
+      "allowed": true
+    },
+    {
+      "id": "explicit-region-denies-unlisted-endpoint",
+      "requestedResidency": ["eu-west-1"],
+      "endpointRegions": [{ "id": "eu-central-1", "jurisdiction": "eu" }],
+      "allowed": false
+    },
+    {
+      "id": "unknown-endpoint-fails-closed",
+      "requestedResidency": "eu",
+      "endpointRegions": [],
+      "allowed": false
+    },
+    {
+      "id": "every-possible-endpoint-must-match",
+      "requestedResidency": "eu",
+      "endpointRegions": [
+        { "id": "eu-west-1", "jurisdiction": "eu" },
+        { "id": "us-east-1", "jurisdiction": "us" }
+      ],
+      "allowed": false
+    }
+  ]
+}

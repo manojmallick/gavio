@@ -68,6 +68,8 @@ export interface AuditRecordInit {
   retryCount?: number
   status?: string | null
   errorType?: string | null
+  /** Residency decisions contain region metadata only; omitted when no selector was used. */
+  dataResidency?: Array<Record<string, unknown>>
   previousHash?: string
   schemaVersion?: string
 }
@@ -121,6 +123,7 @@ export class AuditRecord {
   retryCount: number
   status: string | null
   errorType: string | null
+  dataResidency: Array<Record<string, unknown>>
   previousHash: string
   schemaVersion: string
 
@@ -155,6 +158,7 @@ export class AuditRecord {
     this.retryCount = init.retryCount ?? 0
     this.status = init.status ?? null
     this.errorType = init.errorType ?? null
+    this.dataResidency = init.dataResidency ?? []
     this.previousHash = init.previousHash ?? ''
     this.schemaVersion = init.schemaVersion ?? SCHEMA_VERSION
   }
@@ -209,6 +213,9 @@ export class AuditRecord {
     if (this.retryCount > 0) json['retryCount'] = this.retryCount
     if (this.status !== null) json['status'] = this.status
     if (this.errorType !== null) json['errorType'] = this.errorType
+    if (this.dataResidency.length > 0) {
+      json['dataResidency'] = this.dataResidency.map((event) => ({ ...event }))
+    }
     return json
   }
 

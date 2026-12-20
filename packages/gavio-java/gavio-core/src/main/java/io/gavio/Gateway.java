@@ -9,6 +9,7 @@ import io.gavio.interceptors.Interceptor;
 import io.gavio.interceptors.InterceptorChain;
 import io.gavio.interceptors.InterceptorContext;
 import io.gavio.providers.ProviderAdapter;
+import io.gavio.residency.ResidencyPolicy;
 import io.gavio.providers.StreamBuffer;
 import io.gavio.types.Message;
 import io.gavio.types.Provider;
@@ -250,12 +251,20 @@ public final class Gateway {
     public CompletableFuture<GavioResponse> embed(
             List<String> texts, String embedModel, String agentId,
             String parentTraceId, String sessionId, Map<String, Object> metadata) {
+        return embed(texts, embedModel, agentId, parentTraceId, sessionId, metadata, null);
+    }
+
+    /** Full-argument embedding overload with an optional residency selector (F-RES-01). */
+    public CompletableFuture<GavioResponse> embed(
+            List<String> texts, String embedModel, String agentId,
+            String parentTraceId, String sessionId, Map<String, Object> metadata, Object residency) {
         GavioRequest.Builder builder = GavioRequest.builder()
                 .model(embedModel != null ? embedModel : model)
                 .provider(Provider.coerce(adapter.providerName()))
                 .agentId(agentId)
                 .parentTraceId(parentTraceId)
-                .sessionId(sessionId);
+                .sessionId(sessionId)
+                .residency(residency);
         for (String text : texts) {
             builder.message("user", text);
         }
@@ -286,10 +295,15 @@ public final class Gateway {
 
     /** Compose executor policies around a provider call instrumented per attempt. */
     private Executor buildExecutor(InterceptorContext ctx, Executor call, TraceEmitter emitter) {
-        Executor executor = call;
+        Executor providerExecutor = call;
         if (emitter != null) {
-            executor = instrumentProviderCall(executor, emitter);
+            providerExecutor = instrumentProviderCall(providerExecutor, emitter);
         }
+        Executor instrumented = providerExecutor;
+        Executor executor = request -> {
+            ResidencyPolicy.enforce(request, adapter.endpointRegions(), ctx);
+            return instrumented.execute(request);
+        };
         // Wrap so the first-registered policy ends up outermost.
         for (int i = policies.size() - 1; i >= 0; i--) {
             executor = wrapPolicy(policies.get(i), executor, ctx);

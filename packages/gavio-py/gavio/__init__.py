@@ -23,6 +23,7 @@ from .exceptions import (
     ProviderError,
     ProviderUnavailableError,
     RateLimitError,
+    ResidencyPolicyBlockedError,
     ServerError,
     ToolRuntimeError,
 )
@@ -83,7 +84,9 @@ from .prompts import (
     evaluate_prompt_version_gate,
     evaluate_prompt_workflow,
 )
+from .providers import RegionAwareAdapter, with_endpoint_regions
 from .request import GavioRequest
+from .residency import EndpointRegion, ResidencyRequirement, evaluate_residency
 from .response import GavioResponse
 from .trust import (
     TrustBundleVerification,
@@ -133,6 +136,11 @@ __all__ = [
     "langgraph_adapter_payload",
     "vercel_ai_sdk_adapter_payload",
     "GavioRequest",
+    "EndpointRegion",
+    "ResidencyRequirement",
+    "evaluate_residency",
+    "RegionAwareAdapter",
+    "with_endpoint_regions",
     "GavioResponse",
     "InterceptorContext",
     "Provider",
@@ -206,6 +214,7 @@ __all__ = [
     "ToolRuntimeError",
     "MalformedToolCallError",
     "PiiBlockedError",
+    "ResidencyPolicyBlockedError",
     "McpGovernanceBlockedError",
     "BudgetExceededError",
     "LoopGuardError",
