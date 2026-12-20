@@ -14,17 +14,25 @@ import java.util.Map;
 /**
  * File-backed eval runner and CI gate.
  *
- * <p>Library port of {@code gavio.prompts.runner} (Python). Every case must provide a deterministic
- * output through a case-level output key or a top-level {@code outputs} map; judge adapters are
- * optional. The {@code gavio eval run} CLI
- * stays Python-only, and only JSON documents are read here (YAML suites are Python-only).
+ * <p>Library port of {@code gavio.prompts.runner} (Python). Every case must provide deterministic
+ * text through a case-level output key or a top-level {@code outputs} map. A {@code mockCompletion}
+ * object can pair output text with a Tool Runtime replay record for trajectory assertions. Judge
+ * adapters are optional. The {@code gavio eval run} CLI stays Python-only, and only JSON documents
+ * are read here (YAML suites are Python-only).
  */
 public final class EvalRunner {
 
     public static final String SCHEMA_VERSION = "1.0";
 
     private static final List<String> OUTPUT_KEYS =
-            List.of("mockOutput", "mock_output", "output", "expectedOutput", "expected_output");
+            List.of(
+                    "mockCompletion",
+                    "mock_completion",
+                    "mockOutput",
+                    "mock_output",
+                    "output",
+                    "expectedOutput",
+                    "expected_output");
 
     private EvalRunner() {
     }
@@ -88,12 +96,12 @@ public final class EvalRunner {
         EvalSuite suite = EvalSuite.fromMap(normalizeSuite(suitePayload(payload)));
         Map<String, EvalOutput> outputs = outputMap(payload, suite);
         Map<String, Integer> outputCalls = new HashMap<>();
-        java.util.function.BiFunction<RenderedPrompt, EvalCase, String> complete = (prompt, testCase) -> {
+        java.util.function.BiFunction<RenderedPrompt, EvalCase, ?> complete = (prompt, testCase) -> {
             EvalOutput output = outputs.get(testCase.id());
-            if (!output.pairwise()) return output.output();
+            if (!output.pairwise()) return output.completion();
             int call = outputCalls.getOrDefault(testCase.id(), 0);
             outputCalls.put(testCase.id(), call + 1);
-            return call == 0 ? output.candidate() : output.baseline();
+            return call == 0 ? output.candidateCompletion() : output.baseline();
         };
         boolean hasJudgeCases = suite.cases().stream()
                 .anyMatch(testCase -> testCase.judge() != null
@@ -324,15 +332,32 @@ public final class EvalRunner {
     }
 
     @SuppressWarnings("unchecked")
-    private record EvalOutput(String output, String candidate, String baseline) {
+    private record EvalOutput(
+            String output,
+            String candidate,
+            String baseline,
+            Map<String, Object> toolRuntimeRecord) {
         boolean pairwise() {
             return candidate != null && baseline != null;
+        }
+
+        Object completion() {
+            return toolRuntimeRecord == null ? output : new EvalCompletion(output, toolRuntimeRecord);
+        }
+
+        Object candidateCompletion() {
+            return toolRuntimeRecord == null ? candidate : new EvalCompletion(candidate, toolRuntimeRecord);
         }
     }
 
     private static EvalOutput parseOutput(Object value, String caseId) {
         if (!(value instanceof Map<?, ?> map)) {
-            return new EvalOutput(String.valueOf(value), null, null);
+            return new EvalOutput(String.valueOf(value), null, null, null);
+        }
+        Object output = map.get("output");
+        Map<String, Object> toolRuntimeRecord = toolRuntimeRecord(map, caseId);
+        if (output instanceof String text) {
+            return new EvalOutput(text, null, null, toolRuntimeRecord);
         }
         Object candidate = map.get("candidate");
         Object baseline = map.get("baseline");
@@ -340,7 +365,20 @@ public final class EvalRunner {
             throw new IllegalArgumentException(
                     "pairwise outputs for case " + caseId + " require string candidate and baseline values");
         }
-        return new EvalOutput(null, (String) candidate, (String) baseline);
+        return new EvalOutput(null, (String) candidate, (String) baseline, toolRuntimeRecord);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> toolRuntimeRecord(Map<?, ?> output, String caseId) {
+        Object record = output.containsKey("toolRuntimeRecord")
+                ? output.get("toolRuntimeRecord")
+                : output.get("tool_runtime_record");
+        if (record == null) return null;
+        if (!(record instanceof Map<?, ?> map)) {
+            throw new IllegalArgumentException(
+                    "Tool Runtime replay record for case " + caseId + " must be an object");
+        }
+        return (Map<String, Object>) map;
     }
 
     private static Map<String, EvalOutput> outputMap(Map<String, Object> payload, EvalSuite suite) {

@@ -166,6 +166,23 @@ const classifierUrl = new URL('../../../../test-vectors/prompts/classifier-judge
 const classifierVectors = JSON.parse(readFileSync(fileURLToPath(classifierUrl), 'utf8')) as ClassifierJudgeVector
 const criteriaUrl = new URL('../../../../test-vectors/prompts/criteria-judge.json', import.meta.url)
 const criteriaVectors = JSON.parse(readFileSync(fileURLToPath(criteriaUrl), 'utf8')) as CriteriaJudgeVector
+const trajectoryUrl = new URL(
+  '../../../../test-vectors/prompts/trajectory-assertions.json',
+  import.meta.url,
+)
+const trajectoryVectors = JSON.parse(readFileSync(fileURLToPath(trajectoryUrl), 'utf8')) as {
+  contentKeys: string[]
+  suite: {
+    expectedReport: {
+      suiteId: string
+      totalCases: number
+      passedCases: number
+      failedCases: number
+      score: number
+    }
+    cases: Array<{ mockCompletion: { output: string }; expected: { passed: boolean; score: number } }>
+  }
+}
 
 function expectWorkflowContentSafe(serialized: string): void {
   for (const content of workflow.contentKeys) {
@@ -279,6 +296,31 @@ describe('EvalSuite vectors', () => {
     const serialized = JSON.stringify(report)
     for (const contentKey of vectors.contentKeys) expect(serialized).not.toContain(`"${contentKey}"`)
     for (const testCase of vectors.suite.cases) expect(serialized).not.toContain(testCase.mockOutput)
+  })
+
+  it('gates shared trajectory cases on Tool Runtime replay records', async () => {
+    const run = await runEvalFile(fileURLToPath(trajectoryUrl))
+    const expected = trajectoryVectors.suite.expectedReport
+    const report = run.report
+
+    expect(run.passed).toBe(false)
+    expect(report.suiteId).toBe(expected.suiteId)
+    expect(report.totalCases).toBe(expected.totalCases)
+    expect(report.passedCases).toBe(expected.passedCases)
+    expect(report.failedCases).toBe(expected.failedCases)
+    expect(report.score).toBe(expected.score)
+    for (const [idx, result] of report.cases.entries()) {
+      expect(result.passed).toBe(trajectoryVectors.suite.cases[idx]!.expected.passed)
+      expect(result.score).toBe(trajectoryVectors.suite.cases[idx]!.expected.score)
+    }
+
+    const serialized = JSON.stringify(run.toJSON())
+    for (const contentKey of trajectoryVectors.contentKeys) {
+      expect(serialized).not.toContain(`"${contentKey}"`)
+    }
+    for (const testCase of trajectoryVectors.suite.cases) {
+      expect(serialized).not.toContain(testCase.mockCompletion.output)
+    }
   })
 })
 

@@ -48,6 +48,38 @@ def _workflow_template() -> dict:
     return template
 
 
+def test_trajectory_assertion_vectors_gate_on_tool_runtime_replay_records() -> None:
+    vector_path = (
+        Path(__file__).resolve().parents[4]
+        / "test-vectors"
+        / "prompts"
+        / "trajectory-assertions.json"
+    )
+    vectors = json.loads(vector_path.read_text(encoding="utf-8"))
+
+    result = run_eval_file(vector_path)
+    report = result.report.to_dict()
+    expected_report = vectors["suite"]["expectedReport"]
+
+    assert result.passed is False
+    assert report["suiteId"] == expected_report["suiteId"]
+    assert report["totalCases"] == expected_report["totalCases"]
+    assert report["passedCases"] == expected_report["passedCases"]
+    assert report["failedCases"] == expected_report["failedCases"]
+    assert report["score"] == expected_report["score"]
+    for case_result, case_vector in zip(
+        report["cases"], vectors["suite"]["cases"], strict=True
+    ):
+        assert case_result["passed"] is case_vector["expected"]["passed"]
+        assert case_result["score"] == case_vector["expected"]["score"]
+
+    serialized = json.dumps(result.to_dict())
+    for content_key in vectors["contentKeys"]:
+        assert f'"{content_key}"' not in serialized
+    for case in vectors["suite"]["cases"]:
+        assert case["mockCompletion"]["output"] not in serialized
+
+
 def _suite(output: str = "Avery refund approved") -> dict:
     return {
         "id": "support-ci",

@@ -3,9 +3,11 @@
  *
  * Library port of `gavio.prompts.runner` (Python). Every case must provide a
  * deterministic output through a case-level output key or a top-level
- * `outputs` map; provider calls are left to application code that uses
- * {@link EvalSuite} directly. The `gavio eval run` CLI stays Python-only, and
- * only JSON documents are read here (YAML suites are Python-only).
+ * `outputs` map. A `mockCompletion` object can pair output text with a Tool
+ * Runtime replay record for trajectory assertions. Provider calls are left to
+ * application code that uses {@link EvalSuite} directly. The `gavio eval run`
+ * CLI stays Python-only, and only JSON documents are read here (YAML suites
+ * are Python-only).
  */
 
 import { readFileSync } from 'node:fs'
@@ -22,9 +24,10 @@ import {
 import type {
   ClassifierJudge,
   CriteriaJudge,
-  PairwiseJudge,
   EvalCaseInit,
+  EvalCompletion,
   EvalReport,
+  PairwiseJudge,
   PromptEvalLink,
   PromptEvalLinkInit,
   PromptTemplateInit,
@@ -34,7 +37,15 @@ import type {
 
 export const EVAL_RUNNER_SCHEMA_VERSION = '1.0'
 
-const OUTPUT_KEYS = ['mockOutput', 'mock_output', 'output', 'expectedOutput', 'expected_output']
+const OUTPUT_KEYS = [
+  'mockCompletion',
+  'mock_completion',
+  'mockOutput',
+  'mock_output',
+  'output',
+  'expectedOutput',
+  'expected_output',
+]
 
 export interface EvalGate {
   passed: boolean
@@ -126,9 +137,13 @@ export async function runEvalFile(
     (_prompt, testCase) => {
       const output = outputs.get(testCase.id)!
       if (typeof output === 'string') return output
+      if (!isPairwiseOutput(output)) return output
       const call = outputCalls.get(testCase.id) ?? 0
       outputCalls.set(testCase.id, call + 1)
-      return call === 0 ? output.candidate : output.baseline
+      if (call > 0) return output.baseline
+      return output.toolRuntimeRecord === undefined
+        ? output.candidate
+        : { output: output.candidate, toolRuntimeRecord: output.toolRuntimeRecord }
     },
     {
       ...(options.judge === undefined ? {} : { judge: options.judge }),
@@ -316,14 +331,42 @@ function linkFromDict(
   return promptEvalLink(init)
 }
 
-type EvalOutput = string | { candidate: string; baseline: string }
+type PairwiseEvalOutput = {
+  candidate: string
+  baseline: string
+  toolRuntimeRecord?: Record<string, unknown>
+}
+
+type EvalOutput = string | EvalCompletion | PairwiseEvalOutput
 
 function parseOutput(value: unknown, caseId: string): EvalOutput {
   if (!isRecord(value)) return String(value)
-  if (typeof value.candidate !== 'string' || typeof value.baseline !== 'string') {
-    throw new Error(`pairwise outputs for case ${caseId} require string candidate and baseline values`)
+  const rawRecord = value.toolRuntimeRecord ?? value.tool_runtime_record
+  if ('output' in value) {
+    if (typeof value.output !== 'string') {
+      throw new Error(`completion output for case ${caseId} must be a string`)
+    }
+    if (rawRecord != null && !isRecord(rawRecord)) {
+      throw new Error(`Tool Runtime replay record for case ${caseId} must be an object`)
+    }
+    return {
+      output: value.output,
+      ...(rawRecord == null ? {} : { toolRuntimeRecord: rawRecord }),
+    }
   }
-  return { candidate: value.candidate, baseline: value.baseline }
+  if (typeof value.candidate !== 'string' || typeof value.baseline !== 'string') {
+    throw new Error(
+      `pairwise outputs for case ${caseId} require string candidate and baseline values`,
+    )
+  }
+  if (rawRecord != null && !isRecord(rawRecord)) {
+    throw new Error(`Tool Runtime replay record for case ${caseId} must be an object`)
+  }
+  return {
+    candidate: value.candidate,
+    baseline: value.baseline,
+    ...(rawRecord == null ? {} : { toolRuntimeRecord: rawRecord }),
+  }
 }
 
 function outputMap(payload: Record<string, unknown>, suite: EvalSuite): Map<string, EvalOutput> {
@@ -347,18 +390,26 @@ function outputMap(payload: Record<string, unknown>, suite: EvalSuite): Map<stri
     throw new Error(`deterministic eval runner requires outputs for case(s): ${missing.join(', ')}`)
   }
   const missingPairs = suite.cases
-    .filter((testCase) => testCase.judge instanceof PairwiseJudgeConfig && typeof outputs.get(testCase.id) === 'string')
+    .filter((testCase) =>
+      testCase.judge instanceof PairwiseJudgeConfig && !isPairwiseOutput(outputs.get(testCase.id)),
+    )
     .map((testCase) => testCase.id)
   if (missingPairs.length > 0) {
     throw new Error(`pairwise deterministic runner requires candidate and baseline outputs for case(s): ${missingPairs.join(', ')}`)
   }
   const unexpectedPairs = suite.cases
-    .filter((testCase) => !(testCase.judge instanceof PairwiseJudgeConfig) && typeof outputs.get(testCase.id) !== 'string')
+    .filter((testCase) =>
+      !(testCase.judge instanceof PairwiseJudgeConfig) && isPairwiseOutput(outputs.get(testCase.id)),
+    )
     .map((testCase) => testCase.id)
   if (unexpectedPairs.length > 0) {
     throw new Error(`candidate/baseline outputs require a pairwise judge for case(s): ${unexpectedPairs.join(', ')}`)
   }
   return outputs
+}
+
+function isPairwiseOutput(value: EvalOutput | undefined): value is PairwiseEvalOutput {
+  return value !== undefined && typeof value === 'object' && value !== null && 'candidate' in value
 }
 
 function loadBaselineScore(path: string): number {

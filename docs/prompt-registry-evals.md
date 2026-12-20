@@ -1,6 +1,6 @@
 # Prompt Registry + Evals
 
-> Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0
+> Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) · `F-AGT-03` (Trajectory assertions) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0; trajectory assertions in v3.4
 > v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), `F-EVAL-10` (batch classifier judge), and `F-EVAL-11` (judge result cache).
 
 The Prompt Registry stores versioned chat templates and renders them into
@@ -313,6 +313,87 @@ EvalSuite suite = new EvalSuite("support-smoke", List.of(new EvalCase(
 var report = suite.run(registry, (prompt, testCase) -> "Avery refund approved");
 System.out.println(report.score());
 ```
+
+## Agent Trajectory Assertions (F-AGT-03)
+
+Eval cases can check the tool sequence recorded by Tool Runtime in addition to
+the generated text. The built-in assertion types are:
+
+- `required_tools`: every listed tool must appear at least once.
+- `forbidden_tools`: none of the listed tools may appear.
+- `ordered_tools`: the listed tools must appear in order; other calls may occur
+  between them.
+- `max_steps`: the number of entries in `records` must be at or below the limit.
+
+Tool names come from `toolRuntimeRecord.records[].name`. A missing or malformed
+record fails a trajectory assertion. Existing text-only completion callbacks
+remain valid for text assertions; a case with trajectory assertions must return
+the replay record as part of its completion.
+
+```json
+{
+  "assertions": [
+    { "type": "required_tools", "value": ["request_approval", "refund_invoice"] },
+    { "type": "forbidden_tools", "value": ["send_without_approval"] },
+    { "type": "ordered_tools", "value": ["request_approval", "refund_invoice"] },
+    { "type": "max_steps", "value": 3 }
+  ]
+}
+```
+
+Return the generated text and record from the completion callback. Python uses
+`EvalCompletion(output=..., tool_runtime_record=...)`; JavaScript returns an
+object with `output` and `toolRuntimeRecord`; Java uses
+`new EvalCompletion(output, toolRuntimeRecord)`.
+
+```python
+from gavio import EvalCompletion
+
+replay_record = {"records": [{"name": "request_approval"}, {"name": "refund_invoice"}]}
+report = await suite.run(
+    registry,
+    lambda _prompt, _case: EvalCompletion(
+        output="Refund submitted.", tool_runtime_record=replay_record
+    ),
+)
+```
+
+```typescript
+const replayRecord = { records: [{ name: 'request_approval' }, { name: 'refund_invoice' }] }
+const report = await suite.run(registry, () => ({
+  output: 'Refund submitted.',
+  toolRuntimeRecord: replayRecord,
+}))
+```
+
+```java
+Map<String, Object> replayRecord = Map.of(
+    "records",
+    List.of(Map.of("name", "request_approval"), Map.of("name", "refund_invoice")));
+EvalReport report = suite.run(
+    registry,
+    (prompt, testCase) -> new EvalCompletion("Refund submitted.", replayRecord));
+```
+
+File-backed suites for `gavio eval run`, `runEvalFile`, and Java `EvalRunner`
+can provide the same data in `mockCompletion`:
+
+```json
+{
+  "mockCompletion": {
+    "output": "Refund submitted.",
+    "toolRuntimeRecord": {
+      "records": [
+        { "name": "request_approval" },
+        { "name": "refund_invoice" }
+      ]
+    }
+  }
+}
+```
+
+Reports keep the output hash and assertion results; they do not store the raw
+completion or replay record.
 
 ## Classifier Judge (v3.3 preview)
 

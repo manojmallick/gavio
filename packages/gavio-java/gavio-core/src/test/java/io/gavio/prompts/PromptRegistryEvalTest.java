@@ -98,6 +98,47 @@ class PromptRegistryEvalTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void trajectoryAssertionsGateSharedReplayVectorsAndKeepRecordsPrivate() throws Exception {
+        Path vectorPath = repoRoot().resolve("test-vectors/prompts/trajectory-assertions.json");
+        Map<String, Object> vectors = Json.parseObject(Files.readString(vectorPath));
+        Map<String, Object> suite = (Map<String, Object>) vectors.get("suite");
+        Map<String, Object> expectedReport = (Map<String, Object>) suite.get("expectedReport");
+
+        EvalRunResult result = EvalRunner.run(vectorPath);
+        Map<String, Object> report = result.report().toMap();
+        assertFalse(result.passed());
+        assertEquals(expectedReport.get("suiteId"), report.get("suiteId"));
+        assertEquals(((Number) expectedReport.get("totalCases")).intValue(), report.get("totalCases"));
+        assertEquals(((Number) expectedReport.get("passedCases")).intValue(), report.get("passedCases"));
+        assertEquals(((Number) expectedReport.get("failedCases")).intValue(), report.get("failedCases"));
+        assertEquals(
+                ((Number) expectedReport.get("score")).doubleValue(),
+                ((Number) report.get("score")).doubleValue(),
+                1e-9);
+
+        List<Map<String, Object>> results = (List<Map<String, Object>>) report.get("cases");
+        List<Map<String, Object>> cases = (List<Map<String, Object>>) suite.get("cases");
+        for (int i = 0; i < results.size(); i++) {
+            Map<String, Object> expected = (Map<String, Object>) cases.get(i).get("expected");
+            assertEquals(expected.get("passed"), results.get(i).get("passed"));
+            assertEquals(
+                    ((Number) expected.get("score")).doubleValue(),
+                    ((Number) results.get(i).get("score")).doubleValue(),
+                    1e-9);
+        }
+
+        String serialized = Json.write(result.toMap());
+        for (String contentKey : (List<String>) vectors.get("contentKeys")) {
+            assertFalse(serialized.contains("\"" + contentKey + "\""));
+        }
+        for (Map<String, Object> testCase : cases) {
+            Map<String, Object> completion = (Map<String, Object>) testCase.get("mockCompletion");
+            assertFalse(serialized.contains((String) completion.get("output")));
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void classifierJudgeRunsSharedThresholdAndFallbackVectorsWithoutPersistingInput() throws Exception {
         Map<String, Object> vectors = loadClassifierJudgeVector();
         Map<String, Object> rawRequest = (Map<String, Object>) vectors.get("request");
