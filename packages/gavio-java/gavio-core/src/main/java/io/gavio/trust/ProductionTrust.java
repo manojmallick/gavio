@@ -4,6 +4,8 @@ import io.gavio.json.Json;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -29,6 +31,9 @@ public final class ProductionTrust {
             "outputtext",
             "rawinput",
             "rawoutput");
+    private static final Set<String> RESIDENCY_OUTCOMES = Set.of("allow", "deny", "would_block");
+    private static final Set<String> RESIDENCY_PERIOD_FIELDS = Set.of(
+            "periodStart", "periodEnd", "callsWithResidency", "decisionCount", "outcomeCounts", "regions");
 
     private ProductionTrust() {}
 
@@ -67,6 +72,9 @@ public final class ProductionTrust {
         if (!Boolean.TRUE.equals(runtimeEvents.get("contentFree"))) {
             errors.add("evidence.runtimeEvents.contentFree must be true");
         }
+        if (evidence.containsKey("residencyPeriod")) {
+            errors.addAll(residencyPeriodErrors(evidence.get("residencyPeriod")));
+        }
 
         return new ProductionTrustVerification(errors.isEmpty(), List.copyOf(errors), computedHash);
     }
@@ -101,6 +109,139 @@ public final class ProductionTrust {
             }
         }
         return false;
+    }
+
+    private static List<String> residencyPeriodErrors(Object value) {
+        String prefix = "evidence.residencyPeriod";
+        if (!(value instanceof Map<?, ?> period)) {
+            return List.of(prefix + " must be an object");
+        }
+        List<String> errors = new ArrayList<>();
+        if (!period.keySet().equals(RESIDENCY_PERIOD_FIELDS)) {
+            errors.add(prefix + " must contain exactly the canonical residency period fields");
+        }
+        Instant start = null;
+        Instant end = null;
+        try {
+            start = parsePeriodTimestamp(period.get("periodStart"), prefix + ".periodStart");
+            end = parsePeriodTimestamp(period.get("periodEnd"), prefix + ".periodEnd");
+            if (!start.isBefore(end)) {
+                errors.add(prefix + ".periodStart must be before periodEnd");
+            }
+        } catch (IllegalArgumentException error) {
+            errors.add(error.getMessage());
+        }
+
+        Object calls = period.get("callsWithResidency");
+        Object decisions = period.get("decisionCount");
+        if (!isNonNegativeInteger(calls)) {
+            errors.add(prefix + ".callsWithResidency must be a non-negative integer");
+        }
+        if (!isNonNegativeInteger(decisions)) {
+            errors.add(prefix + ".decisionCount must be a non-negative integer");
+        }
+
+        Map<?, ?> outcomes = asMap(period.get("outcomeCounts"));
+        if (!outcomes.keySet().equals(RESIDENCY_OUTCOMES)) {
+            errors.add(prefix + ".outcomeCounts must contain allow, deny, and would_block");
+        } else if (RESIDENCY_OUTCOMES.stream().anyMatch(key -> !isNonNegativeInteger(outcomes.get(key)))) {
+            errors.add(prefix + ".outcomeCounts values must be non-negative integers");
+        } else if (isNonNegativeInteger(decisions) && sumCounts(outcomes) != ((Number) decisions).longValue()) {
+            errors.add(prefix + ".outcomeCounts must sum to decisionCount");
+        }
+        if (isNonNegativeInteger(calls) && isNonNegativeInteger(decisions)
+                && ((Number) calls).longValue() > ((Number) decisions).longValue()) {
+            errors.add(prefix + ".callsWithResidency cannot exceed decisionCount");
+        }
+
+        Object rawRegions = period.get("regions");
+        if (!(rawRegions instanceof List<?> regions)) {
+            errors.add(prefix + ".regions must be an array");
+            return errors;
+        }
+        Set<String> seen = new java.util.HashSet<>();
+        String previousRegion = null;
+        for (int index = 0; index < regions.size(); index++) {
+            String regionPrefix = prefix + ".regions[" + index + "]";
+            Object rawRegion = regions.get(index);
+            if (!(rawRegion instanceof Map<?, ?> region)) {
+                errors.add(regionPrefix + " must be an object");
+                continue;
+            }
+            if (!region.keySet().equals(Set.of("id", "jurisdiction", "decisionCount", "outcomeCounts"))) {
+                errors.add(regionPrefix + " must contain exactly the canonical region fields");
+            }
+            Object id = region.get("id");
+            Object jurisdiction = region.get("jurisdiction");
+            if (!(id instanceof String text) || text.isBlank()) {
+                errors.add(regionPrefix + ".id must be a non-empty string");
+            }
+            if (!(jurisdiction instanceof String text) || text.isBlank()) {
+                errors.add(regionPrefix + ".jurisdiction must be a non-empty string");
+            }
+            if (id instanceof String idText && jurisdiction instanceof String jurisdictionText) {
+                String normalizedId = idText.trim().toLowerCase(java.util.Locale.ROOT);
+                String normalizedJurisdiction = jurisdictionText.trim().toLowerCase(java.util.Locale.ROOT);
+                String key = normalizedId + "\u0000" + normalizedJurisdiction;
+                if (!seen.add(key)) errors.add(regionPrefix + " duplicates an endpoint region");
+                if (previousRegion != null && key.compareTo(previousRegion) < 0) {
+                    errors.add(prefix + ".regions must be sorted by id and jurisdiction");
+                }
+                previousRegion = key;
+            }
+            Object regionDecisions = region.get("decisionCount");
+            if (!isNonNegativeInteger(regionDecisions)) {
+                errors.add(regionPrefix + ".decisionCount must be a non-negative integer");
+            } else if (isNonNegativeInteger(decisions)
+                    && ((Number) regionDecisions).longValue() > ((Number) decisions).longValue()) {
+                errors.add(regionPrefix + ".decisionCount cannot exceed decisionCount");
+            }
+            Map<?, ?> regionOutcomes = asMap(region.get("outcomeCounts"));
+            if (!regionOutcomes.keySet().equals(RESIDENCY_OUTCOMES)) {
+                errors.add(regionPrefix + ".outcomeCounts must contain allow, deny, and would_block");
+            } else if (RESIDENCY_OUTCOMES.stream().anyMatch(key -> !isNonNegativeInteger(regionOutcomes.get(key)))) {
+                errors.add(regionPrefix + ".outcomeCounts values must be non-negative integers");
+            } else if (isNonNegativeInteger(regionDecisions)
+                    && sumCounts(regionOutcomes) != ((Number) regionDecisions).longValue()) {
+                errors.add(regionPrefix + ".outcomeCounts must sum to decisionCount");
+            } else if (outcomes.keySet().equals(RESIDENCY_OUTCOMES)) {
+                for (String outcome : RESIDENCY_OUTCOMES) {
+                    if (isNonNegativeInteger(regionOutcomes.get(outcome))
+                            && isNonNegativeInteger(outcomes.get(outcome))
+                            && ((Number) regionOutcomes.get(outcome)).longValue()
+                                    > ((Number) outcomes.get(outcome)).longValue()) {
+                        errors.add(regionPrefix + ".outcomeCounts." + outcome + " cannot exceed overall count");
+                    }
+                }
+            }
+        }
+        return errors;
+    }
+
+    private static Instant parsePeriodTimestamp(Object value, String field) {
+        if (!(value instanceof String text)
+                || !text.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z")) {
+            throw new IllegalArgumentException(field + " must be an ISO 8601 UTC timestamp ending in Z");
+        }
+        try {
+            return Instant.parse(text);
+        } catch (DateTimeParseException error) {
+            throw new IllegalArgumentException(field + " must be an ISO 8601 UTC timestamp ending in Z", error);
+        }
+    }
+
+    private static boolean isNonNegativeInteger(Object value) {
+        if (value instanceof java.math.BigInteger number) {
+            return number.signum() >= 0;
+        }
+        if (value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long) {
+            return ((Number) value).longValue() >= 0;
+        }
+        return false;
+    }
+
+    private static long sumCounts(Map<?, ?> values) {
+        return RESIDENCY_OUTCOMES.stream().mapToLong(key -> ((Number) values.get(key)).longValue()).sum();
     }
 
     private static String canonicalJson(Object value) {
@@ -175,6 +316,7 @@ public final class ProductionTrust {
                 "eventCount", 0,
                 "contentFree", Boolean.TRUE,
                 "eventTypes", List.of());
+        private Map<String, Object> residencyPeriod;
         private final List<Map<String, Object>> controls = new ArrayList<>();
         private final List<Map<String, Object>> documents = new ArrayList<>();
 
@@ -238,6 +380,11 @@ public final class ProductionTrust {
             return this;
         }
 
+        public Builder residencyPeriod(Map<String, Object> residencyPeriod) {
+            this.residencyPeriod = new LinkedHashMap<>(residencyPeriod);
+            return this;
+        }
+
         public Builder addControl(String type, String id, String status, String source) {
             this.controls.add(mapOf(
                     "type", type,
@@ -267,6 +414,9 @@ public final class ProductionTrust {
             evidence.put("auditChain", auditChain);
             evidence.put("runtimeEvents", runtimeEvents);
             evidence.put("controls", List.copyOf(controls));
+            if (residencyPeriod != null) {
+                evidence.put("residencyPeriod", residencyPeriod);
+            }
 
             Map<String, Object> bundle = new LinkedHashMap<>();
             bundle.put("schemaVersion", SCHEMA_VERSION);

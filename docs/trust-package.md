@@ -13,6 +13,10 @@ points to audit chains, runtime event exports, benchmark output, policy packs,
 eval reports, and architecture documents without storing raw prompt, response,
 or tool content.
 
+`bundleHash` is a canonical SHA-256 integrity hash. It detects edits when the
+bundle is verified, but it is not a private-key signature and does not identify
+who produced the bundle.
+
 ## Bundle Shape
 
 The canonical schema is
@@ -44,6 +48,26 @@ The canonical schema is
 `bundleHash` is the SHA-256 hash of the canonical bundle with the `bundleHash`
 field excluded. Any edit to the release identity, runtime metadata, evidence,
 privacy declaration, or document pointers changes the computed hash.
+
+## Residency Period Reports
+
+An optional `evidence.residencyPeriod` summary reports decisions in a UTC
+half-open interval: `periodStart` is included and `periodEnd` is excluded. The
+summary counts calls with residency metadata, all residency decisions by
+`allow`, `deny`, and `would_block` outcome, and totals by observed endpoint
+region and jurisdiction. It contains region metadata and counts only; request,
+response, and provider content are never included.
+
+The companion `evidence.auditChain` fields (`recordCount`, `headHash`,
+`tailHash`, and `verified`) describe the complete source chain. SDK builders
+verify that complete chain before selecting records in the requested period, so
+the period filter cannot hide a broken predecessor link. Verification checks
+the report's canonical shape, metadata-only boundary, and bundle integrity hash.
+It does not cryptographically sign the report.
+
+The shared vector at
+[`test-vectors/trust/residency-period-report.json`](../test-vectors/trust/residency-period-report.json)
+pins the period summary across Python, JavaScript, and Java.
 
 ## Threat Model
 
@@ -147,7 +171,55 @@ Map<String, Object> bundle = ProductionTrust.builder("trust-prod-support-2026-07
 ProductionTrustVerification result = ProductionTrust.verify(bundle);
 ```
 
+To build a period report, provide the full ordered audit chain and UTC
+boundaries. Python and JavaScript helpers return a Production Trust Bundle;
+Java's audit module helper accepts a configured `ProductionTrust.Builder`:
+
+```python
+from gavio import build_residency_evidence_report, verify_production_trust_bundle
+
+report = build_residency_evidence_report(
+    bundle_id="residency-prod-2026-07-12",
+    period_start="2026-07-12T00:00:00Z",
+    period_end="2026-07-13T00:00:00Z",
+    generated_at="2026-07-13T01:00:00Z",
+    release={"version": "3.3.0"},
+    runtime={"environment": "production", "policySource": "project:prod", "eventExportMode": "metadata_only"},
+    audit_records=audit_records,
+)
+assert verify_production_trust_bundle(report).valid
+```
+
+```ts
+import { buildResidencyEvidenceReport, verifyProductionTrustBundle } from 'gavio'
+
+const report = buildResidencyEvidenceReport({
+  bundleId: 'residency-prod-2026-07-12',
+  periodStart: '2026-07-12T00:00:00Z',
+  periodEnd: '2026-07-13T00:00:00Z',
+  generatedAt: '2026-07-13T01:00:00Z',
+  release: { version: '3.3.0' },
+  runtime: { environment: 'production', policySource: 'project:prod', eventExportMode: 'metadata_only' },
+  auditRecords,
+})
+console.log(verifyProductionTrustBundle(report).valid)
+```
+
+```java
+Map<String, Object> report = ResidencyEvidenceReport.build(
+    ProductionTrust.builder("residency-prod-2026-07-12")
+        .generatedAt("2026-07-13T01:00:00Z")
+        .release("3.3.0", "v3.3.0", commit)
+        .runtime("production", "project:prod", true, "metadata_only"),
+    auditRecords,
+    "2026-07-12T00:00:00Z",
+    "2026-07-13T00:00:00Z");
+System.out.println(ProductionTrust.verify(report).valid());
+```
+
 Runnable examples live in
 [`examples/python/14-production-trust`](../examples/python/14-production-trust/),
 [`examples/javascript/14-production-trust`](../examples/javascript/14-production-trust/),
 and [`examples/java/14-production-trust`](../examples/java/14-production-trust/).
+See also the cross-SDK
+[`residency evidence report example`](../examples/python/33-residency-evidence-report/).

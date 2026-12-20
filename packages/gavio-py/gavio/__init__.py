@@ -91,6 +91,7 @@ from .response import GavioResponse
 from .trust import (
     TrustBundleVerification,
     build_production_trust_bundle,
+    build_residency_evidence_report,
     trust_bundle_hash,
     verify_production_trust_bundle,
 )
@@ -198,6 +199,7 @@ __all__ = [
     "verify_platform_runtime_profile",
     "TrustBundleVerification",
     "build_production_trust_bundle",
+    "build_residency_evidence_report",
     "trust_bundle_hash",
     "verify_production_trust_bundle",
     "PlatformWorkflowReleaseResult",
