@@ -5,11 +5,10 @@ from __future__ import annotations
 import logging
 
 from ...context import InterceptorContext
-from ...exceptions import ProviderError
-from ...exceptions import ResidencyPolicyBlockedError
+from ...exceptions import ProviderError, ResidencyPolicyBlockedError
 from ...interceptors.chain import Executor
-from ...residency import evaluate_residency, record_residency_decision
 from ...request import GavioRequest
+from ...residency import evaluate_residency, record_residency_decision
 from ...response import GavioResponse
 from ...types import Provider
 from .policy import ExecutorPolicy
@@ -66,7 +65,7 @@ class FallbackChain(ExecutorPolicy):
                     decision["requestedResidency"],
                     decision["endpointRegions"],
                     "dry_run_would_block" if ctx.dry_run else "fallback_region_not_allowed",
-                )
+                ) from primary_error
 
             for adapter, decision in eligible:
                 try:

@@ -83,9 +83,9 @@ from .prompts import (
     evaluate_prompt_version_gate,
     evaluate_prompt_workflow,
 )
+from .providers import RegionAwareAdapter, with_endpoint_regions
 from .request import GavioRequest
 from .residency import EndpointRegion, ResidencyRequirement, evaluate_residency
-from .providers import RegionAwareAdapter, with_endpoint_regions
 from .response import GavioResponse
 from .trust import (
     TrustBundleVerification,
