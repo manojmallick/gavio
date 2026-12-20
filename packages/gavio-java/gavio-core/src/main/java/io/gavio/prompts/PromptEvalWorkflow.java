@@ -43,6 +43,11 @@ public final class PromptEvalWorkflow {
                         link.maxRegression()));
             }
         }
+        List<EvalCaseResult> taskCases = cases.stream().filter(c -> c.taskJudge() != null).toList();
+        int taskSuccessCount = (int) taskCases.stream().filter(c -> c.taskJudge().passed()).count();
+        Double taskSuccessRate = taskCases.isEmpty()
+                ? null
+                : EvalReport.round8((double) taskSuccessCount / taskCases.size());
         return new PromptVersionGate(
                 link.promptId(),
                 link.promptVersion(),
@@ -56,7 +61,10 @@ public final class PromptEvalWorkflow {
                 link.baselineScore(),
                 link.failUnder(),
                 link.maxRegression(),
-                scoreDelta);
+                scoreDelta,
+                taskCases.isEmpty() ? null : taskCases.size(),
+                taskCases.isEmpty() ? null : taskSuccessCount,
+                taskSuccessRate);
     }
 
     public static PromptWorkflowResult evaluate(EvalReport report, List<PromptEvalLink> links) {

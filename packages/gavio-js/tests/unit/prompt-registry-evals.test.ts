@@ -497,6 +497,67 @@ describe('Criteria judge vectors', () => {
   })
 })
 
+describe('Task judge vectors', () => {
+  it('links TaskRecords and reports task success by suite and prompt version', async () => {
+    const vectorPath = fileURLToPath(new URL(
+      '../../../../test-vectors/prompts/task-judge.json',
+      import.meta.url,
+    ))
+    const vectors = JSON.parse(readFileSync(vectorPath, 'utf8')) as {
+      expectedReport: {
+        totalCases: number
+        passedCases: number
+        taskJudgeCount: number
+        taskSuccessCount: number
+        taskSuccessRate: number
+      }
+      judgeResponses: Record<string, {
+        schemaVersion: 'gavio.criteria-judge-response.v1'
+        results: Array<{ criterionId: string; verdict: 'pass' | 'fail'; reason: string }>
+      }>
+    }
+    const requests: string[] = []
+    const adapter: CriteriaJudgeAdapter = {
+      name: 'task-fixture',
+      async judge(request) {
+        const rootRunId = request.taskRecord?.rootRunId
+        if (typeof rootRunId !== 'string') throw new Error('task judge request omitted its TaskRecord')
+        requests.push(rootRunId)
+        return CriteriaJudgeResponse.from(vectors.judgeResponses[request.caseId]!)
+      },
+    }
+    const run = await runEvalFile(vectorPath, { criteriaJudge: new CriteriaJudge([adapter]) })
+    const report = run.report
+    const serialized = JSON.stringify(run.toJSON())
+
+    expect(report.totalCases).toBe(vectors.expectedReport.totalCases)
+    expect(report.passedCases).toBe(vectors.expectedReport.passedCases)
+    expect(report.taskJudgeCount).toBe(vectors.expectedReport.taskJudgeCount)
+    expect(report.taskSuccessCount).toBe(vectors.expectedReport.taskSuccessCount)
+    expect(report.taskSuccessRate).toBe(vectors.expectedReport.taskSuccessRate)
+    expect(requests).toEqual(['root-run-pass', 'root-run-fail'])
+    expect(report.cases[0]!.taskJudge?.passed).toBe(true)
+    expect(report.cases[0]!.taskJudge?.taskRecordRootRunId).toBe('root-run-pass')
+    expect(report.cases[1]!.taskJudge?.passed).toBe(false)
+    expect(report.cases[2]!.taskJudge?.reason).toBe('task_record_missing')
+    expect(report.cases[3]!.taskJudge?.reason).toBe('task_record_invalid')
+    expect(run.workflow?.gates.map((gate) => [
+      gate.taskJudgeCount,
+      gate.taskSuccessCount,
+      gate.taskSuccessRate,
+    ])).toEqual([[2, 1, 0.5], [2, 0, 0]])
+    for (const privateValue of [
+      'PRIVATE TASK OUTPUT',
+      'trace-private-pass',
+      'agent-private-pass',
+      'session-private-pass',
+      'private_tool_pass',
+      'private_tool_fail',
+    ]) expect(serialized).not.toContain(privateValue)
+    expect(serialized).toContain('[redacted]')
+  })
+})
+
 describe('Prompt Registry v2 vectors', () => {
   it('loads signed manifest files and resolves semantic version selectors', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gavio-prompts-'))

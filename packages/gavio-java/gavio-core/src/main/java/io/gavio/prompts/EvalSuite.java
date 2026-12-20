@@ -29,12 +29,18 @@ public record EvalSuite(String id, List<EvalCase> cases) {
     public EvalReport run(
             PromptRegistry registry,
             BiFunction<RenderedPrompt, EvalCase, ?> complete) {
+        if (cases.stream().anyMatch(c -> c.judge() != null
+                || c.criteriaJudge() != null
+                || c.pairwiseJudge() != null
+                || c.taskJudge() != null)) {
+            return runAsync(registry, complete, null, null, null).join();
+        }
         List<EvalCaseResult> results = new ArrayList<>();
         for (EvalCase c : cases) {
             RenderedPrompt prompt = registry.render(c.templateId(), c.variables(), c.templateVersion());
             EvalCompletion completion = normalizeCompletion(complete.apply(prompt, c));
             results.add(toResult(
-                    c, prompt, completion.output(), completion.toolRuntimeRecord(), null, null, null));
+                    c, prompt, completion.output(), completion.toolRuntimeRecord(), null, null, null, null));
         }
         return new EvalReport(id, results);
     }
@@ -79,6 +85,9 @@ public record EvalSuite(String id, List<EvalCase> cases) {
             Integer judgeIndex = null;
             Integer criteriaJudgeIndex = null;
             Integer pairwiseJudgeIndex = null;
+            Integer taskJudgeIndex = null;
+            String taskRecordRootRunId = null;
+            TaskJudgeResult taskJudgeFailure = null;
             if (testCase.judge() != null) {
                 judgeIndex = requests.size();
                 requests.add(new JudgeRequest(
@@ -100,6 +109,26 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                         output);
                 criteriaJudgeIndex = criteriaFutures.size();
                 criteriaFutures.add(activeCriteriaJudge.evaluate(request, testCase.criteriaJudge()));
+            }
+            if (testCase.taskJudge() != null) {
+                taskRecordRootRunId = taskRecordRootRunId(completion.taskRecord());
+                if (taskRecordRootRunId == null) {
+                    String reason = completion.taskRecord() == null
+                            ? "task_record_missing"
+                            : "task_record_invalid";
+                    taskJudgeFailure = TaskJudgeResult.failed(reason);
+                } else {
+                    CriteriaJudgeRequest request = new CriteriaJudgeRequest(
+                            testCase.id(),
+                            testCase.templateId(),
+                            prompt.lineage().templateVersion(),
+                            prompt.messages(),
+                            testCase.taskJudge().criteria(),
+                            output,
+                            completion.taskRecord());
+                    taskJudgeIndex = criteriaFutures.size();
+                    criteriaFutures.add(activeCriteriaJudge.evaluate(request, testCase.taskJudge()));
+                }
             }
             if (testCase.pairwiseJudge() != null) {
                 String candidateVersion = prompt.lineage().templateVersion();
@@ -137,7 +166,10 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                     completion.toolRuntimeRecord(),
                     judgeIndex,
                     criteriaJudgeIndex,
-                    pairwiseJudgeIndex));
+                    pairwiseJudgeIndex,
+                    taskJudgeIndex,
+                    taskRecordRootRunId,
+                    taskJudgeFailure));
         }
         List<CompletableFuture<?>> auxiliaryFutures = new ArrayList<>();
         auxiliaryFutures.addAll(criteriaFutures);
@@ -156,6 +188,12 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                 PairwiseJudgeResult pairwiseResult = item.pairwiseJudgeIndex() == null
                         ? null
                         : pairwiseFutures.get(item.pairwiseJudgeIndex()).join();
+                TaskJudgeResult taskJudgeResult = item.taskJudgeFailure();
+                if (item.taskJudgeIndex() != null) {
+                    taskJudgeResult = TaskJudgeResult.judged(
+                            item.taskRecordRootRunId(),
+                            criteriaFutures.get(item.taskJudgeIndex()).join());
+                }
                 results.add(toResult(
                         item.testCase(),
                         item.prompt(),
@@ -163,7 +201,8 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                         item.toolRuntimeRecord(),
                         judgeResult,
                         criteriaResult,
-                        pairwiseResult));
+                        pairwiseResult,
+                        taskJudgeResult));
             }
             return new EvalReport(id, results);
         });
@@ -176,7 +215,10 @@ public record EvalSuite(String id, List<EvalCase> cases) {
             Map<String, Object> toolRuntimeRecord,
             Integer judgeIndex,
             Integer criteriaJudgeIndex,
-            Integer pairwiseJudgeIndex) {}
+            Integer pairwiseJudgeIndex,
+            Integer taskJudgeIndex,
+            String taskRecordRootRunId,
+            TaskJudgeResult taskJudgeFailure) {}
 
     private static EvalCaseResult toResult(
             EvalCase testCase,
@@ -185,7 +227,8 @@ public record EvalSuite(String id, List<EvalCase> cases) {
             Map<String, Object> toolRuntimeRecord,
             ClassifierJudgeResult judge,
             CriteriaJudgeResult criteriaJudge,
-            PairwiseJudgeResult pairwiseJudge) {
+            PairwiseJudgeResult pairwiseJudge,
+            TaskJudgeResult taskJudge) {
         List<EvalAssertionResult> assertions = new ArrayList<>();
         for (EvalAssertion assertion : testCase.assertions()) {
             assertions.add(assertion.check(output, toolRuntimeRecord));
@@ -198,15 +241,21 @@ public record EvalSuite(String id, List<EvalCase> cases) {
         }
         int passedCriteria = criteriaJudge == null ? 0 : (int) criteriaJudge.results().stream()
                 .filter(CriteriaJudgeOutcome::passed).count();
+        CriteriaJudgeResult taskCriteria = taskJudge == null ? null : taskJudge.criteriaJudge();
+        int passedTaskCriteria = taskCriteria == null ? 0 : (int) taskCriteria.results().stream()
+                .filter(CriteriaJudgeOutcome::passed).count();
         boolean passed = passedCount == assertions.size()
                 && (judge == null || judge.passed())
                 && (criteriaJudge == null || criteriaJudge.passed())
-                && (pairwiseJudge == null || pairwiseJudge.passed());
+                && (pairwiseJudge == null || pairwiseJudge.passed())
+                && (taskJudge == null || taskJudge.passed());
         int checks = assertions.size() + (criteriaJudge == null ? 0 : criteriaJudge.results().size())
+                + (taskCriteria == null ? (taskJudge == null ? 0 : 1) : taskCriteria.results().size())
                 + (judge == null ? 0 : 1) + (pairwiseJudge == null ? 0 : 1);
         double score = checks == 0
                 ? 0.0
                 : EvalReport.round8((double) (passedCount + passedCriteria
+                        + passedTaskCriteria
                         + (judge != null && judge.passed() ? 1 : 0)
                         + (pairwiseJudge != null && pairwiseJudge.passed() ? 1 : 0)) / checks);
         return new EvalCaseResult(
@@ -221,7 +270,17 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                 passed ? null : testCase.triage(),
                 judge,
                 criteriaJudge,
-                pairwiseJudge);
+                pairwiseJudge,
+                taskJudge);
+    }
+
+    private static String taskRecordRootRunId(Map<String, Object> taskRecord) {
+        if (taskRecord == null) return null;
+        Object raw = taskRecord.containsKey("rootRunId")
+                ? taskRecord.get("rootRunId")
+                : taskRecord.get("root_run_id");
+        if (!(raw instanceof String rootRunId) || rootRunId.trim().isEmpty()) return null;
+        return rootRunId.trim();
     }
 
     private static EvalCompletion normalizeCompletion(Object completion) {

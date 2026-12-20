@@ -1,6 +1,6 @@
 # Prompt Registry + Evals
 
-> Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) · `F-AGT-03` (Trajectory assertions) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0; trajectory assertions in v3.4
+> Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) · `F-AGT-03` (Trajectory assertions) · `F-AGT-04` (Task result judge) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0; agent eval features in v3.4
 > v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), `F-EVAL-10` (batch classifier judge), and `F-EVAL-11` (judge result cache).
 
 The Prompt Registry stores versioned chat templates and renders them into
@@ -395,6 +395,63 @@ can provide the same data in `mockCompletion`:
 Reports keep the output hash and assertion results; they do not store the raw
 completion or replay record.
 
+## Task Result Judge (F-AGT-04)
+
+Add an optional `taskJudge` criteria policy to an eval case to judge whether the
+final generated result completed the task described by the case. The criteria
+judge adapter receives the final response and the associated `taskRecord` along
+with the rendered prompt and rubric. The record must include a non-empty
+`rootRunId`; a missing record or missing/blank root run ID fails the task judge
+without calling an adapter.
+
+```json
+{
+  "id": "refund-task",
+  "templateId": "agent.task",
+  "variables": { "task": "refund the invoice" },
+  "assertions": [],
+  "taskJudge": {
+    "type": "criteria",
+    "criteria": [
+      { "id": "task-complete", "text": "The requested refund was completed." }
+    ]
+  }
+}
+```
+
+Return the record with the completion. Python uses `task_record`, JavaScript
+uses `taskRecord`, and Java uses the third `EvalCompletion` argument:
+
+```python
+EvalCompletion(output="Refund submitted.", task_record=task_record)
+```
+
+```typescript
+({ output: 'Refund submitted.', taskRecord })
+```
+
+```java
+new EvalCompletion("Refund submitted.", null, taskRecord)
+```
+
+File-backed suites carry the same data in `mockCompletion.taskRecord`. The
+Python `run_eval_file`, JavaScript `runEvalFile`, and Java `EvalRunner.Options`
+APIs accept a configured criteria judge adapter. The report adds a per-case
+`taskJudge` result linked by `taskRecordRootRunId`, plus `taskJudgeCount`,
+`taskSuccessCount`, and `taskSuccessRate`. Prompt-version gates report the same
+metrics for cases matching the linked prompt ID and version. These aggregate
+fields are omitted when no cases use a task judge. Missing or invalid records
+count as unsuccessful task judgments.
+
+Reports keep the root-run link, verdicts, and short redacted reasons; they do
+not store the final response or the full task record. The criteria judge adapter
+does receive the response and task record as transient input. See the [eval
+report schema](../spec/EvalReport.schema.json), [criteria judge
+schema](../spec/CriteriaJudge.schema.json), and [TaskRecord
+schema](../spec/TaskRecord.schema.json), plus the shared [task-judge
+vectors](../test-vectors/prompts/task-judge.json) for pass, fail,
+missing/invalid record, prompt-version rates, and content-redaction coverage.
+
 ## Classifier Judge (v3.3 preview)
 
 Cases opt into semantic classification with a `judge` object. The adapter receives
@@ -661,9 +718,10 @@ examples in `examples/{python,javascript,java}/30-pairwise-prompt-gate`.
   mapping by case ID across Python, JavaScript, and Java.
 - `test-vectors/prompts/classifier-judge.json`,
   `test-vectors/prompts/criteria-judge.json`, and
-  `test-vectors/prompts/pairwise-judge.json` verify semantic judge contracts,
-  including fallback, result parity, randomized winner mapping, and report
-  privacy.
+  `test-vectors/prompts/pairwise-judge.json`, and
+  `test-vectors/prompts/task-judge.json` verify semantic judge contracts,
+  including fallback, result parity, randomized winner mapping, task-record
+  linkage, and report privacy across Python, JavaScript, and Java.
 
 ## Examples
 

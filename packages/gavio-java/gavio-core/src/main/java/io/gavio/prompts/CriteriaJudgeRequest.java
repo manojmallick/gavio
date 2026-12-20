@@ -13,13 +13,25 @@ public record CriteriaJudgeRequest(
         String templateVersion,
         List<Message> messages,
         List<CriteriaJudgeCriterion> criteria,
-        String response) {
+        String response,
+        Map<String, Object> taskRecord) {
 
     public static final String SCHEMA_VERSION = "gavio.criteria-judge-request.v1";
 
     public CriteriaJudgeRequest {
         messages = List.copyOf(messages);
         criteria = List.copyOf(criteria);
+        taskRecord = taskRecord == null ? null : Map.copyOf(taskRecord);
+    }
+
+    public CriteriaJudgeRequest(
+            String caseId,
+            String templateId,
+            String templateVersion,
+            List<Message> messages,
+            List<CriteriaJudgeCriterion> criteria,
+            String response) {
+        this(caseId, templateId, templateVersion, messages, criteria, response, null);
     }
 
     public Map<String, Object> toMap() {
@@ -39,6 +51,9 @@ public record CriteriaJudgeRequest(
         }
         out.put("criteria", criterionMaps);
         out.put("response", response);
+        if (taskRecord != null) {
+            out.put("taskRecord", taskRecord);
+        }
         return out;
     }
 }

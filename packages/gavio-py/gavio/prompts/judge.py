@@ -8,7 +8,7 @@ import json
 import math
 import re
 from collections import OrderedDict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal, Protocol, cast
@@ -1038,9 +1038,10 @@ class CriteriaJudgeRequest:
     messages: tuple[dict[str, Any], ...]
     criteria: tuple[CriteriaJudgeCriterion, ...]
     response: str
+    task_record: Mapping[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "schemaVersion": "gavio.criteria-judge-request.v1",
             "caseId": self.case_id,
             "templateId": self.template_id,
@@ -1049,6 +1050,9 @@ class CriteriaJudgeRequest:
             "criteria": [criterion.to_dict() for criterion in self.criteria],
             "response": self.response,
         }
+        if self.task_record is not None:
+            data["taskRecord"] = dict(self.task_record)
+        return data
 
 
 @dataclass(frozen=True)
@@ -1160,6 +1164,31 @@ class CriteriaJudgeResult:
 
 
 @dataclass(frozen=True)
+class TaskJudgeResult:
+    """Metadata-safe criteria verdict linked to one root task record."""
+
+    task_record_root_run_id: str | None
+    criteria_judge: CriteriaJudgeResult | None
+    reason: str | None = None
+
+    @property
+    def passed(self) -> bool:
+        return self.criteria_judge is not None and self.criteria_judge.passed
+
+    def to_dict(self) -> dict[str, Any]:
+        data: dict[str, Any] = {
+            "schemaVersion": "gavio.task-judge-result.v1",
+            "taskRecordRootRunId": self.task_record_root_run_id,
+            "passed": self.passed,
+        }
+        if self.criteria_judge is not None:
+            data["criteriaJudge"] = self.criteria_judge.to_dict()
+        if self.reason is not None:
+            data["reason"] = self.reason
+        return data
+
+
+@dataclass(frozen=True)
 class CriteriaJudgeUnavailable:
     """A rubric point that could not be evaluated because all adapters were unavailable."""
 
@@ -1258,10 +1287,28 @@ def _sanitize_criteria_reason(
         if isinstance(message.get("content"), str)
     )
     sources.append(request.response)
+    sources.extend(_task_record_strings(request.task_record))
     safe_reason = reason
     for source in sorted({item for item in sources if item}, key=len, reverse=True):
         safe_reason = safe_reason.replace(source, "[redacted]")
     return safe_reason
+
+
+def _task_record_strings(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value] if value else []
+    if isinstance(value, Mapping):
+        result: list[str] = []
+        for key, item in value.items():
+            result.extend(_task_record_strings(key))
+            result.extend(_task_record_strings(item))
+        return result
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        result = []
+        for item in value:
+            result.extend(_task_record_strings(item))
+        return result
+    return []
 
 
 def _low_confidence_result(

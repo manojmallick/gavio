@@ -26,6 +26,7 @@ from gavio.prompts import (
     sign_prompt_manifest,
     verify_prompt_manifest_signature,
 )
+from gavio.prompts.runner import run_eval_file
 
 _VECTORS = Path(__file__).resolve().parents[4] / "test-vectors" / "prompts"
 
@@ -50,6 +51,10 @@ def _load_criteria_judge() -> dict:
     return json.loads((_VECTORS / "criteria-judge.json").read_text(encoding="utf-8"))
 
 
+def _load_task_judge() -> dict:
+    return json.loads((_VECTORS / "task-judge.json").read_text(encoding="utf-8"))
+
+
 class _VectorJudgeAdapter:
     def __init__(self, vector: dict) -> None:
         self.name = vector["name"]
@@ -70,6 +75,60 @@ class _VectorCriteriaJudgeAdapter:
         if self.result.get("unavailable"):
             raise JudgeUnavailableError("fixture unavailable")
         return CriteriaJudgeResponse.from_dict(self.result["response"])
+
+
+def test_task_judge_shared_vectors_link_records_and_report_success_by_version() -> None:
+    vectors = _load_task_judge()
+    requests: list[CriteriaJudgeRequest] = []
+
+    class Adapter:
+        name = "task-fixture"
+
+        async def judge(self, request: CriteriaJudgeRequest) -> CriteriaJudgeResponse:
+            requests.append(request)
+            return CriteriaJudgeResponse.from_dict(vectors["judgeResponses"][request.case_id])
+
+    result = run_eval_file(
+        _VECTORS / "task-judge.json",
+        criteria_judge=CriteriaJudge([Adapter()]),
+    )
+    data = result.to_dict()
+    expected = vectors["expectedReport"]
+
+    assert data["totalCases"] == expected["totalCases"]
+    assert data["passedCases"] == expected["passedCases"]
+    assert data["taskJudgeCount"] == expected["taskJudgeCount"]
+    assert data["taskSuccessCount"] == expected["taskSuccessCount"]
+    assert data["taskSuccessRate"] == expected["taskSuccessRate"]
+    assert len(requests) == 2
+    root_run_ids = []
+    for request in requests:
+        assert request.task_record is not None
+        root_run_ids.append(request.task_record["rootRunId"])
+    assert root_run_ids == ["root-run-pass", "root-run-fail"]
+    cases = {case["id"]: case for case in data["cases"]}
+    assert cases["task-pass"]["taskJudge"]["passed"] is True
+    assert cases["task-pass"]["taskJudge"]["taskRecordRootRunId"] == "root-run-pass"
+    assert cases["task-fail"]["taskJudge"]["passed"] is False
+    assert cases["task-missing-record"]["taskJudge"]["reason"] == "task_record_missing"
+    assert cases["task-invalid-record"]["taskJudge"]["reason"] == "task_record_invalid"
+    gates = data["workflow"]["gates"]
+    assert [
+        (gate["taskJudgeCount"], gate["taskSuccessCount"], gate["taskSuccessRate"])
+        for gate in gates
+    ] == [(2, 1, 0.5), (2, 0, 0.0)]
+
+    serialized = json.dumps(data)
+    for private_value in (
+        "PRIVATE TASK OUTPUT",
+        "trace-private-pass",
+        "agent-private-pass",
+        "session-private-pass",
+        "private_tool_pass",
+        "private_tool_fail",
+    ):
+        assert private_value not in serialized
+    assert "[redacted]" in serialized
 
 
 def _assert_workflow_content_safe(serialized: str, vector: dict) -> None:

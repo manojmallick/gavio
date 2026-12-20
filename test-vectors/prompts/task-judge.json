@@ -1,0 +1,144 @@
+{
+  "schemaVersion": "gavio.task-judge-vectors.v1",
+  "templates": [
+    {
+      "id": "agent.task",
+      "version": "1.0.0",
+      "messages": [
+        { "role": "system", "content": "Complete the requested task." },
+        { "role": "user", "content": "{{ task }}" }
+      ],
+      "requiredVariables": ["task"]
+    },
+    {
+      "id": "agent.task",
+      "version": "1.1.0",
+      "messages": [
+        { "role": "system", "content": "Complete the requested task carefully." },
+        { "role": "user", "content": "{{ task }}" }
+      ],
+      "requiredVariables": ["task"]
+    }
+  ],
+  "promptEvalLinks": [
+    { "promptId": "agent.task", "promptVersion": "1.0.0", "suiteId": "agent-task-results" },
+    { "promptId": "agent.task", "promptVersion": "1.1.0", "suiteId": "agent-task-results" }
+  ],
+  "judgeResponses": {
+    "task-pass": {
+      "schemaVersion": "gavio.criteria-judge-response.v1",
+      "results": [
+        { "criterionId": "task-complete", "verdict": "pass", "reason": "Finished root-run-pass using private_tool_pass." }
+      ]
+    },
+    "task-fail": {
+      "schemaVersion": "gavio.criteria-judge-response.v1",
+      "results": [
+        { "criterionId": "task-complete", "verdict": "fail", "reason": "Required task outcome was not produced." }
+      ]
+    }
+  },
+  "suite": {
+    "id": "agent-task-results",
+    "cases": [
+      {
+        "id": "task-pass",
+        "templateId": "agent.task",
+        "templateVersion": "1.0.0",
+        "variables": { "task": "refund an invoice" },
+        "taskJudge": {
+          "type": "criteria",
+          "criteria": [{ "id": "task-complete", "text": "The task was completed successfully." }]
+        },
+        "mockCompletion": {
+          "output": "PRIVATE TASK OUTPUT pass.",
+          "taskRecord": {
+            "schemaVersion": "1.0",
+            "rootRunId": "root-run-pass",
+            "traceIds": ["trace-private-pass"],
+            "agentIds": ["agent-private-pass"],
+            "sessionIds": ["session-private-pass"],
+            "outcome": "ok",
+            "callCount": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "blockedCount": 0,
+            "totalCostUsd": 0.01,
+            "tokens": { "prompt": 5, "completion": 3, "total": 8 },
+            "totalLatencyMs": 100,
+            "retryCount": 0,
+            "toolCallCount": 1,
+            "toolCallsByName": { "private_tool_pass": 1 }
+          }
+        }
+      },
+      {
+        "id": "task-fail",
+        "templateId": "agent.task",
+        "templateVersion": "1.0.0",
+        "variables": { "task": "refund an invoice" },
+        "taskJudge": {
+          "type": "criteria",
+          "criteria": [{ "id": "task-complete", "text": "The task was completed successfully." }]
+        },
+        "mockCompletion": {
+          "output": "PRIVATE TASK OUTPUT fail.",
+          "taskRecord": {
+            "schemaVersion": "1.0",
+            "rootRunId": "root-run-fail",
+            "traceIds": ["trace-private-fail"],
+            "agentIds": ["agent-private-fail"],
+            "sessionIds": ["session-private-fail"],
+            "outcome": "partial_error",
+            "callCount": 2,
+            "okCount": 1,
+            "errorCount": 1,
+            "blockedCount": 0,
+            "totalCostUsd": 0.02,
+            "tokens": { "prompt": 8, "completion": 4, "total": 12 },
+            "totalLatencyMs": 250,
+            "retryCount": 0,
+            "toolCallCount": 1,
+            "toolCallsByName": { "private_tool_fail": 1 }
+          }
+        }
+      },
+      {
+        "id": "task-missing-record",
+        "templateId": "agent.task",
+        "templateVersion": "1.1.0",
+        "variables": { "task": "refund an invoice" },
+        "taskJudge": {
+          "type": "criteria",
+          "criteria": [{ "id": "task-complete", "text": "The task was completed successfully." }]
+        },
+        "mockCompletion": { "output": "PRIVATE TASK OUTPUT missing record." }
+      },
+      {
+        "id": "task-invalid-record",
+        "templateId": "agent.task",
+        "templateVersion": "1.1.0",
+        "variables": { "task": "refund an invoice" },
+        "taskJudge": {
+          "type": "criteria",
+          "criteria": [{ "id": "task-complete", "text": "The task was completed successfully." }]
+        },
+        "mockCompletion": {
+          "output": "PRIVATE TASK OUTPUT invalid record.",
+          "taskRecord": { "schemaVersion": "1.0", "rootRunId": " " }
+        }
+      }
+    ]
+  },
+  "expectedReport": {
+    "totalCases": 4,
+    "passedCases": 1,
+    "taskJudgeCount": 4,
+    "taskSuccessCount": 1,
+    "taskSuccessRate": 0.25
+  },
+  "expectedPromptGates": [
+    { "promptVersion": "1.0.0", "taskJudgeCount": 2, "taskSuccessCount": 1, "taskSuccessRate": 0.5 },
+    { "promptVersion": "1.1.0", "taskJudgeCount": 2, "taskSuccessCount": 0, "taskSuccessRate": 0.0 }
+  ]
+}

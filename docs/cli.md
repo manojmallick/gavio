@@ -161,7 +161,10 @@ gavio eval run SUITE [--templates PATH]... [--baseline REPORT.json] \
 
 Runs a deterministic eval suite (JSON or YAML) and acts as a CI gate. No provider
 call is made: cases use fixed text outputs or `mockCompletion` fixtures with
-output text and a Tool Runtime replay record.
+output text, an optional Tool Runtime replay record, and an optional
+`taskRecord` for task-result evaluation. A task-judged case needs a non-empty
+`taskRecord.rootRunId`; use an SDK runner API with a configured criteria-judge
+adapter to perform the judgment. The CLI does not configure judge adapters.
 
 | Option | Meaning |
 |---|---|

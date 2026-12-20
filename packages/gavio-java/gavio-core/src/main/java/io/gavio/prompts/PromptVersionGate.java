@@ -18,11 +18,33 @@ public record PromptVersionGate(
         Double baselineScore,
         Double failUnder,
         double maxRegression,
-        Double scoreDelta) {
+        Double scoreDelta,
+        Integer taskJudgeCount,
+        Integer taskSuccessCount,
+        Double taskSuccessRate) {
 
     public PromptVersionGate {
         failedCases = List.copyOf(failedCases);
         reasons = List.copyOf(reasons);
+    }
+
+    public PromptVersionGate(
+            String promptId,
+            String promptVersion,
+            String suiteId,
+            boolean passed,
+            double score,
+            int totalCases,
+            int passedCases,
+            List<String> failedCases,
+            List<String> reasons,
+            Double baselineScore,
+            Double failUnder,
+            double maxRegression,
+            Double scoreDelta) {
+        this(promptId, promptVersion, suiteId, passed, score, totalCases, passedCases,
+                failedCases, reasons, baselineScore, failUnder, maxRegression, scoreDelta,
+                null, null, null);
     }
 
     public Map<String, Object> toMap() {
@@ -40,6 +62,11 @@ public record PromptVersionGate(
         out.put("failUnder", failUnder);
         out.put("maxRegression", maxRegression);
         out.put("scoreDelta", scoreDelta);
+        if (taskJudgeCount != null) {
+            out.put("taskJudgeCount", taskJudgeCount);
+            out.put("taskSuccessCount", taskSuccessCount);
+            out.put("taskSuccessRate", taskSuccessRate);
+        }
         return out;
     }
 }

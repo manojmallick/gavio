@@ -11,6 +11,9 @@
     "passedCases": { "type": "integer", "minimum": 0 },
     "failedCases": { "type": "integer", "minimum": 0 },
     "score": { "type": "number", "minimum": 0, "maximum": 1 },
+    "taskJudgeCount": { "type": "integer", "minimum": 1 },
+    "taskSuccessCount": { "type": "integer", "minimum": 0 },
+    "taskSuccessRate": { "type": "number", "minimum": 0, "maximum": 1 },
     "cases": {
       "type": "array",
       "items": { "$ref": "#/$defs/caseResult" }
@@ -57,6 +60,10 @@
           "$ref": "PairwiseJudge.v1.json#/$defs/result",
           "description": "Candidate versus previous-version comparison metadata. Raw prompts, responses, and criteria are never included."
         },
+        "taskJudge": {
+          "$ref": "#/$defs/taskJudgeResult",
+          "description": "Task-level criteria verdict linked to the TaskRecord root run. The report omits the final response and full TaskRecord."
+        },
         "triage": {
           "type": "object",
           "description": "Routing metadata for a failed case (category, severity, owner, action, notes); present only when the case failed and defined triage. Content-bearing metadata keys are replaced by <key>Hash.",
@@ -81,6 +88,18 @@
         "passed": { "type": "boolean" },
         "expected": {},
         "reason": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "taskJudgeResult": {
+      "type": "object",
+      "required": ["schemaVersion", "taskRecordRootRunId", "passed"],
+      "properties": {
+        "schemaVersion": { "const": "gavio.task-judge-result.v1" },
+        "taskRecordRootRunId": { "type": ["string", "null"] },
+        "passed": { "type": "boolean" },
+        "criteriaJudge": { "$ref": "CriteriaJudge.v1.json#/$defs/result" },
+        "reason": { "type": "string", "enum": ["task_record_missing", "task_record_invalid"] }
       },
       "additionalProperties": false
     },

@@ -280,6 +280,76 @@ class PromptRegistryEvalTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void taskJudgeVectorsLinkRecordsAndReportSuccessByVersion() throws Exception {
+        Map<String, Object> vector = loadTaskJudgeVector();
+        Map<String, Object> judgeResponses = (Map<String, Object>) vector.get("judgeResponses");
+        List<String> rootRunIds = new ArrayList<>();
+        CriteriaJudgeAdapter adapter = new CriteriaJudgeAdapter() {
+            @Override
+            public String name() {
+                return "task-fixture";
+            }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            public CompletableFuture<CriteriaJudgeResponse> judge(CriteriaJudgeRequest request) {
+                assertTrue(request.taskRecord() != null);
+                rootRunIds.add((String) request.taskRecord().get("rootRunId"));
+                Map<String, Object> response = (Map<String, Object>) judgeResponses.get(request.caseId());
+                List<CriteriaJudgeVerdict> results = new ArrayList<>();
+                for (Map<String, Object> item : (List<Map<String, Object>>) response.get("results")) {
+                    results.add(new CriteriaJudgeVerdict(
+                            (String) item.get("criterionId"),
+                            (String) item.get("verdict"),
+                            (String) item.get("reason")));
+                }
+                return CompletableFuture.completedFuture(new CriteriaJudgeResponse(results));
+            }
+        };
+        Path vectorPath = repoRoot().resolve("test-vectors/prompts/task-judge.json");
+        EvalRunResult result = EvalRunner.run(
+                vectorPath,
+                new EvalRunner.Options(List.of(), null, null, 0.0, null, new CriteriaJudge(List.of(adapter))));
+        EvalReport report = result.report();
+        Map<String, Object> wire = result.toMap();
+        List<EvalCaseResult> cases = report.cases();
+
+        assertEquals(4, report.totalCases());
+        assertEquals(1, report.passedCases());
+        assertEquals(4, report.taskJudgeCount());
+        assertEquals(1, report.taskSuccessCount());
+        assertEquals(0.25, report.taskSuccessRate(), 1e-9);
+        assertEquals(List.of("root-run-pass", "root-run-fail"), rootRunIds);
+        assertTrue(cases.get(0).taskJudge().passed());
+        assertEquals("root-run-pass", cases.get(0).taskJudge().taskRecordRootRunId());
+        assertFalse(cases.get(1).taskJudge().passed());
+        assertEquals("task_record_missing", cases.get(2).taskJudge().reason());
+        assertEquals("task_record_invalid", cases.get(3).taskJudge().reason());
+
+        Map<String, Object> workflow = (Map<String, Object>) wire.get("workflow");
+        List<Map<String, Object>> gates = (List<Map<String, Object>>) workflow.get("gates");
+        assertEquals(2, gates.get(0).get("taskJudgeCount"));
+        assertEquals(1, gates.get(0).get("taskSuccessCount"));
+        assertEquals(0.5, (Double) gates.get(0).get("taskSuccessRate"), 1e-9);
+        assertEquals(2, gates.get(1).get("taskJudgeCount"));
+        assertEquals(0, gates.get(1).get("taskSuccessCount"));
+        assertEquals(0.0, (Double) gates.get(1).get("taskSuccessRate"), 1e-9);
+
+        String serialized = Json.write(wire);
+        for (String privateValue : List.of(
+                "PRIVATE TASK OUTPUT",
+                "trace-private-pass",
+                "agent-private-pass",
+                "session-private-pass",
+                "private_tool_pass",
+                "private_tool_fail")) {
+            assertFalse(serialized.contains(privateValue));
+        }
+        assertTrue(serialized.contains("[redacted]"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void evalSuiteOnlyInvokesClassifierForOptedInCases() throws Exception {
         Map<String, Object> vectors = loadVector();
         List<Map<String, Object>> templateVectors = (List<Map<String, Object>>) vectors.get("templates");
@@ -546,6 +616,10 @@ class PromptRegistryEvalTest {
 
     private static Map<String, Object> loadCriteriaJudgeVector() throws Exception {
         return Json.parseObject(Files.readString(repoRoot().resolve("test-vectors/prompts/criteria-judge.json")));
+    }
+
+    private static Map<String, Object> loadTaskJudgeVector() throws Exception {
+        return Json.parseObject(Files.readString(repoRoot().resolve("test-vectors/prompts/task-judge.json")));
     }
 
     @SuppressWarnings("unchecked")

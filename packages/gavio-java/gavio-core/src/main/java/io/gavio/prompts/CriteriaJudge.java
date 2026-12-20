@@ -104,6 +104,7 @@ public final class CriteriaJudge {
                 sourceContent.add(message.content());
             }
             sourceContent.add(request.response());
+            addTaskRecordText(request.taskRecord(), sourceContent);
             sourceContent.removeIf(value -> value == null || value.isEmpty());
             sourceContent.sort((left, right) -> Integer.compare(right.length(), left.length()));
             for (String id : expectedIds) {
@@ -153,6 +154,21 @@ public final class CriteriaJudge {
             safe = safe.replace(content, "[redacted]");
         }
         return safe;
+    }
+
+    private static void addTaskRecordText(Object value, List<String> target) {
+        if (value instanceof String text) {
+            if (!text.isEmpty()) target.add(text);
+        } else if (value instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                addTaskRecordText(entry.getKey(), target);
+                addTaskRecordText(entry.getValue(), target);
+            }
+        } else if (value instanceof Iterable<?> values) {
+            for (Object item : values) {
+                addTaskRecordText(item, target);
+            }
+        }
     }
 
     private record Outcome(CriteriaJudgeResponse response, Throwable error) {}

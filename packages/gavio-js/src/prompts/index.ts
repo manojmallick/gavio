@@ -20,6 +20,7 @@ import type {
   CriteriaJudgeConfigInit,
   CriteriaJudgeResult,
   CriteriaJudgeRequestInit,
+  TaskJudgeResult,
 } from './judge.js'
 import {
   PairwiseJudge,
@@ -298,6 +299,7 @@ export type EvalAssertionType =
 export interface EvalCompletion {
   output: string
   toolRuntimeRecord?: Record<string, unknown> | null
+  taskRecord?: Record<string, unknown> | null
 }
 
 export interface EvalAssertionInit {
@@ -428,15 +430,28 @@ function toolRuntimeNames(record?: Record<string, unknown> | null): string[] | n
 
 function normalizeEvalCompletion(
   value: string | EvalCompletion,
-): { output: string; toolRuntimeRecord: Record<string, unknown> | null } {
-  if (typeof value === 'string') return { output: value, toolRuntimeRecord: null }
+): {
+  output: string
+  toolRuntimeRecord: Record<string, unknown> | null
+  taskRecord: Record<string, unknown> | null
+} {
+  if (typeof value === 'string') return { output: value, toolRuntimeRecord: null, taskRecord: null }
   if (!isRecord(value) || typeof value.output !== 'string') {
     throw new Error('eval completion must return a string or an object with string output')
   }
   return {
     output: value.output,
     toolRuntimeRecord: isRecord(value.toolRuntimeRecord) ? value.toolRuntimeRecord : null,
+    taskRecord: isRecord(value.taskRecord) ? value.taskRecord : null,
   }
+}
+
+function taskRecordRootRunId(taskRecord: Record<string, unknown> | null): string | null {
+  if (taskRecord === null) return null
+  const rootRunId = taskRecord.rootRunId ?? taskRecord.root_run_id
+  return typeof rootRunId === 'string' && rootRunId.trim().length > 0
+    ? rootRunId.trim()
+    : null
 }
 
 export interface EvalCaseInit {
@@ -448,6 +463,7 @@ export interface EvalCaseInit {
   metadata?: Record<string, unknown>
   triage?: EvalFailureTriageInit | null
   judge?: ClassifierJudgeConfigInit | CriteriaJudgeConfigInit | PairwiseJudgeConfigInit | null
+  taskJudge?: CriteriaJudgeConfigInit | null
 }
 
 export interface EvalFailureTriageInit {
@@ -477,6 +493,7 @@ export class EvalCase {
   readonly metadata: Record<string, unknown>
   readonly triage: EvalFailureTriage | null
   readonly judge: ClassifierJudgeConfig | CriteriaJudgeConfig | PairwiseJudgeConfig | null
+  readonly taskJudge: CriteriaJudgeConfig | null
 
   constructor(init: EvalCaseInit) {
     this.id = init.id
@@ -494,6 +511,7 @@ export class EvalCase {
         : init.judge.type === 'pairwise'
           ? new PairwiseJudgeConfig(init.judge)
           : new ClassifierJudgeConfig(init.judge as ClassifierJudgeConfigInit)
+    this.taskJudge = init.taskJudge == null ? null : new CriteriaJudgeConfig(init.taskJudge)
   }
 }
 
@@ -510,6 +528,7 @@ export interface EvalCaseResult {
   judge?: ClassifierJudgeResult
   criteriaJudge?: CriteriaJudgeResult
   pairwiseJudge?: PairwiseJudgeResult
+  taskJudge?: TaskJudgeResult
 }
 
 export interface EvalReport {
@@ -519,6 +538,9 @@ export interface EvalReport {
   failedCases: number
   score: number
   cases: EvalCaseResult[]
+  taskJudgeCount?: number
+  taskSuccessCount?: number
+  taskSuccessRate?: number
 }
 
 export type CompletionFn = (
@@ -549,17 +571,19 @@ export class EvalSuite {
       prompt: RenderedPrompt
       output: string
       toolRuntimeRecord: Record<string, unknown> | null
+      taskRecord: Record<string, unknown> | null
       assertions: EvalAssertionResult[]
       judgeIndex?: number
       criteriaJudgeResult?: CriteriaJudgeResult
       pairwiseJudgeResult?: PairwiseJudgeResult
+      taskJudgeResult?: TaskJudgeResult
     }> = []
     const requests: JudgeRequest[] = []
     const configs: ClassifierJudgeConfig[] = []
     for (const testCase of this.cases) {
       const prompt = registry.render(testCase.templateId, testCase.variables, testCase.templateVersion)
       const completion = normalizeEvalCompletion(await complete(prompt, testCase))
-      const { output, toolRuntimeRecord } = completion
+      const { output, toolRuntimeRecord, taskRecord } = completion
       const assertions = testCase.assertions.map((assertion) =>
         assertion.check(output, toolRuntimeRecord),
       )
@@ -568,6 +592,7 @@ export class EvalSuite {
         prompt,
         output,
         toolRuntimeRecord,
+        taskRecord,
         assertions,
       }
       if (testCase.judge !== null) {
@@ -619,6 +644,35 @@ export class EvalSuite {
           configs.push(testCase.judge)
         }
       }
+      if (testCase.taskJudge !== null) {
+        const rootRunId = taskRecordRootRunId(taskRecord)
+        if (rootRunId === null) {
+          preparedCase.taskJudgeResult = {
+            schemaVersion: 'gavio.task-judge-result.v1',
+            taskRecordRootRunId: null,
+            passed: false,
+            reason: taskRecord === null ? 'task_record_missing' : 'task_record_invalid',
+          }
+        } else {
+          const request = new CriteriaJudgeRequest({
+            caseId: testCase.id,
+            templateId: testCase.templateId,
+            templateVersion: prompt.lineage.templateVersion ?? '',
+            messages: prompt.messages,
+            criteria: testCase.taskJudge.criteria,
+            response: output,
+            taskRecord,
+          })
+          const criteriaJudge = await (options.criteriaJudge ?? new CriteriaJudge())
+            .evaluate(request, testCase.taskJudge)
+          preparedCase.taskJudgeResult = {
+            schemaVersion: 'gavio.task-judge-result.v1',
+            taskRecordRootRunId: rootRunId,
+            passed: criteriaJudge.passed,
+            criteriaJudge,
+          }
+        }
+      }
       prepared.push(preparedCase)
     }
 
@@ -632,18 +686,23 @@ export class EvalSuite {
       const passedAssertions = assertions.filter((assertion) => assertion.passed).length
       const criteriaJudgeResult = item.criteriaJudgeResult
       const pairwiseJudgeResult = item.pairwiseJudgeResult
+      const taskJudgeResult = item.taskJudgeResult
       const passedCriteria = criteriaJudgeResult?.results.filter((result) => result.passed).length ?? 0
+      const taskCriteria = taskJudgeResult?.criteriaJudge
+      const passedTaskCriteria = taskCriteria?.results.filter((result) => result.passed).length ?? 0
       const passed = assertions.every((assertion) => assertion.passed)
         && (judgeResult?.passed ?? true)
         && (criteriaJudgeResult?.passed ?? true)
         && (pairwiseJudgeResult?.passed ?? true)
+        && (taskJudgeResult?.passed ?? true)
       const checkCount = assertions.length
         + (criteriaJudgeResult?.results.length ?? 0)
+        + (taskCriteria?.results.length ?? (taskJudgeResult === undefined ? 0 : 1))
         + (judgeResult === undefined ? 0 : 1)
         + (pairwiseJudgeResult === undefined ? 0 : 1)
       const score = checkCount === 0
         ? 0
-        : round8((passedAssertions + passedCriteria + (judgeResult?.passed ? 1 : 0)
+        : round8((passedAssertions + passedCriteria + passedTaskCriteria + (judgeResult?.passed ? 1 : 0)
           + (pairwiseJudgeResult?.passed ? 1 : 0)) / checkCount)
       const result: EvalCaseResult = {
         id: testCase.id,
@@ -659,10 +718,13 @@ export class EvalSuite {
       if (judgeResult !== undefined) result.judge = judgeResult
       if (criteriaJudgeResult !== undefined) result.criteriaJudge = criteriaJudgeResult
       if (pairwiseJudgeResult !== undefined) result.pairwiseJudge = pairwiseJudgeResult
+      if (taskJudgeResult !== undefined) result.taskJudge = taskJudgeResult
       cases.push(result)
     }
     const passedCases = cases.filter((testCase) => testCase.passed).length
-    return {
+    const taskJudgeCount = cases.filter((testCase) => testCase.taskJudge !== undefined).length
+    const taskSuccessCount = cases.filter((testCase) => testCase.taskJudge?.passed === true).length
+    const report: EvalReport = {
       suiteId: this.id,
       totalCases: cases.length,
       passedCases,
@@ -670,6 +732,12 @@ export class EvalSuite {
       score: cases.length === 0 ? 0 : round8(cases.reduce((sum, c) => sum + c.score, 0) / cases.length),
       cases,
     }
+    if (taskJudgeCount > 0) {
+      report.taskJudgeCount = taskJudgeCount
+      report.taskSuccessCount = taskSuccessCount
+      report.taskSuccessRate = round8(taskSuccessCount / taskJudgeCount)
+    }
+    return report
   }
 }
 
@@ -710,6 +778,9 @@ export interface PromptVersionGate {
   failUnder?: number | null
   maxRegression: number
   scoreDelta?: number | null
+  taskJudgeCount?: number
+  taskSuccessCount?: number
+  taskSuccessRate?: number
 }
 
 export interface PromptWorkflowResult {
@@ -826,6 +897,7 @@ export type {
   ClassifierJudgeResult,
   CriteriaJudgeConfigInit,
   CriteriaJudgeRequestInit,
+  TaskJudgeResult,
 }
 
 export type {
@@ -848,6 +920,8 @@ export function evaluatePromptVersionGate(report: EvalReport, link: PromptEvalLi
     : []
   const failedCases = cases.filter((testCase) => !testCase.passed).map((testCase) => testCase.id)
   const score = cases.length === 0 ? 0 : round8(cases.reduce((sum, testCase) => sum + testCase.score, 0) / cases.length)
+  const taskJudgeCases = cases.filter((testCase) => testCase.taskJudge !== undefined)
+  const taskSuccessCount = taskJudgeCases.filter((testCase) => testCase.taskJudge?.passed === true).length
   const reasons: string[] = []
   if (cases.length === 0) reasons.push(`no eval cases found for ${parsed.promptId}@${parsed.promptVersion} in ${parsed.suiteId}`)
   if (failedCases.length > 0) reasons.push(`${failedCases.length} linked eval case(s) failed`)
@@ -861,7 +935,7 @@ export function evaluatePromptVersionGate(report: EvalReport, link: PromptEvalLi
       reasons.push(`score regression ${scoreDelta.toFixed(8)} exceeds allowed ${parsed.maxRegression.toFixed(8)}`)
     }
   }
-  return {
+  const gate: PromptVersionGate = {
     promptId: parsed.promptId,
     promptVersion: parsed.promptVersion,
     suiteId: parsed.suiteId,
@@ -876,6 +950,12 @@ export function evaluatePromptVersionGate(report: EvalReport, link: PromptEvalLi
     maxRegression: parsed.maxRegression,
     scoreDelta,
   }
+  if (taskJudgeCases.length > 0) {
+    gate.taskJudgeCount = taskJudgeCases.length
+    gate.taskSuccessCount = taskSuccessCount
+    gate.taskSuccessRate = round8(taskSuccessCount / taskJudgeCases.length)
+  }
+  return gate
 }
 
 export function evaluatePromptWorkflow(report: EvalReport, links: Array<PromptEvalLink | PromptEvalLinkInit>): PromptWorkflowResult {
