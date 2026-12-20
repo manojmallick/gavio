@@ -40,6 +40,7 @@ from .judge import (
     JudgeAdapter,
     JudgeRequest,
     JudgeUnavailableError,
+    TaskJudgeResult,
 )
 from .pairwise import (
     PAIRWISE_REQUEST_SCHEMA_VERSION,
@@ -145,6 +146,7 @@ __all__ = [
     "CriteriaJudgeResult",
     "CriteriaJudgeUnavailable",
     "CriteriaJudgeVerdict",
+    "TaskJudgeResult",
     "InMemoryClassifierJudgeCache",
     "JudgeAdapter",
     "JudgeRequest",

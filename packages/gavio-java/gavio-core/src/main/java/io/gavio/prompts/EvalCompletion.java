@@ -2,10 +2,17 @@ package io.gavio.prompts;
 
 import java.util.Map;
 
-/** Generated text plus an optional Tool Runtime replay record. */
-public record EvalCompletion(String output, Map<String, Object> toolRuntimeRecord) {
+/** Final generated text plus optional replay and root task records. */
+public record EvalCompletion(
+        String output,
+        Map<String, Object> toolRuntimeRecord,
+        Map<String, Object> taskRecord) {
 
     public EvalCompletion(String output) {
-        this(output, null);
+        this(output, null, null);
+    }
+
+    public EvalCompletion(String output, Map<String, Object> toolRuntimeRecord) {
+        this(output, toolRuntimeRecord, null);
     }
 }

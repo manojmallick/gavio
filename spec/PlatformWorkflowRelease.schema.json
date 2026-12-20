@@ -134,7 +134,10 @@
         "baselineScore": { "type": ["number", "null"] },
         "failUnder": { "type": ["number", "null"] },
         "maxRegression": { "type": "number" },
-        "scoreDelta": { "type": ["number", "null"] }
+        "scoreDelta": { "type": ["number", "null"] },
+        "taskJudgeCount": { "type": "integer", "minimum": 1 },
+        "taskSuccessCount": { "type": "integer", "minimum": 0 },
+        "taskSuccessRate": { "type": "number", "minimum": 0, "maximum": 1 }
       }
     },
     "evalRun": {

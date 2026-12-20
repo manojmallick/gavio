@@ -103,9 +103,9 @@ def run_eval_file(
     The runner is intentionally local and CI-friendly: every case must provide
     deterministic text through a case-level output key or a top-level
     ``outputs`` map. A ``mockCompletion`` object can pair output text with a
-    Tool Runtime replay record for trajectory assertions. Optional in-process
-    judges may evaluate cases with a ``judge`` policy; provider calls remain
-    application code.
+    Tool Runtime replay record for trajectory assertions or a TaskRecord for
+    task-result judging. Optional in-process judge adapters can evaluate
+    configured policies; provider calls remain application code.
     """
 
     suite_file = Path(suite_path).expanduser()
@@ -130,8 +130,9 @@ def run_eval_file(
         output_calls[case.id] = call + 1
         if call == 0:
             record = value.get("toolRuntimeRecord")
-            if record is not None:
-                return EvalCompletion(candidate, record)
+            task_record = value.get("taskRecord", value.get("task_record"))
+            if record is not None or task_record is not None:
+                return EvalCompletion(candidate, record, task_record)
             return candidate
         return baseline
 
@@ -470,7 +471,10 @@ def _output_map(
             record = value.get("toolRuntimeRecord", value.get("tool_runtime_record"))
             if record is not None and not isinstance(record, dict):
                 raise ValueError(f"Tool Runtime replay record for case {case_id} must be an object")
-            return EvalCompletion(output, record)
+            task_record = value.get("taskRecord", value.get("task_record"))
+            if task_record is not None and not isinstance(task_record, dict):
+                raise ValueError(f"TaskRecord for case {case_id} must be an object")
+            return EvalCompletion(output, record, task_record)
         candidate = value.get("candidate")
         baseline = value.get("baseline")
         if not isinstance(candidate, str) or not isinstance(baseline, str):
@@ -480,9 +484,14 @@ def _output_map(
         record = value.get("toolRuntimeRecord", value.get("tool_runtime_record"))
         if record is not None and not isinstance(record, dict):
             raise ValueError(f"Tool Runtime replay record for case {case_id} must be an object")
+        task_record = value.get("taskRecord", value.get("task_record"))
+        if task_record is not None and not isinstance(task_record, dict):
+            raise ValueError(f"TaskRecord for case {case_id} must be an object")
         parsed: dict[str, Any] = {"candidate": candidate, "baseline": baseline}
         if record is not None:
             parsed["toolRuntimeRecord"] = record
+        if task_record is not None:
+            parsed["taskRecord"] = task_record
         return parsed
 
     raw_outputs = (

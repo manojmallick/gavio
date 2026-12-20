@@ -31,6 +31,7 @@ from .judge import (
     CriteriaJudgeRequest,
     CriteriaJudgeResult,
     JudgeRequest,
+    TaskJudgeResult,
 )
 from .pairwise import PairwiseJudge, PairwiseJudgeConfig, PairwiseJudgeResult
 
@@ -374,10 +375,11 @@ class EvalAssertionResult:
 
 @dataclass(frozen=True)
 class EvalCompletion:
-    """Generated text plus an optional Tool Runtime replay record."""
+    """Final generated text plus optional replay and root task records."""
 
     output: str
     tool_runtime_record: Mapping[str, Any] | None = None
+    task_record: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -479,6 +481,15 @@ def _tool_runtime_names(record: Mapping[str, Any] | None) -> list[str] | None:
     return names
 
 
+def _task_record_root_run_id(record: Mapping[str, Any] | None) -> str | None:
+    if not isinstance(record, Mapping):
+        return None
+    root_run_id = record.get("rootRunId", record.get("root_run_id"))
+    if not isinstance(root_run_id, str) or not root_run_id.strip():
+        return None
+    return root_run_id.strip()
+
+
 @dataclass(frozen=True)
 class EvalCase:
     id: str
@@ -489,6 +500,7 @@ class EvalCase:
     metadata: dict[str, Any] = field(default_factory=dict)
     triage: EvalFailureTriage | None = None
     judge: ClassifierJudgeConfig | CriteriaJudgeConfig | PairwiseJudgeConfig | None = None
+    task_judge: CriteriaJudgeConfig | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> EvalCase:
@@ -506,6 +518,12 @@ class EvalCase:
                 if raw_judge.get("type") == "pairwise"
                 else ClassifierJudgeConfig.from_dict(raw_judge)
             )
+        raw_task_judge = data.get("taskJudge", data.get("task_judge"))
+        task_judge = (
+            CriteriaJudgeConfig.from_dict(raw_task_judge)
+            if isinstance(raw_task_judge, dict)
+            else None
+        )
         return cls(
             id=str(data["id"]),
             template_id=str(data["templateId"]),
@@ -515,6 +533,7 @@ class EvalCase:
             metadata=_sanitize_workflow_metadata(metadata),
             triage=EvalFailureTriage.from_dict(triage) if isinstance(triage, dict) else None,
             judge=judge,
+            task_judge=task_judge,
         )
 
 
@@ -571,6 +590,7 @@ class EvalCaseResult:
     judge: ClassifierJudgeResult | None = None
     criteria_judge: CriteriaJudgeResult | None = None
     pairwise_judge: PairwiseJudgeResult | None = None
+    task_judge: TaskJudgeResult | None = None
 
     def to_dict(self) -> dict[str, Any]:
         data = {
@@ -591,6 +611,8 @@ class EvalCaseResult:
             data["criteriaJudge"] = self.criteria_judge.to_dict()
         if self.pairwise_judge is not None:
             data["pairwiseJudge"] = self.pairwise_judge.to_dict()
+        if self.task_judge is not None:
+            data["taskJudge"] = self.task_judge.to_dict()
         return data
 
 
@@ -617,8 +639,24 @@ class EvalReport:
             return 0.0
         return _round8(sum(case.score for case in self.cases) / len(self.cases))
 
+    @property
+    def task_judge_count(self) -> int:
+        return sum(1 for case in self.cases if case.task_judge is not None)
+
+    @property
+    def task_success_count(self) -> int:
+        return sum(
+            1 for case in self.cases if case.task_judge is not None and case.task_judge.passed
+        )
+
+    @property
+    def task_success_rate(self) -> float | None:
+        if self.task_judge_count == 0:
+            return None
+        return _round8(self.task_success_count / self.task_judge_count)
+
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "suiteId": self.suite_id,
             "totalCases": self.total_cases,
             "passedCases": self.passed_cases,
@@ -626,6 +664,11 @@ class EvalReport:
             "score": self.score,
             "cases": [case.to_dict() for case in self.cases],
         }
+        if self.task_success_rate is not None:
+            data["taskJudgeCount"] = self.task_judge_count
+            data["taskSuccessCount"] = self.task_success_count
+            data["taskSuccessRate"] = self.task_success_rate
+        return data
 
 
 if TYPE_CHECKING:
@@ -667,6 +710,7 @@ class EvalSuite:
                 int | None,
                 CriteriaJudgeResult | None,
                 PairwiseJudgeResult | None,
+                TaskJudgeResult | None,
             ]
         ] = []
         judge_requests: list[JudgeRequest] = []
@@ -686,15 +730,18 @@ class EvalSuite:
             if isinstance(completion_value, EvalCompletion):
                 output = completion_value.output
                 tool_runtime_record = completion_value.tool_runtime_record
+                task_record = completion_value.task_record
             else:
                 output = str(completion_value)
                 tool_runtime_record = None
+                task_record = None
             assertion_results = tuple(
                 assertion.check(output, tool_runtime_record) for assertion in case.assertions
             )
             judge_index = None
             criteria_judge_result = None
             pairwise_judge_result = None
+            task_judge_result = None
             if case.judge is not None:
                 if isinstance(case.judge, CriteriaJudgeConfig):
                     active_criteria_judge = (
@@ -769,6 +816,30 @@ class EvalSuite:
                         )
                     )
                     judge_configs.append(case.judge)
+            if case.task_judge is not None:
+                task_record_root_run_id = _task_record_root_run_id(task_record)
+                if task_record_root_run_id is None:
+                    reason = "task_record_missing" if task_record is None else "task_record_invalid"
+                    task_judge_result = TaskJudgeResult(None, None, reason)
+                else:
+                    active_criteria_judge = (
+                        criteria_judge if criteria_judge is not None else CriteriaJudge()
+                    )
+                    criteria_result = await active_criteria_judge.evaluate(
+                        CriteriaJudgeRequest(
+                            case_id=case.id,
+                            template_id=case.template_id,
+                            template_version=rendered.lineage.template_version or "",
+                            messages=tuple(dict(message) for message in rendered.messages),
+                            criteria=case.task_judge.criteria,
+                            response=str(output),
+                            task_record=task_record,
+                        ),
+                        case.task_judge,
+                    )
+                    task_judge_result = TaskJudgeResult(
+                        task_record_root_run_id, criteria_result
+                    )
             prepared.append(
                 (
                     case,
@@ -778,6 +849,7 @@ class EvalSuite:
                     judge_index,
                     criteria_judge_result,
                     pairwise_judge_result,
+                    task_judge_result,
                 )
             )
 
@@ -795,6 +867,7 @@ class EvalSuite:
             judge_index,
             criteria_judge_result,
             pairwise_judge_result,
+            task_judge_result,
         ) in prepared:
             judge_result = judge_results[judge_index] if judge_index is not None else None
             passed_assertions = sum(1 for result in assertion_results if result.passed)
@@ -802,13 +875,23 @@ class EvalSuite:
                 (judge_result is None or judge_result.passed)
                 and (criteria_judge_result is None or criteria_judge_result.passed)
                 and (pairwise_judge_result is None or pairwise_judge_result.passed)
+                and (task_judge_result is None or task_judge_result.passed)
             )
             criteria_count = (
                 len(criteria_judge_result.results) if criteria_judge_result is not None else 0
             )
+            task_criteria_result = (
+                task_judge_result.criteria_judge if task_judge_result is not None else None
+            )
+            task_check_count = (
+                len(task_criteria_result.results)
+                if task_criteria_result is not None
+                else (1 if task_judge_result is not None else 0)
+            )
             check_count = (
                 len(assertion_results)
                 + criteria_count
+                + task_check_count
                 + (1 if judge_result is not None else 0)
                 + (1 if pairwise_judge_result is not None else 0)
             )
@@ -818,6 +901,11 @@ class EvalSuite:
                 + (
                     sum(1 for result in criteria_judge_result.results if result.verdict == "pass")
                     if criteria_judge_result is not None
+                    else 0
+                )
+                + (
+                    sum(1 for result in task_criteria_result.results if result.verdict == "pass")
+                    if task_criteria_result is not None
                     else 0
                 )
                 + (1 if pairwise_judge_result is not None and pairwise_judge_result.passed else 0)
@@ -837,6 +925,7 @@ class EvalSuite:
                     judge=judge_result,
                     criteria_judge=criteria_judge_result,
                     pairwise_judge=pairwise_judge_result,
+                    task_judge=task_judge_result,
                 )
             )
         return EvalReport(self.id, tuple(results))
@@ -936,9 +1025,12 @@ class PromptVersionGate:
     fail_under: float | None = None
     max_regression: float = 0.0
     score_delta: float | None = None
+    task_judge_count: int | None = None
+    task_success_count: int | None = None
+    task_success_rate: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "promptId": self.prompt_id,
             "promptVersion": self.prompt_version,
             "suiteId": self.suite_id,
@@ -953,6 +1045,11 @@ class PromptVersionGate:
             "maxRegression": self.max_regression,
             "scoreDelta": self.score_delta,
         }
+        if self.task_judge_count is not None:
+            data["taskJudgeCount"] = self.task_judge_count
+            data["taskSuccessCount"] = self.task_success_count
+            data["taskSuccessRate"] = self.task_success_rate
+        return data
 
 
 @dataclass(frozen=True)
@@ -1040,6 +1137,10 @@ def evaluate_prompt_version_gate(report: EvalReport, link: PromptEvalLink) -> Pr
                 "score regression "
                 f"{score_delta:.8f} exceeds allowed {link.max_regression:.8f}"
             )
+    judged_cases = tuple(case for case in matched_cases if case.task_judge is not None)
+    task_success_count = sum(
+        1 for case in judged_cases if case.task_judge is not None and case.task_judge.passed
+    )
     return PromptVersionGate(
         prompt_id=link.prompt_id,
         prompt_version=link.prompt_version,
@@ -1054,6 +1155,11 @@ def evaluate_prompt_version_gate(report: EvalReport, link: PromptEvalLink) -> Pr
         fail_under=link.fail_under,
         max_regression=link.max_regression,
         score_delta=score_delta,
+        task_judge_count=len(judged_cases) if judged_cases else None,
+        task_success_count=task_success_count if judged_cases else None,
+        task_success_rate=(
+            _round8(task_success_count / len(judged_cases)) if judged_cases else None
+        ),
     )
 
 

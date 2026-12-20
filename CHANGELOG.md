@@ -12,6 +12,10 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 ## [Unreleased]
 
 ### Added
+- **Task result judge (F-AGT-04).** Prompt eval cases can judge the final task
+  response against a linked TaskRecord. Reports keep a root-run link and
+  metadata-safe verdicts, with success counts and rates per suite and prompt
+  version across Python, JavaScript, and Java.
 - **Agent trajectory assertions (F-AGT-03).** Prompt eval cases can require,
   forbid, order, and limit tool calls from Tool Runtime replay records. Structured
   completions and file-backed `mockCompletion` fixtures supply replay data while

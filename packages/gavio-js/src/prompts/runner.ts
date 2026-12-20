@@ -141,9 +141,13 @@ export async function runEvalFile(
       const call = outputCalls.get(testCase.id) ?? 0
       outputCalls.set(testCase.id, call + 1)
       if (call > 0) return output.baseline
-      return output.toolRuntimeRecord === undefined
+      return output.toolRuntimeRecord === undefined && output.taskRecord === undefined
         ? output.candidate
-        : { output: output.candidate, toolRuntimeRecord: output.toolRuntimeRecord }
+        : {
+          output: output.candidate,
+          ...(output.toolRuntimeRecord === undefined ? {} : { toolRuntimeRecord: output.toolRuntimeRecord }),
+          ...(output.taskRecord === undefined ? {} : { taskRecord: output.taskRecord }),
+        }
     },
     {
       ...(options.judge === undefined ? {} : { judge: options.judge }),
@@ -223,6 +227,7 @@ function caseInit(data: Record<string, unknown>): EvalCaseInit {
   }
   if (isRecord(data.triage)) init.triage = data.triage
   if (isRecord(data.judge)) init.judge = data.judge as unknown as EvalCaseInit['judge']
+  if (isRecord(data.taskJudge)) init.taskJudge = data.taskJudge as unknown as EvalCaseInit['taskJudge']
   return init
 }
 
@@ -335,6 +340,7 @@ type PairwiseEvalOutput = {
   candidate: string
   baseline: string
   toolRuntimeRecord?: Record<string, unknown>
+  taskRecord?: Record<string, unknown>
 }
 
 type EvalOutput = string | EvalCompletion | PairwiseEvalOutput
@@ -349,9 +355,14 @@ function parseOutput(value: unknown, caseId: string): EvalOutput {
     if (rawRecord != null && !isRecord(rawRecord)) {
       throw new Error(`Tool Runtime replay record for case ${caseId} must be an object`)
     }
+    const rawTaskRecord = value.taskRecord ?? value.task_record
+    if (rawTaskRecord != null && !isRecord(rawTaskRecord)) {
+      throw new Error(`TaskRecord for case ${caseId} must be an object`)
+    }
     return {
       output: value.output,
       ...(rawRecord == null ? {} : { toolRuntimeRecord: rawRecord }),
+      ...(rawTaskRecord == null ? {} : { taskRecord: rawTaskRecord }),
     }
   }
   if (typeof value.candidate !== 'string' || typeof value.baseline !== 'string') {
@@ -362,10 +373,15 @@ function parseOutput(value: unknown, caseId: string): EvalOutput {
   if (rawRecord != null && !isRecord(rawRecord)) {
     throw new Error(`Tool Runtime replay record for case ${caseId} must be an object`)
   }
+  const rawTaskRecord = value.taskRecord ?? value.task_record
+  if (rawTaskRecord != null && !isRecord(rawTaskRecord)) {
+    throw new Error(`TaskRecord for case ${caseId} must be an object`)
+  }
   return {
     candidate: value.candidate,
     baseline: value.baseline,
     ...(rawRecord == null ? {} : { toolRuntimeRecord: rawRecord }),
+    ...(rawTaskRecord == null ? {} : { taskRecord: rawTaskRecord }),
   }
 }
 

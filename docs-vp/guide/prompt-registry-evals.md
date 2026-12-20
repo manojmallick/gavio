@@ -2,6 +2,7 @@
 
 > Since v1.4.0: `F-EVAL-01` and `F-EVAL-02`. Since v2.1.0: `F-EVAL-03`.
 > Since v2.2.0: `F-EVAL-04`. Since v2.4.0: `F-EVAL-05`.
+> v3.4: `F-AGT-03` (agent trajectory assertions) and `F-AGT-04` (task result judge).
 > v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), `F-EVAL-08` (criteria judge), `F-EVAL-09` (pairwise prompt comparison), `F-EVAL-10` (batch classifier judge), and `F-EVAL-11` (judge result cache).
 
 The Prompt Registry stores versioned chat templates and renders them into Gavio
@@ -9,6 +10,35 @@ messages with `PromptLineage` attached. Eval suites run deterministic cases
 against a supplied completion function and can opt into classifier judgments
 for semantic checks. Reports keep pass/fail, score, assertion and judge
 metadata, and output hashes instead of raw model output.
+
+## Task Result Judge (F-AGT-04)
+
+An eval case can opt into a criteria judge for the final task result:
+
+```json
+{
+  "taskJudge": {
+    "type": "criteria",
+    "criteria": [{ "id": "task-complete", "text": "The requested task was completed." }]
+  }
+}
+```
+
+The judge adapter receives the final response and its `taskRecord`. A record
+must include a non-empty `rootRunId`; if it is missing or blank, the task
+judgment fails without calling the adapter. Completion callbacks return the
+record as `task_record` (Python), `taskRecord` (JavaScript), or the third
+`EvalCompletion` argument (Java). File-backed `mockCompletion` fixtures use
+`taskRecord` too.
+
+Case reports keep a `taskJudge` verdict and root-run link without storing the
+full task record or final response. Suite reports and matching prompt-version
+gates expose `taskJudgeCount`, `taskSuccessCount`, and `taskSuccessRate` when
+at least one task judge ran. Missing/invalid records count as task failures.
+The file-backed SDK runner APIs accept a criteria judge adapter, as described
+in the [Criteria Judge](../../docs/prompt-registry-evals.md#criteria-judge-v33-preview)
+section. Shared pass/fail, missing-record, prompt-version, and privacy cases
+are in [`task-judge.json`](../../test-vectors/prompts/task-judge.json).
 
 ## Prompt Registry v2
 

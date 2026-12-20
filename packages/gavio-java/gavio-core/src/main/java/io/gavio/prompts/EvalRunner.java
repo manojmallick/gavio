@@ -106,7 +106,8 @@ public final class EvalRunner {
         boolean hasJudgeCases = suite.cases().stream()
                 .anyMatch(testCase -> testCase.judge() != null
                         || testCase.criteriaJudge() != null
-                        || testCase.pairwiseJudge() != null);
+                        || testCase.pairwiseJudge() != null
+                        || testCase.taskJudge() != null);
         EvalReport report = hasJudgeCases
                 ? suite.runAsync(
                                 registry,
@@ -336,28 +337,34 @@ public final class EvalRunner {
             String output,
             String candidate,
             String baseline,
-            Map<String, Object> toolRuntimeRecord) {
+            Map<String, Object> toolRuntimeRecord,
+            Map<String, Object> taskRecord) {
         boolean pairwise() {
             return candidate != null && baseline != null;
         }
 
         Object completion() {
-            return toolRuntimeRecord == null ? output : new EvalCompletion(output, toolRuntimeRecord);
+            return toolRuntimeRecord == null && taskRecord == null
+                    ? output
+                    : new EvalCompletion(output, toolRuntimeRecord, taskRecord);
         }
 
         Object candidateCompletion() {
-            return toolRuntimeRecord == null ? candidate : new EvalCompletion(candidate, toolRuntimeRecord);
+            return toolRuntimeRecord == null && taskRecord == null
+                    ? candidate
+                    : new EvalCompletion(candidate, toolRuntimeRecord, taskRecord);
         }
     }
 
     private static EvalOutput parseOutput(Object value, String caseId) {
         if (!(value instanceof Map<?, ?> map)) {
-            return new EvalOutput(String.valueOf(value), null, null, null);
+            return new EvalOutput(String.valueOf(value), null, null, null, null);
         }
         Object output = map.get("output");
         Map<String, Object> toolRuntimeRecord = toolRuntimeRecord(map, caseId);
+        Map<String, Object> taskRecord = taskRecord(map, caseId);
         if (output instanceof String text) {
-            return new EvalOutput(text, null, null, toolRuntimeRecord);
+            return new EvalOutput(text, null, null, toolRuntimeRecord, taskRecord);
         }
         Object candidate = map.get("candidate");
         Object baseline = map.get("baseline");
@@ -365,7 +372,7 @@ public final class EvalRunner {
             throw new IllegalArgumentException(
                     "pairwise outputs for case " + caseId + " require string candidate and baseline values");
         }
-        return new EvalOutput(null, (String) candidate, (String) baseline, toolRuntimeRecord);
+        return new EvalOutput(null, (String) candidate, (String) baseline, toolRuntimeRecord, taskRecord);
     }
 
     @SuppressWarnings("unchecked")
@@ -377,6 +384,18 @@ public final class EvalRunner {
         if (!(record instanceof Map<?, ?> map)) {
             throw new IllegalArgumentException(
                     "Tool Runtime replay record for case " + caseId + " must be an object");
+        }
+        return (Map<String, Object>) map;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> taskRecord(Map<?, ?> output, String caseId) {
+        Object record = output.containsKey("taskRecord")
+                ? output.get("taskRecord")
+                : output.get("task_record");
+        if (record == null) return null;
+        if (!(record instanceof Map<?, ?> map)) {
+            throw new IllegalArgumentException("TaskRecord for case " + caseId + " must be an object");
         }
         return (Map<String, Object>) map;
     }

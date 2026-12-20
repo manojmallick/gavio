@@ -41,6 +41,19 @@ public record EvalReport(String suiteId, List<EvalCaseResult> cases) {
         return round8(sum / cases.size());
     }
 
+    public int taskJudgeCount() {
+        return (int) cases.stream().filter(c -> c.taskJudge() != null).count();
+    }
+
+    public int taskSuccessCount() {
+        return (int) cases.stream().filter(c -> c.taskJudge() != null && c.taskJudge().passed()).count();
+    }
+
+    public Double taskSuccessRate() {
+        int count = taskJudgeCount();
+        return count == 0 ? null : round8((double) taskSuccessCount() / count);
+    }
+
     public Map<String, Object> toMap() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("suiteId", suiteId);
@@ -53,6 +66,11 @@ public record EvalReport(String suiteId, List<EvalCaseResult> cases) {
             resultMaps.add(c.toMap());
         }
         out.put("cases", resultMaps);
+        if (taskSuccessRate() != null) {
+            out.put("taskJudgeCount", taskJudgeCount());
+            out.put("taskSuccessCount", taskSuccessCount());
+            out.put("taskSuccessRate", taskSuccessRate());
+        }
         return out;
     }
 

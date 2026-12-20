@@ -163,7 +163,7 @@ gavio eval run SUITE [--templates PATH]... [--baseline REPORT.json] \
     [--report out.json] [--junit out.xml] [--summary] [--pretty]
 ```
 
-Runs a deterministic eval suite (JSON or YAML) and acts as a CI gate. No provider call is made: cases use fixed outputs.
+Runs a deterministic eval suite (JSON or YAML) and acts as a CI gate. No provider call is made: cases use fixed outputs. `mockCompletion` fixtures may include `taskRecord` with a non-empty `rootRunId`. The CLI does not configure judge adapters, so run task judgments through an SDK runner API with a configured criteria-judge adapter.
 
 | Option | Meaning |
 |---|---|

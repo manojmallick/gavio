@@ -95,6 +95,15 @@ export class ClassifierJudgeConfig {
   }
 }
 
+function taskRecordStrings(value: unknown, seen = new Set<object>()): string[] {
+  if (typeof value === 'string') return value.length > 0 ? [value] : []
+  if (typeof value !== 'object' || value === null || seen.has(value)) return []
+  seen.add(value)
+  if (Array.isArray(value)) return value.flatMap((item) => taskRecordStrings(item, seen))
+  return Object.entries(value as Record<string, unknown>)
+    .flatMap(([key, item]) => [key, ...taskRecordStrings(item, seen)])
+}
+
 export interface JudgeRequestInit {
   caseId: string
   templateId: string
@@ -975,6 +984,7 @@ export interface CriteriaJudgeRequestInit {
   messages: Message[]
   criteria: CriteriaJudgeCriterionInit[]
   response: string
+  taskRecord?: Record<string, unknown> | null
 }
 
 /** Transient criteria-judge input; keep prompt and response content out of reports and logs. */
@@ -985,6 +995,7 @@ export class CriteriaJudgeRequest {
   readonly messages: Message[]
   readonly criteria: CriteriaJudgeCriterionInit[]
   readonly response: string
+  readonly taskRecord: Record<string, unknown> | null
 
   constructor(init: CriteriaJudgeRequestInit) {
     this.caseId = init.caseId
@@ -993,6 +1004,7 @@ export class CriteriaJudgeRequest {
     this.messages = init.messages.map((message) => ({ ...message }))
     this.criteria = init.criteria.map((criterion) => ({ ...criterion }))
     this.response = init.response
+    this.taskRecord = init.taskRecord == null ? null : { ...init.taskRecord }
   }
 
   toJSON(): Record<string, unknown> {
@@ -1004,6 +1016,7 @@ export class CriteriaJudgeRequest {
       messages: this.messages.map((message) => ({ ...message })),
       criteria: this.criteria.map((criterion) => ({ ...criterion })),
       response: this.response,
+      ...(this.taskRecord === null ? {} : { taskRecord: { ...this.taskRecord } }),
     }
   }
 }
@@ -1108,6 +1121,14 @@ export interface CriteriaJudgeResult {
   flags: string[]
 }
 
+export interface TaskJudgeResult {
+  schemaVersion: 'gavio.task-judge-result.v1'
+  taskRecordRootRunId: string | null
+  passed: boolean
+  criteriaJudge?: CriteriaJudgeResult
+  reason?: string
+}
+
 export class CriteriaJudge {
   private readonly adapters: CriteriaJudgeAdapter[]
 
@@ -1146,6 +1167,7 @@ export class CriteriaJudge {
         ...config.criteria.map((criterion) => criterion.text),
         ...request.messages.map((message) => message.content).filter(Boolean),
         request.response,
+        ...taskRecordStrings(request.taskRecord),
       ].filter((value): value is string => typeof value === 'string' && value.length > 0)
         .sort((left, right) => right.length - left.length)
       const results = expectedIds.map((criterionId) => {
