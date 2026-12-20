@@ -127,6 +127,32 @@ public class GavioException extends RuntimeException {
         }
     }
 
+    /** An MCP call was rejected by the configured server allow-list. */
+    public static class McpGovernanceBlockedException extends GavioException {
+        private final String server;
+        private final String tool;
+        private final String reason;
+
+        public McpGovernanceBlockedException(String server, String tool, String reason) {
+            super("MCP tool " + tool + " blocked by governance policy (" + reason + ")");
+            this.server = server;
+            this.tool = tool;
+            this.reason = reason;
+        }
+
+        public String server() {
+            return server;
+        }
+
+        public String tool() {
+            return tool;
+        }
+
+        public String reason() {
+            return reason;
+        }
+    }
+
     /** A hard budget cap was exceeded. Never swallow this — surface to user. */
     public static class BudgetExceededException extends GavioException {
         public BudgetExceededException(String message) {

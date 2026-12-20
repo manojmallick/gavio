@@ -71,6 +71,16 @@ class ResidencyPolicyBlockedError(GavioError):
         super().__init__(f"residency policy blocked provider call: {reason}")
 
 
+class McpGovernanceBlockedError(GavioError):
+    """An MCP call was rejected by the configured server allow-list."""
+
+    def __init__(self, server: str | None, tool: str, reason: str) -> None:
+        self.server = server
+        self.tool = tool
+        self.reason = reason
+        super().__init__(f"MCP tool {tool!r} blocked by governance policy ({reason})")
+
+
 class BudgetExceededError(GavioError):
     """A hard budget cap was exceeded. Never swallow this — surface to user."""
 

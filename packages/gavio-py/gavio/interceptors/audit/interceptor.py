@@ -98,6 +98,11 @@ class AuditInterceptor(Interceptor):
                 {"name": call.name, "arguments_hash": call.arguments_hash()}
                 for call in response.tool_calls
             ],
+            mcp_calls=[
+                dict(event)
+                for event in ctx.state.get("mcp_governance_events", [])
+                if isinstance(event, dict)
+            ],
             loop_guard=dict(ctx.loop_guard) if ctx.loop_guard is not None else None,
             root_run_id=ctx.root_run_id,
             retry_count=ctx.retry_count,
@@ -123,7 +128,9 @@ class AuditInterceptor(Interceptor):
         latency_ms = max(0, (time.perf_counter_ns() - started) // 1_000_000) if started else 0
         blocked = ctx.guardrail_outcome == "FAIL" or (
             ctx.loop_guard is not None and ctx.loop_guard.get("action") == "stop"
-        ) or bool(ctx.state.get("data_residency_blocked"))
+        ) or bool(ctx.state.get("data_residency_blocked")) or bool(
+            ctx.state.get("mcp_governance_blocked")
+        )
         status = "blocked" if blocked else "error"
         record = AuditRecord(
             trace_id=ctx.trace_id,
@@ -139,6 +146,11 @@ class AuditInterceptor(Interceptor):
             interceptors_fired=list(ctx.interceptors_fired),
             guardrail_outcome=ctx.guardrail_outcome,
             loop_guard=dict(ctx.loop_guard) if ctx.loop_guard is not None else None,
+            mcp_calls=[
+                dict(event)
+                for event in ctx.state.get("mcp_governance_events", [])
+                if isinstance(event, dict)
+            ],
             root_run_id=ctx.root_run_id,
             retry_count=ctx.retry_count,
             status=status,

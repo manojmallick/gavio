@@ -117,6 +117,11 @@ schemas, checks result freshness, detects configured conflicts, and records
 provenance in `ctx.tools().get("runtime")`. Tool Runtime v2 also understands
 `definitions`, `permissions`, `approvals`, `records`, and MCP metadata.
 
+For MCP servers, add `mcp.server` to each tool definition and register
+`McpGovernanceInterceptor` from `gavio-interceptor-pii` to allow-list servers
+and redact PII/secrets in tool calls and results. See the
+[MCP governance guide](../../docs/mcp-governance.md).
+
 ## Real providers
 
 ```java
@@ -376,7 +381,7 @@ All artifacts share the `io.github.manojmallick` group id and version `3.3.0`.
 | Artifact | Contains |
 |---|---|
 | `gavio-core` | Gateway, request/response model, interceptor chain, Tool Runtime, Production Trust Package, pricing, inspector, OpenAI shim, zero-dep JSON |
-| `gavio-interceptor-pii` | PiiGuard, PiiScanner SPI, built-in scanners, SecretScanner, PromptInjectionGuard |
+| `gavio-interceptor-pii` | PiiGuard, McpGovernanceInterceptor, PiiScanner SPI, built-in scanners, SecretScanner, PromptInjectionGuard |
 | `gavio-interceptor-audit` | AuditInterceptor, AuditSink, AuditRecord, hash chain, StdoutSink |
 | `gavio-interceptor-reliability` | RetryInterceptor, FallbackChain, CircuitBreaker, LoadBalancer, TimeoutPolicy |
 | `gavio-interceptor-cache` | SemanticCache, memory/Redis backends, vector backends |

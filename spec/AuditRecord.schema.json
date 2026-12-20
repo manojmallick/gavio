@@ -63,6 +63,26 @@
         "additionalProperties": false
       }
     },
+    "mcpCalls": {
+      "type": "array",
+      "description": "Metadata-only MCP server decisions and redaction categories (F-TOOL-09). Omitted when empty so existing audit hash chains keep verifying. Python and Java bind this top-level key as mcp_calls.",
+      "items": {
+        "type": "object",
+        "required": ["server", "tool", "direction", "action", "redactedEntityTypes"],
+        "properties": {
+          "server": { "type": ["string", "null"] },
+          "tool": { "type": "string", "minLength": 1 },
+          "direction": { "type": "string", "enum": ["call", "result"] },
+          "action": { "type": "string", "enum": ["allow", "deny", "redact"] },
+          "redactedEntityTypes": { "type": "array", "items": { "type": "string" } }
+        },
+        "additionalProperties": false
+      }
+    },
+    "mcp_calls": {
+      "$ref": "#/properties/mcpCalls",
+      "description": "Python and Java binding alias for mcpCalls."
+    },
     "loopGuard": {
       "anyOf": [
         {

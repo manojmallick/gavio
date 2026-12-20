@@ -131,6 +131,11 @@ await gw.complete(
 )
 ```
 
+For transport-bound MCP calls, configure the separate
+`McpGovernanceInterceptor` with allowed server names. It filters tool
+definitions and redacts MCP arguments/results; see the
+[MCP governance guide](../mcp-governance.md).
+
 ### Policy packs (v0.12.0)
 
 Policy packs expose scanner composition plus manifest metadata. Existing

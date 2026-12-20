@@ -2,6 +2,8 @@
 
 export { piiGuard, piiGuardFromPolicyPack, resolveOverlaps } from './guard.js'
 export type { PiiGuardOptions } from './guard.js'
+export { McpGovernanceInterceptor, evaluateMcpCall } from './mcp-governance.js'
+export type { McpCallEvaluation, McpGovernanceOptions } from './mcp-governance.js'
 export { ScanContext } from './context.js'
 export { ScannerRegistry, scannerTier } from './scanner.js'
 export type { PiiScanner } from './scanner.js'

@@ -28,6 +28,15 @@ export interface AuditToolCall {
   argumentsHash: string
 }
 
+/** MCP governance and redaction outcome; contains no raw arguments or results. */
+export interface AuditMcpCall {
+  server: string | null
+  tool: string
+  direction: 'call' | 'result'
+  action: 'allow' | 'deny' | 'redact'
+  redactedEntityTypes: string[]
+}
+
 export interface AuditRecordInit {
   traceId: string
   provider: string
@@ -52,6 +61,7 @@ export interface AuditRecordInit {
   riskScore?: number | null
   lineage?: PromptLineage | null
   toolCalls?: AuditToolCall[]
+  mcpCalls?: AuditMcpCall[]
   loopGuard?: LoopGuardAuditEntry | null
   classifierJudge?: Record<string, unknown> | null
   rootRunId?: string | null
@@ -99,6 +109,8 @@ export class AuditRecord {
    * arguments. Omitted from the JSON when empty, so existing hash chains still verify.
    */
   toolCalls: AuditToolCall[]
+  /** Metadata-only MCP allow-list and redaction outcomes; omitted when empty. */
+  mcpCalls: AuditMcpCall[]
   /**
    * The loop guard's verdict on this call (F-REL-09): counts only. Omitted from the JSON when
    * null, so existing hash chains still verify.
@@ -139,6 +151,7 @@ export class AuditRecord {
     this.riskScore = init.riskScore ?? null
     this.lineage = init.lineage ?? null
     this.toolCalls = init.toolCalls ?? []
+    this.mcpCalls = init.mcpCalls ?? []
     this.loopGuard = init.loopGuard ?? null
     this.classifierJudge = init.classifierJudge ?? null
     this.rootRunId = init.rootRunId ?? null
@@ -187,6 +200,12 @@ export class AuditRecord {
     }
     if (this.toolCalls.length > 0) {
       json['toolCalls'] = this.toolCalls.map((call) => ({ ...call }))
+    }
+    if (this.mcpCalls.length > 0) {
+      json['mcpCalls'] = this.mcpCalls.map((call) => ({
+        ...call,
+        redactedEntityTypes: [...call.redactedEntityTypes],
+      }))
     }
     if (this.loopGuard !== null) json['loopGuard'] = { ...this.loopGuard }
     if (this.classifierJudge !== null) json['classifierJudge'] = { ...this.classifierJudge }

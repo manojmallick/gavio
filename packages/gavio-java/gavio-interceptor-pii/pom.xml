@@ -11,12 +11,17 @@
 
   <artifactId>gavio-interceptor-pii</artifactId>
   <name>Gavio PII Guard</name>
-  <description>PiiGuard interceptor and built-in tier-1 scanners (F-SEC-01, F-SEC-04).</description>
+  <description>PiiGuard, MCP governance and built-in scanners (F-SEC-01, F-SEC-04, F-TOOL-09).</description>
 
   <dependencies>
     <dependency>
       <groupId>io.github.manojmallick</groupId>
       <artifactId>gavio-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.github.manojmallick</groupId>
+      <artifactId>gavio-interceptor-audit</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>

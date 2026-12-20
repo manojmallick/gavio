@@ -7,6 +7,7 @@
 import asyncio
 
 from gavio import Gateway, ToolRuntimeError
+from gavio.interceptors.pii import McpGovernanceInterceptor, evaluate_mcp_call
 from gavio.interceptors.tool_runtime import ToolRuntimeInterceptor, analyze_tool_runtime
 
 
@@ -58,10 +59,19 @@ async def main() -> None:
     print("confidence:", decision["confidence"])
     print("sources   :", [p["source"] for p in decision["provenance"]])
 
+    mcp_decision = evaluate_mcp_call(
+        server="payments",
+        tool="transfer",
+        allowed_servers=["payments"],
+        arguments={"iban": "NL91ABNA0417164300"},
+    )
+    print("MCP call  :", mcp_decision["allowed"], mcp_decision["arguments"])
+
     gw = (
         Gateway.builder()
         .dev_mode(True)
         .use(ToolRuntimeInterceptor(on_failure="error"))
+        .use(McpGovernanceInterceptor(allowed_servers=["payments"]))
         .build()
     )
     try:

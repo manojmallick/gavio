@@ -289,6 +289,7 @@ export {
   TimeoutError,
   PiiBlockedError,
   ResidencyPolicyBlockedError,
+  McpGovernanceBlockedError,
   BudgetExceededError,
   LoopGuardError,
   GuardrailViolationError,
