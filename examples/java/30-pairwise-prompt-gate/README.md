@@ -10,5 +10,5 @@ cd ../../../packages/gavio-java && mvn install -DskipTests
 cd ../../examples/java/30-pairwise-prompt-gate && mvn compile exec:java
 ```
 
-See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#pairwise-judge-v33-preview)
+See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#pairwise-judge-f-eval-09)
 and the shared contract in `spec/PairwiseJudge.schema.json`.

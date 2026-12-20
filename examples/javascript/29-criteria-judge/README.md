@@ -9,5 +9,5 @@ cd ../../../packages/gavio-js && npm install && npm run build
 cd ../../examples/javascript/29-criteria-judge && npm install && npm start
 ```
 
-See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#criteria-judge-v33-preview)
+See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#criteria-judge-f-eval-08)
 and the shared contract in `spec/CriteriaJudge.schema.json`.

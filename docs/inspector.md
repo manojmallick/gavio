@@ -3,7 +3,7 @@
 **Added in v0.6.0** · Feature IDs: `F-DX-09` (core) · `F-DX-10` (UI)
 **Extended in v0.7.0** · `F-OBS-10` (agent DAG) · `F-DX-11` (replay) · `F-DX-08` (production dashboard) · `F-DX-12` (test-case export)
 **Extended in v0.11.0** · `F-COST-01/02/04` (cost attribution, reports, scoped budgets)
-**Extended for v3.4** · `F-AGT-01` (per-task totals)
+**Extended for v3.3.0** · `F-AGT-01` (per-task totals)
 
 The Gavio Inspector is an embedded, zero-dependency dev-time visualizer. While
 a request moves through the interceptor chain, the gateway emits span events —

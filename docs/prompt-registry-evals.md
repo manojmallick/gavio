@@ -1,7 +1,7 @@
 # Prompt Registry + Evals
 
-> Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) · `F-AGT-03` (Trajectory assertions) · `F-AGT-04` (Task result judge) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0; agent eval features in v3.4
-> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), `F-EVAL-10` (batch classifier judge), and `F-EVAL-11` (judge result cache).
+> Feature IDs: `F-EVAL-01` (Prompt Registry) · `F-EVAL-02` (Evals) · `F-EVAL-03` (Eval Runner + CI Gates) · `F-EVAL-04` (Prompt Registry v2) · `F-EVAL-05` (Eval + Prompt Workflow) · `F-EVAL-06`–`F-EVAL-13` (semantic judges) · `F-AGT-01`–`F-AGT-04` (agent task features) | Since: v1.4.0; runner since v2.1.0; registry v2 since v2.2.0; prompt workflow since v2.4.0; semantic judges and agent task features in v3.3.0.
+> F-AGT features were brought forward from the v3.4 roadmap.
 
 The Prompt Registry stores versioned chat templates and renders them into
 provider-agnostic Gavio messages. Rendering attaches the existing
@@ -165,7 +165,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "gavio[yaml]>=3.2.2"
+      - run: pip install "gavio[yaml]>=3.3.0"
       - run: mkdir -p reports
       - run: |
           gavio eval run examples/python/21-eval-ci-gate/suite.yaml \
@@ -452,7 +452,7 @@ schema](../spec/TaskRecord.schema.json), plus the shared [task-judge
 vectors](../test-vectors/prompts/task-judge.json) for pass, fail,
 missing/invalid record, prompt-version rates, and content-redaction coverage.
 
-## Classifier Judge (v3.3 preview)
+## Classifier Judge (F-EVAL-07)
 
 Cases opt into semantic classification with a `judge` object. The adapter receives
 the rendered prompt messages, the generated response, and the case criteria. It
@@ -528,7 +528,7 @@ versioned [Classifier Judge schema](../spec/ClassifierJudge.schema.json) and
 shared [classifier vectors](../test-vectors/prompts/classifier-judge.json),
 validated by `spec/ClassifierJudgeVectors.schema.json`.
 
-## Batched Classifier Judge (F-EVAL-10 preview)
+## Batched Classifier Judge (F-EVAL-10)
 
 `EvalSuite` collects the generated requests for classifier cases before it
 calls the judge. If an adapter implements `judge_batch` (Python) or
@@ -567,7 +567,7 @@ and the [reproducible benchmark](../benchmarks/eval-judge-batch/README.md).
 The benchmark compares adapter calls and fixed-delay latency; it does not
 model provider token billing.
 
-## Classifier Judge Cache (F-EVAL-11 preview)
+## Classifier Judge Cache (F-EVAL-11)
 
 `ClassifierJudge` keeps an in-memory cache with no default entry limit.
 Reuse the same judge across suite runs to get cache hits, or pass a shared
@@ -590,7 +590,7 @@ adapter calls. Clear the cache to force fresh judgments.
 See the [cache key schema](../spec/ClassifierJudgeCacheKey.schema.json) and
 [shared key vector](../test-vectors/prompts/classifier-judge-cache-key.json).
 
-## Versioned Rubrics and Calibration (F-EVAL-12 preview)
+## Versioned Rubrics and Calibration (F-EVAL-12)
 
 A `ClassifierRubric` groups stable criteria and judge policy under an explicit
 ID and version. Its versioned calibration set contains labeled `pass` and
@@ -618,7 +618,7 @@ if not report.passed:
     raise SystemExit("classifier rubric calibration failed")
 ```
 
-## Criteria Judge (v3.3 preview)
+## Criteria Judge (F-EVAL-08)
 
 A criteria judge returns one verdict for each named rubric point. IDs must be
 unique, and the adapter must return every requested ID exactly once. Each
@@ -652,7 +652,7 @@ Reports omit criterion text, prompt messages, and raw responses. See the
 [criteria vectors](../test-vectors/prompts/criteria-judge.json), and
 cross-SDK examples in `examples/{python,javascript,java}/29-criteria-judge`.
 
-## Pairwise Judge (v3.3 preview)
+## Pairwise Judge (F-EVAL-09)
 
 A pairwise judge compares the selected candidate prompt version with the
 immediately preceding registered version. Both prompts run with the same case

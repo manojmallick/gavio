@@ -223,7 +223,7 @@ import { buildProductionTrustBundle, verifyProductionTrustBundle } from 'gavio'
 const bundle = buildProductionTrustBundle({
   bundleId: 'trust-prod-support-2026-07-12',
   generatedAt: '2026-07-12T12:00:00Z',
-  release: { version: '3.2.2', tag: 'v3.2.2' },
+  release: { version: '3.3.0', tag: 'v3.3.0' },
   runtime: {
     environment: 'production',
     policySource: 'project:prod-support',

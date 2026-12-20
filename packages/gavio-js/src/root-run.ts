@@ -1,5 +1,5 @@
 /**
- * Root run resolution (F-REL-09, shared with the planned F-AGT-01 task records).
+ * Root run resolution (F-REL-09, shared with F-AGT-01 TaskRecord aggregation).
  *
  * A *root run* is every provider call that belongs to one agent task. Each call is counted
  * under a root run id, resolved per request in this order:

@@ -11,5 +11,5 @@ cd packages/gavio-java && mvn -pl gavio-core -am install -DskipTests
 cd ../../examples/java/28-classifier-judge && mvn compile exec:java
 ```
 
-See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#classifier-judge-v33-preview)
+See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#classifier-judge-f-eval-07)
 and `spec/ClassifierJudge.schema.json`.

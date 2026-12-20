@@ -78,9 +78,9 @@ cd examples/java/01-quickstart
 mvn -q compile exec:java
 ```
 
-Most language-specific package examples target the `3.2.2` package line. The
+Most language-specific package examples target the `3.3.0` package line. The
 integration trust examples run from this repository branch and the current
-package line once released.
+package line.
 
 ## Example matrix
 
@@ -102,12 +102,9 @@ or port an example, update `matrix.json` and both tables in the same change.
 
 ## Run against the in-repo SDKs
 
-Most example manifests depend on the **published** packages (`gavio>=3.2.2`,
-`gavio@^3.2.2`, Maven `gavio-*:3.2.2`). The v3.3 classifier judge preview
-examples use the in-repository SDKs until that feature is released: Python and
-JavaScript point to their local packages, and Java's README shows how to install
-the current Maven artifacts locally. CI runs examples against this repository's
-SDKs through [`scripts/run-examples.mjs`](../scripts/run-examples.mjs):
+Example manifests depend on the **published** packages (`gavio>=3.3.0`,
+`gavio@^3.3.0`, Maven `gavio-*:3.3.0`). CI also runs examples against this
+repository's SDKs through [`scripts/run-examples.mjs`](../scripts/run-examples.mjs):
 
 | SDK | Override |
 |---|---|

@@ -9,5 +9,5 @@ cd ../../../packages/gavio-js && npm install && npm run build
 cd ../../examples/javascript/28-classifier-judge && npm install && npm start
 ```
 
-See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#classifier-judge-v33-preview)
+See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#classifier-judge-f-eval-07)
 and the shared contract in `spec/ClassifierJudge.schema.json`.

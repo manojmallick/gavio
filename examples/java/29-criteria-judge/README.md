@@ -9,5 +9,5 @@ cd ../../../packages/gavio-java && mvn install -DskipTests
 cd ../../examples/java/29-criteria-judge && mvn compile exec:java
 ```
 
-See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#criteria-judge-v33-preview)
+See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#criteria-judge-f-eval-08)
 and the shared contract in `spec/CriteriaJudge.schema.json`.

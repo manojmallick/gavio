@@ -3,6 +3,6 @@
 Builds and verifies a metadata-only runtime readiness profile.
 
 ```bash
-npm install gavio@3.2.2
+npm install gavio@3.3.0
 node profile.mjs
 ```
