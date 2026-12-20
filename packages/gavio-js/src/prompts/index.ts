@@ -285,7 +285,20 @@ export class PromptRegistry {
   }
 }
 
-export type EvalAssertionType = 'contains' | 'not_contains' | 'equals' | 'regex'
+export type EvalAssertionType =
+  | 'contains'
+  | 'not_contains'
+  | 'equals'
+  | 'regex'
+  | 'required_tools'
+  | 'forbidden_tools'
+  | 'ordered_tools'
+  | 'max_steps'
+
+export interface EvalCompletion {
+  output: string
+  toolRuntimeRecord?: Record<string, unknown> | null
+}
 
 export interface EvalAssertionInit {
   type: EvalAssertionType
@@ -311,24 +324,118 @@ export class EvalAssertion {
     this.caseSensitive = init.caseSensitive ?? false
   }
 
-  check(output: string): EvalAssertionResult {
-    const expected = String(this.value)
+  check(output: string, toolRuntimeRecord?: Record<string, unknown> | null): EvalAssertionResult {
+    const expected = this.value
+    if (
+      this.type === 'required_tools'
+      || this.type === 'forbidden_tools'
+      || this.type === 'ordered_tools'
+    ) {
+      const expectedTools = expectedToolNames(expected, this.type)
+      const names = toolRuntimeNames(toolRuntimeRecord)
+      let passed = false
+      if (names !== null) {
+        if (this.type === 'required_tools') {
+          passed = expectedTools.every((tool) => names.includes(tool))
+        } else if (this.type === 'forbidden_tools') {
+          passed = expectedTools.every((tool) => !names.includes(tool))
+        } else {
+          let nextExpected = 0
+          for (const tool of names) {
+            if (
+              nextExpected < expectedTools.length
+              && tool === expectedTools[nextExpected]
+            ) nextExpected += 1
+          }
+          passed = nextExpected === expectedTools.length
+        }
+      }
+      return {
+        type: this.type,
+        passed,
+        expected,
+        reason: names === null
+          ? `${this.type} assertion requires a valid Tool Runtime replay record`
+          : passed
+            ? 'passed'
+            : `${this.type} assertion failed`,
+      }
+    }
+    if (this.type === 'max_steps') {
+      if (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0) {
+        throw new Error('max_steps assertion value must be a nonnegative integer')
+      }
+      const names = toolRuntimeNames(toolRuntimeRecord)
+      const passed = names !== null && names.length <= expected
+      return {
+        type: this.type,
+        passed,
+        expected,
+        reason: names === null
+          ? 'max_steps assertion requires a valid Tool Runtime replay record'
+          : passed
+            ? 'passed'
+            : 'max_steps assertion failed',
+      }
+    }
+    const expectedText = String(expected)
     let passed: boolean
     if (this.type === 'regex') {
-      passed = new RegExp(expected).test(output)
+      passed = new RegExp(expectedText).test(output)
     } else if (this.type === 'equals') {
-      passed = cmp(output, expected, this.caseSensitive)
+      passed = cmp(output, expectedText, this.caseSensitive)
     } else if (this.type === 'not_contains') {
-      passed = !haystack(output, this.caseSensitive).includes(needle(expected, this.caseSensitive))
+      passed = !haystack(output, this.caseSensitive)
+        .includes(needle(expectedText, this.caseSensitive))
+    } else if (this.type === 'contains') {
+      passed = haystack(output, this.caseSensitive)
+        .includes(needle(expectedText, this.caseSensitive))
     } else {
-      passed = haystack(output, this.caseSensitive).includes(needle(expected, this.caseSensitive))
+      throw new Error(`unsupported eval assertion type: ${this.type}`)
     }
     return {
       type: this.type,
       passed,
-      expected: this.value,
+      expected,
       reason: passed ? 'passed' : `${this.type} assertion failed`,
     }
+  }
+}
+
+function expectedToolNames(value: unknown, assertionType: string): string[] {
+  if (
+    !Array.isArray(value)
+    || !value.every((tool) => typeof tool === 'string' && tool.length > 0)
+  ) {
+    throw new Error(`${assertionType} assertion value must be a list of tool names`)
+  }
+  return value
+}
+
+function toolRuntimeNames(record?: Record<string, unknown> | null): string[] | null {
+  if (record == null || !Array.isArray(record.records)) return null
+  const names: string[] = []
+  for (const call of record.records) {
+    if (
+      !isRecord(call)
+      || typeof call.name !== 'string'
+      || call.name.length === 0
+    ) return null
+    names.push(call.name)
+  }
+  return names
+}
+
+function normalizeEvalCompletion(
+  value: string | EvalCompletion,
+): { output: string; toolRuntimeRecord: Record<string, unknown> | null } {
+  if (typeof value === 'string') return { output: value, toolRuntimeRecord: null }
+  if (!isRecord(value) || typeof value.output !== 'string') {
+    throw new Error('eval completion must return a string or an object with string output')
+  }
+  return {
+    output: value.output,
+    toolRuntimeRecord: isRecord(value.toolRuntimeRecord) ? value.toolRuntimeRecord : null,
   }
 }
 
@@ -417,7 +524,7 @@ export interface EvalReport {
 export type CompletionFn = (
   prompt: RenderedPrompt,
   testCase: EvalCase,
-) => string | Promise<string>
+) => string | EvalCompletion | Promise<string | EvalCompletion>
 
 export class EvalSuite {
   readonly id: string
@@ -441,6 +548,7 @@ export class EvalSuite {
       testCase: EvalCase
       prompt: RenderedPrompt
       output: string
+      toolRuntimeRecord: Record<string, unknown> | null
       assertions: EvalAssertionResult[]
       judgeIndex?: number
       criteriaJudgeResult?: CriteriaJudgeResult
@@ -450,9 +558,18 @@ export class EvalSuite {
     const configs: ClassifierJudgeConfig[] = []
     for (const testCase of this.cases) {
       const prompt = registry.render(testCase.templateId, testCase.variables, testCase.templateVersion)
-      const output = await complete(prompt, testCase)
-      const assertions = testCase.assertions.map((assertion) => assertion.check(output))
-      const preparedCase: (typeof prepared)[number] = { testCase, prompt, output, assertions }
+      const completion = normalizeEvalCompletion(await complete(prompt, testCase))
+      const { output, toolRuntimeRecord } = completion
+      const assertions = testCase.assertions.map((assertion) =>
+        assertion.check(output, toolRuntimeRecord),
+      )
+      const preparedCase: (typeof prepared)[number] = {
+        testCase,
+        prompt,
+        output,
+        toolRuntimeRecord,
+        assertions,
+      }
       if (testCase.judge !== null) {
         if (testCase.judge instanceof CriteriaJudgeConfig) {
           const request = new CriteriaJudgeRequest({
@@ -477,7 +594,7 @@ export class EvalSuite {
           }
           const baselineVersion = versions[versionIndex - 1]!
           const baselinePrompt = registry.render(testCase.templateId, testCase.variables, baselineVersion)
-          const baselineOutput = await complete(baselinePrompt, testCase)
+          const baselineOutput = normalizeEvalCompletion(await complete(baselinePrompt, testCase)).output
           const activeJudge = options.pairwiseJudge ?? new PairwiseJudge()
           preparedCase.pairwiseJudgeResult = await activeJudge.evaluate({
             caseId: testCase.id,

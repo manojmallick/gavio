@@ -28,12 +28,13 @@ public record EvalSuite(String id, List<EvalCase> cases) {
 
     public EvalReport run(
             PromptRegistry registry,
-            BiFunction<RenderedPrompt, EvalCase, String> complete) {
+            BiFunction<RenderedPrompt, EvalCase, ?> complete) {
         List<EvalCaseResult> results = new ArrayList<>();
         for (EvalCase c : cases) {
             RenderedPrompt prompt = registry.render(c.templateId(), c.variables(), c.templateVersion());
-            String output = complete.apply(prompt, c);
-            results.add(toResult(c, prompt, output, null, null, null));
+            EvalCompletion completion = normalizeCompletion(complete.apply(prompt, c));
+            results.add(toResult(
+                    c, prompt, completion.output(), completion.toolRuntimeRecord(), null, null, null));
         }
         return new EvalReport(id, results);
     }
@@ -41,7 +42,7 @@ public record EvalSuite(String id, List<EvalCase> cases) {
     /** Run judge-enabled cases asynchronously. Cases without a judge stay on the deterministic path. */
     public CompletableFuture<EvalReport> runAsync(
             PromptRegistry registry,
-            BiFunction<RenderedPrompt, EvalCase, String> complete,
+            BiFunction<RenderedPrompt, EvalCase, ?> complete,
             ClassifierJudge judge) {
         return runAsync(registry, complete, judge, null);
     }
@@ -49,7 +50,7 @@ public record EvalSuite(String id, List<EvalCase> cases) {
     /** Run classifier and criteria judge cases asynchronously. */
     public CompletableFuture<EvalReport> runAsync(
             PromptRegistry registry,
-            BiFunction<RenderedPrompt, EvalCase, String> complete,
+            BiFunction<RenderedPrompt, EvalCase, ?> complete,
             ClassifierJudge judge,
             CriteriaJudge criteriaJudge) {
         return runAsync(registry, complete, judge, criteriaJudge, null);
@@ -58,7 +59,7 @@ public record EvalSuite(String id, List<EvalCase> cases) {
     /** Run classifier, criteria, and pairwise judge cases asynchronously. */
     public CompletableFuture<EvalReport> runAsync(
             PromptRegistry registry,
-            BiFunction<RenderedPrompt, EvalCase, String> complete,
+            BiFunction<RenderedPrompt, EvalCase, ?> complete,
             ClassifierJudge judge,
             CriteriaJudge criteriaJudge,
             PairwiseJudge pairwiseJudge) {
@@ -73,7 +74,8 @@ public record EvalSuite(String id, List<EvalCase> cases) {
         for (EvalCase testCase : cases) {
             RenderedPrompt prompt = registry.render(
                     testCase.templateId(), testCase.variables(), testCase.templateVersion());
-            String output = complete.apply(prompt, testCase);
+            EvalCompletion completion = normalizeCompletion(complete.apply(prompt, testCase));
+            String output = completion.output();
             Integer judgeIndex = null;
             Integer criteriaJudgeIndex = null;
             Integer pairwiseJudgeIndex = null;
@@ -116,7 +118,7 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                 String baselineVersion = versions.get(versionIndex - 1);
                 RenderedPrompt baselinePrompt = registry.render(
                         testCase.templateId(), testCase.variables(), baselineVersion);
-                String baselineOutput = complete.apply(baselinePrompt, testCase);
+                String baselineOutput = normalizeCompletion(complete.apply(baselinePrompt, testCase)).output();
                 pairwiseJudgeIndex = pairwiseFutures.size();
                 pairwiseFutures.add(activePairwiseJudge.evaluate(
                         testCase.id(),
@@ -129,7 +131,13 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                         baselineVersion));
             }
             prepared.add(new PreparedCase(
-                    testCase, prompt, output, judgeIndex, criteriaJudgeIndex, pairwiseJudgeIndex));
+                    testCase,
+                    prompt,
+                    output,
+                    completion.toolRuntimeRecord(),
+                    judgeIndex,
+                    criteriaJudgeIndex,
+                    pairwiseJudgeIndex));
         }
         List<CompletableFuture<?>> auxiliaryFutures = new ArrayList<>();
         auxiliaryFutures.addAll(criteriaFutures);
@@ -149,7 +157,13 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                         ? null
                         : pairwiseFutures.get(item.pairwiseJudgeIndex()).join();
                 results.add(toResult(
-                        item.testCase(), item.prompt(), item.output(), judgeResult, criteriaResult, pairwiseResult));
+                        item.testCase(),
+                        item.prompt(),
+                        item.output(),
+                        item.toolRuntimeRecord(),
+                        judgeResult,
+                        criteriaResult,
+                        pairwiseResult));
             }
             return new EvalReport(id, results);
         });
@@ -159,6 +173,7 @@ public record EvalSuite(String id, List<EvalCase> cases) {
             EvalCase testCase,
             RenderedPrompt prompt,
             String output,
+            Map<String, Object> toolRuntimeRecord,
             Integer judgeIndex,
             Integer criteriaJudgeIndex,
             Integer pairwiseJudgeIndex) {}
@@ -167,12 +182,13 @@ public record EvalSuite(String id, List<EvalCase> cases) {
             EvalCase testCase,
             RenderedPrompt prompt,
             String output,
+            Map<String, Object> toolRuntimeRecord,
             ClassifierJudgeResult judge,
             CriteriaJudgeResult criteriaJudge,
             PairwiseJudgeResult pairwiseJudge) {
         List<EvalAssertionResult> assertions = new ArrayList<>();
         for (EvalAssertion assertion : testCase.assertions()) {
-            assertions.add(assertion.check(output));
+            assertions.add(assertion.check(output, toolRuntimeRecord));
         }
         int passedCount = 0;
         for (EvalAssertionResult assertion : assertions) {
@@ -206,6 +222,12 @@ public record EvalSuite(String id, List<EvalCase> cases) {
                 judge,
                 criteriaJudge,
                 pairwiseJudge);
+    }
+
+    private static EvalCompletion normalizeCompletion(Object completion) {
+        if (completion instanceof EvalCompletion result) return result;
+        if (completion instanceof String output) return new EvalCompletion(output);
+        throw new IllegalArgumentException("eval completion must return a string or EvalCompletion");
     }
 
     private static String sha256(String value) {

@@ -12,6 +12,10 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 ## [Unreleased]
 
 ### Added
+- **Agent trajectory assertions (F-AGT-03).** Prompt eval cases can require,
+  forbid, order, and limit tool calls from Tool Runtime replay records. Structured
+  completions and file-backed `mockCompletion` fixtures supply replay data while
+  existing text-only callbacks remain compatible.
 - **Per-agent task budgets (F-AGT-02).** Cost Governance v2 adds the
   `task_agent` scope, which keys spend by resolved root run, agent, and policy
   window. Shared vectors cover explicit run IDs, trace ancestry, standalone

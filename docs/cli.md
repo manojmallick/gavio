@@ -159,7 +159,9 @@ gavio eval run SUITE [--templates PATH]... [--baseline REPORT.json] \
     [--report out.json] [--junit out.xml] [--summary] [--pretty]
 ```
 
-Runs a deterministic eval suite (JSON or YAML) and acts as a CI gate. No provider call is made: cases use fixed outputs.
+Runs a deterministic eval suite (JSON or YAML) and acts as a CI gate. No provider
+call is made: cases use fixed text outputs or `mockCompletion` fixtures with
+output text and a Tool Runtime replay record.
 
 | Option | Meaning |
 |---|---|

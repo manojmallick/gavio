@@ -12,8 +12,9 @@ import hashlib
 import hmac
 import inspect
 import json
+import math
 import re
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -372,8 +373,16 @@ class EvalAssertionResult:
 
 
 @dataclass(frozen=True)
+class EvalCompletion:
+    """Generated text plus an optional Tool Runtime replay record."""
+
+    output: str
+    tool_runtime_record: Mapping[str, Any] | None = None
+
+
+@dataclass(frozen=True)
 class EvalAssertion:
-    """Simple built-in output assertion."""
+    """Built-in output or Tool Runtime trajectory assertion."""
 
     type: str
     value: Any
@@ -387,8 +396,46 @@ class EvalAssertion:
             case_sensitive=bool(data.get("caseSensitive", data.get("case_sensitive", False))),
         )
 
-    def check(self, output: str) -> EvalAssertionResult:
+    def check(
+        self,
+        output: str,
+        tool_runtime_record: Mapping[str, Any] | None = None,
+    ) -> EvalAssertionResult:
         expected = self.value
+        if self.type in {"required_tools", "forbidden_tools", "ordered_tools", "max_steps"}:
+            names = _tool_runtime_names(tool_runtime_record)
+            if self.type == "max_steps":
+                if (
+                    isinstance(expected, bool)
+                    or not isinstance(expected, (int, float))
+                    or not math.isfinite(float(expected))
+                    or not float(expected).is_integer()
+                    or expected < 0
+                ):
+                    raise ValueError("max_steps assertion value must be a nonnegative integer")
+                passed = names is not None and len(names) <= expected
+            else:
+                expected_names = _expected_tool_names(expected, self.type)
+                if names is None:
+                    passed = False
+                elif self.type == "required_tools":
+                    passed = all(tool in names for tool in expected_names)
+                elif self.type == "forbidden_tools":
+                    passed = all(tool not in names for tool in expected_names)
+                else:
+                    next_expected = 0
+                    for tool in names:
+                        if (
+                            next_expected < len(expected_names)
+                            and tool == expected_names[next_expected]
+                        ):
+                            next_expected += 1
+                    passed = next_expected == len(expected_names)
+            if names is None:
+                reason = f"{self.type} assertion requires a valid Tool Runtime replay record"
+            else:
+                reason = "passed" if passed else f"{self.type} assertion failed"
+            return EvalAssertionResult(self.type, passed, expected, reason)
         if self.type == "regex":
             passed = re.search(str(expected), output) is not None
         elif self.type == "equals":
@@ -405,6 +452,31 @@ class EvalAssertion:
             raise ValueError(f"unsupported eval assertion type: {self.type}")
         reason = "passed" if passed else f"{self.type} assertion failed"
         return EvalAssertionResult(self.type, passed, expected, reason)
+
+
+def _expected_tool_names(value: Any, assertion_type: str) -> list[str]:
+    if not isinstance(value, (list, tuple)) or not all(
+        isinstance(tool, str) and tool for tool in value
+    ):
+        raise ValueError(f"{assertion_type} assertion value must be a list of tool names")
+    return list(value)
+
+
+def _tool_runtime_names(record: Mapping[str, Any] | None) -> list[str] | None:
+    if not isinstance(record, Mapping):
+        return None
+    records = record.get("records")
+    if not isinstance(records, list):
+        return None
+    names: list[str] = []
+    for call in records:
+        if not isinstance(call, Mapping):
+            return None
+        name = call.get("name")
+        if not isinstance(name, str) or not name:
+            return None
+        names.append(name)
+    return names
 
 
 @dataclass(frozen=True)
@@ -557,7 +629,10 @@ class EvalReport:
 
 
 if TYPE_CHECKING:
-    CompletionFn = Callable[[RenderedPrompt, EvalCase], str | Awaitable[str]]
+    CompletionResult = str | EvalCompletion
+    CompletionFn = Callable[
+        [RenderedPrompt, EvalCase], CompletionResult | Awaitable[CompletionResult]
+    ]
 else:
     CompletionFn = Callable[..., object]
 
@@ -603,12 +678,20 @@ class EvalSuite:
                 version=case.template_version,
             )
             output_or_awaitable = complete(rendered, case)
-            output = (
+            completion_value = (
                 await output_or_awaitable
                 if inspect.isawaitable(output_or_awaitable)
                 else output_or_awaitable
             )
-            assertion_results = tuple(assertion.check(str(output)) for assertion in case.assertions)
+            if isinstance(completion_value, EvalCompletion):
+                output = completion_value.output
+                tool_runtime_record = completion_value.tool_runtime_record
+            else:
+                output = str(completion_value)
+                tool_runtime_record = None
+            assertion_results = tuple(
+                assertion.check(output, tool_runtime_record) for assertion in case.assertions
+            )
             judge_index = None
             criteria_judge_result = None
             pairwise_judge_result = None
@@ -650,10 +733,15 @@ class EvalSuite:
                         version=baseline_version,
                     )
                     baseline_output_or_awaitable = complete(baseline_prompt, case)
-                    baseline_output = (
+                    baseline_completion = (
                         await baseline_output_or_awaitable
                         if inspect.isawaitable(baseline_output_or_awaitable)
                         else baseline_output_or_awaitable
+                    )
+                    baseline_output = (
+                        baseline_completion.output
+                        if isinstance(baseline_completion, EvalCompletion)
+                        else str(baseline_completion)
                     )
                     active_pairwise_judge = (
                         pairwise_judge if pairwise_judge is not None else PairwiseJudge()

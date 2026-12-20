@@ -14,6 +14,7 @@ from xml.etree import ElementTree as ET
 from .judge import ClassifierJudge, CriteriaJudge
 from .pairwise import PairwiseJudge, PairwiseJudgeConfig
 from .registry import (
+    EvalCompletion,
     EvalReport,
     EvalSuite,
     PromptEvalLink,
@@ -25,7 +26,15 @@ from .registry import (
 
 SCHEMA_VERSION = "1.0"
 _YAML_SUFFIXES = {".yaml", ".yml"}
-_OUTPUT_KEYS = ("mockOutput", "mock_output", "output", "expectedOutput", "expected_output")
+_OUTPUT_KEYS = (
+    "mockCompletion",
+    "mock_completion",
+    "mockOutput",
+    "mock_output",
+    "output",
+    "expectedOutput",
+    "expected_output",
+)
 
 
 @dataclass(frozen=True)
@@ -92,9 +101,11 @@ def run_eval_file(
     """Run one deterministic eval suite file.
 
     The runner is intentionally local and CI-friendly: every case must provide
-    a deterministic output through a case-level output key or a top-level
-    ``outputs`` map. Optional in-process classifier and criteria judges may
-    evaluate cases with a ``judge`` policy; provider calls remain application code.
+    deterministic text through a case-level output key or a top-level
+    ``outputs`` map. A ``mockCompletion`` object can pair output text with a
+    Tool Runtime replay record for trajectory assertions. Optional in-process
+    judges may evaluate cases with a ``judge`` policy; provider calls remain
+    application code.
     """
 
     suite_file = Path(suite_path).expanduser()
@@ -105,13 +116,24 @@ def run_eval_file(
     outputs = _output_map(payload, suite)
     output_calls: dict[str, int] = {}
 
-    def complete(_prompt: Any, case: Any) -> str:
+    def complete(_prompt: Any, case: Any) -> str | EvalCompletion:
         value = outputs[case.id]
-        if isinstance(value, str):
+        if isinstance(value, (str, EvalCompletion)):
             return value
+        candidate = value.get("candidate")
+        baseline = value.get("baseline")
+        if not isinstance(candidate, str) or not isinstance(baseline, str):
+            raise ValueError(
+                f"pairwise outputs for case {case.id} require string candidate and baseline values"
+            )
         call = output_calls.get(case.id, 0)
         output_calls[case.id] = call + 1
-        return value["candidate"] if call == 0 else value["baseline"]
+        if call == 0:
+            record = value.get("toolRuntimeRecord")
+            if record is not None:
+                return EvalCompletion(candidate, record)
+            return candidate
+        return baseline
 
     report = suite.run_sync(
         registry,
@@ -435,19 +457,33 @@ def _workflow_links(
     return tuple(deduped.values())
 
 
-def _output_map(payload: dict[str, Any], suite: EvalSuite) -> dict[str, str | dict[str, str]]:
-    outputs: dict[str, str | dict[str, str]] = {}
+def _output_map(
+    payload: dict[str, Any], suite: EvalSuite
+) -> dict[str, str | EvalCompletion | dict[str, Any]]:
+    outputs: dict[str, str | EvalCompletion | dict[str, Any]] = {}
 
-    def parsed_output(value: Any, case_id: str) -> str | dict[str, str]:
+    def parsed_output(value: Any, case_id: str) -> str | EvalCompletion | dict[str, Any]:
         if not isinstance(value, dict):
             return str(value)
+        output = value.get("output")
+        if isinstance(output, str):
+            record = value.get("toolRuntimeRecord", value.get("tool_runtime_record"))
+            if record is not None and not isinstance(record, dict):
+                raise ValueError(f"Tool Runtime replay record for case {case_id} must be an object")
+            return EvalCompletion(output, record)
         candidate = value.get("candidate")
         baseline = value.get("baseline")
         if not isinstance(candidate, str) or not isinstance(baseline, str):
             raise ValueError(
                 f"pairwise outputs for case {case_id} require string candidate and baseline values"
             )
-        return {"candidate": candidate, "baseline": baseline}
+        record = value.get("toolRuntimeRecord", value.get("tool_runtime_record"))
+        if record is not None and not isinstance(record, dict):
+            raise ValueError(f"Tool Runtime replay record for case {case_id} must be an object")
+        parsed: dict[str, Any] = {"candidate": candidate, "baseline": baseline}
+        if record is not None:
+            parsed["toolRuntimeRecord"] = record
+        return parsed
 
     raw_outputs = (
         payload.get("outputs") or payload.get("mockOutputs") or payload.get("mock_outputs")
