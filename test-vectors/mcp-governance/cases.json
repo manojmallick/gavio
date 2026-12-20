@@ -1,0 +1,97 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "allow-listed-server-redacts-iban-and-secret",
+      "server": "payments",
+      "tool": "transfer",
+      "allowedServers": ["payments"],
+      "arguments": {
+        "iban": "NL91ABNA0417164300",
+        "credential": "sk-ant-abcdef0123456789ABCDEF0123",
+        "memo": "invoice 42"
+      },
+      "expected": {
+        "allowed": true,
+        "arguments": {
+          "iban": "[MCP_REDACTED:IBAN]",
+          "credential": "[MCP_REDACTED:SECRET]",
+          "memo": "invoice 42"
+        },
+        "redactedEntityTypes": ["IBAN", "SECRET"]
+      }
+    },
+    {
+      "id": "unlisted-server-redacts-before-denial",
+      "server": "unknown",
+      "tool": "lookup",
+      "allowedServers": ["payments"],
+      "arguments": {
+        "contact": "ops@example.com"
+      },
+      "expected": {
+        "allowed": false,
+        "arguments": {
+          "contact": "[MCP_REDACTED:EMAIL]"
+        },
+        "redactedEntityTypes": ["EMAIL"]
+      }
+    },
+    {
+      "id": "missing-server-is-denied",
+      "server": null,
+      "tool": "lookup",
+      "allowedServers": ["payments"],
+      "arguments": {
+        "query": "public status"
+      },
+      "expected": {
+        "allowed": false,
+        "arguments": {
+          "query": "public status"
+        },
+        "redactedEntityTypes": []
+      }
+    },
+    {
+      "id": "server-identifiers-are-trimmed",
+      "server": " payments ",
+      "tool": " transfer ",
+      "allowedServers": [" payments "],
+      "arguments": {
+        "memo": "invoice 42"
+      },
+      "expected": {
+        "server": "payments",
+        "tool": "transfer",
+        "allowed": true,
+        "arguments": {
+          "memo": "invoice 42"
+        },
+        "redactedEntityTypes": []
+      }
+    },
+    {
+      "id": "nested-arguments-are-scanned",
+      "server": "payments",
+      "tool": "transfer",
+      "allowedServers": ["payments"],
+      "arguments": {
+        "batch": [
+          { "account": "NL91ABNA0417164300" },
+          { "account": "NL91ABNA0417164300" }
+        ]
+      },
+      "expected": {
+        "allowed": true,
+        "arguments": {
+          "batch": [
+            { "account": "[MCP_REDACTED:IBAN]" },
+            { "account": "[MCP_REDACTED:IBAN]" }
+          ]
+        },
+        "redactedEntityTypes": ["IBAN"]
+      }
+    }
+  ]
+}

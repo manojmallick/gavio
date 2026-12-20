@@ -60,7 +60,8 @@ public record AuditRecord(
         String rootRunId,
         int retryCount,
         String status,
-        String errorType) {
+        String errorType,
+        List<Map<String, Object>> mcpCalls) {
 
     public static final String SCHEMA_VERSION = "1.0";
 
@@ -101,12 +102,40 @@ public record AuditRecord(
             schemaVersion = SCHEMA_VERSION;
         }
         toolCalls = toolCalls == null ? List.of() : List.copyOf(toolCalls);
+        if (mcpCalls == null || mcpCalls.isEmpty()) {
+            mcpCalls = List.of();
+        } else {
+            List<Map<String, Object>> copied = new ArrayList<>();
+            for (Map<String, Object> call : mcpCalls) {
+                copied.add(java.util.Collections.unmodifiableMap(new LinkedHashMap<>(call)));
+            }
+            mcpCalls = List.copyOf(copied);
+        }
         loopGuard = loopGuard == null ? null : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(loopGuard));
         classifierJudge = classifierJudge == null ? null
                 : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(classifierJudge));
         if (retryCount < 0) {
             retryCount = 0;
         }
+    }
+
+    /** Full constructor retained for source compatibility before F-TOOL-09 MCP audit metadata. */
+    public AuditRecord(
+            String traceId, String provider, String model, String timestampUtc,
+            String parentTraceId, String agentId, String sessionId, String subjectId,
+            String modelVersion, String promptHash, String responseHash, TokenUsage tokenUsage,
+            double costUsd, long latencyMs, List<String> piiEntityTypes,
+            Map<String, Integer> piiEntityCounts, List<String> interceptorsFired,
+            boolean cacheHit, String cacheType, String guardrailOutcome, Double riskScore,
+            PromptLineage lineage, String previousHash, String schemaVersion,
+            List<ToolCallDigest> toolCalls, Map<String, Object> loopGuard,
+            Map<String, Object> classifierJudge, String rootRunId, int retryCount,
+            String status, String errorType) {
+        this(traceId, provider, model, timestampUtc, parentTraceId, agentId, sessionId, subjectId,
+                modelVersion, promptHash, responseHash, tokenUsage, costUsd, latencyMs, piiEntityTypes,
+                piiEntityCounts, interceptorsFired, cacheHit, cacheType, guardrailOutcome, riskScore,
+                lineage, previousHash, schemaVersion, toolCalls, loopGuard, classifierJudge,
+                rootRunId, retryCount, status, errorType, List.of());
     }
 
     /** Constructor retained for source compatibility before F-AGT-01 task metadata. */
@@ -253,6 +282,9 @@ public record AuditRecord(
         if (classifierJudge != null) {
             data.put("classifier_judge", new LinkedHashMap<>(classifierJudge));
         }
+        if (!mcpCalls.isEmpty()) {
+            data.put("mcp_calls", mcpCalls);
+        }
         if (rootRunId != null && !rootRunId.isEmpty()) {
             data.put("root_run_id", rootRunId);
         }
@@ -285,7 +317,7 @@ public record AuditRecord(
                 subjectId, modelVersion, promptHash, responseHash, tokenUsage, costUsd, latencyMs,
                 piiEntityTypes, piiEntityCounts, interceptorsFired, cacheHit, cacheType,
                 guardrailOutcome, riskScore, lineage, hash, schemaVersion, toolCalls, loopGuard,
-                classifierJudge, rootRunId, retryCount, status, errorType);
+                classifierJudge, rootRunId, retryCount, status, errorType, mcpCalls);
     }
 
     public static Builder builder() {
@@ -320,6 +352,7 @@ public record AuditRecord(
         private List<ToolCallDigest> toolCalls = List.of();
         private Map<String, Object> loopGuard;
         private Map<String, Object> classifierJudge;
+        private List<Map<String, Object>> mcpCalls = List.of();
         private String rootRunId;
         private int retryCount;
         private String status;
@@ -456,6 +489,11 @@ public record AuditRecord(
             return this;
         }
 
+        public Builder mcpCalls(List<Map<String, Object>> v) {
+            this.mcpCalls = v;
+            return this;
+        }
+
         public Builder rootRunId(String v) {
             this.rootRunId = v;
             return this;
@@ -482,7 +520,7 @@ public record AuditRecord(
                     tokenUsage, costUsd, latencyMs, piiEntityTypes, piiEntityCounts,
                     interceptorsFired, cacheHit, cacheType, guardrailOutcome, riskScore, lineage,
                     previousHash, SCHEMA_VERSION, toolCalls, loopGuard, classifierJudge,
-                    rootRunId, retryCount, status, errorType);
+                    rootRunId, retryCount, status, errorType, mcpCalls);
         }
     }
 }

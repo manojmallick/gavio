@@ -1,11 +1,13 @@
 import io.gavio.Gateway;
 import io.gavio.GavioException.ToolRuntimeException;
 import io.gavio.GavioRequest;
+import io.gavio.interceptors.pii.McpGovernanceInterceptor;
 import io.gavio.interceptors.toolruntime.ToolRuntimeInterceptor;
 import io.gavio.interceptors.toolruntime.ToolRuntimeInterceptor.OnFailure;
 import io.gavio.providers.MockProvider;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletionException;
 
 /**
@@ -52,10 +54,16 @@ public class ToolRuntimeDemo {
         System.out.println("confidence: " + decision.get("confidence"));
         System.out.println("provenance: " + decision.get("provenance"));
 
+        McpGovernanceInterceptor.McpCallEvaluation mcpDecision =
+                McpGovernanceInterceptor.evaluateMcpCall(
+                        "payments", "transfer", Map.of("iban", "NL91ABNA0417164300"), Set.of("payments"));
+        System.out.println("MCP call  : " + mcpDecision.allowed() + " " + mcpDecision.arguments());
+
         Gateway gw = Gateway.builder()
                 .adapter(MockProvider.withResponse("ok"))
                 .model("mock")
                 .use(ToolRuntimeInterceptor.builder().onFailure(OnFailure.ERROR).build())
+                .use(new McpGovernanceInterceptor(Set.of("payments")))
                 .build();
 
         try {

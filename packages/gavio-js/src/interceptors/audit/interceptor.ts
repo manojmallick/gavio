@@ -8,6 +8,7 @@ import { newTraceId } from '../../ids.js'
 import type { ClassifierJudgeAuditEntry, ClassifierJudgeAuditSink } from '../../prompts/judge.js'
 import type { Interceptor } from '../base.js'
 import { AuditRecord } from './record.js'
+import type { AuditMcpCall } from './record.js'
 import type { AuditSink } from './sink.js'
 import { stdoutSink } from './sinks/stdout.js'
 
@@ -91,6 +92,7 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
         name: call.name,
         argumentsHash: call.argumentsHash(),
       })),
+      mcpCalls: this.mcpGovernanceEvents(ctx),
       loopGuard: ctx.loopGuard !== null ? { ...ctx.loopGuard } : null,
       rootRunId: ctx.rootRunId,
       retryCount: ctx.retryCount,
@@ -106,7 +108,10 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
     if (ctx.state[WRITTEN_KEY]) return
     const started = ctx.state[STARTED_KEY]
     const latencyMs = typeof started === 'number' ? Math.max(0, Math.round(performance.now() - started)) : 0
-    const blocked = ctx.guardrailOutcome === 'FAIL' || ctx.loopGuard?.action === 'stop'
+    const blocked =
+      ctx.guardrailOutcome === 'FAIL' ||
+      ctx.loopGuard?.action === 'stop' ||
+      ctx.state['mcp_governance_blocked'] === true
     const record = new AuditRecord({
       traceId: ctx.traceId,
       parentTraceId: ctx.parentTraceId,
@@ -121,6 +126,7 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
       interceptorsFired: [...ctx.interceptorsFired],
       guardrailOutcome: ctx.guardrailOutcome,
       loopGuard: ctx.loopGuard !== null ? { ...ctx.loopGuard } : null,
+      mcpCalls: this.mcpGovernanceEvents(ctx),
       rootRunId: ctx.rootRunId,
       retryCount: ctx.retryCount,
       status: blocked ? 'blocked' : 'error',
@@ -128,6 +134,34 @@ export class AuditInterceptor implements Interceptor, ClassifierJudgeAuditSink {
     })
     await this.appendRecord(record, false)
     ctx.state[WRITTEN_KEY] = true
+  }
+
+  private mcpGovernanceEvents(ctx: InterceptorContext): AuditMcpCall[] {
+    const raw = ctx.state['mcp_governance_events']
+    if (!Array.isArray(raw)) return []
+    const out: AuditMcpCall[] = []
+    for (const event of raw) {
+      if (event === null || typeof event !== 'object') continue
+      const value = event as Record<string, unknown>
+      const direction = value['direction']
+      const action = value['action']
+      if (
+        (direction !== 'call' && direction !== 'result') ||
+        (action !== 'allow' && action !== 'deny' && action !== 'redact')
+      ) {
+        continue
+      }
+      out.push({
+        server: typeof value['server'] === 'string' ? value['server'] : null,
+        tool: typeof value['tool'] === 'string' ? value['tool'] : 'unknown',
+        direction,
+        action,
+        redactedEntityTypes: Array.isArray(value['redactedEntityTypes'])
+          ? value['redactedEntityTypes'].filter((item): item is string => typeof item === 'string')
+          : [],
+      })
+    }
+    return out
   }
 
   async recordJudgeVerdict(entry: ClassifierJudgeAuditEntry): Promise<void> {

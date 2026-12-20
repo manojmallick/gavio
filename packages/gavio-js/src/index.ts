@@ -288,6 +288,7 @@ export {
   ServerError,
   TimeoutError,
   PiiBlockedError,
+  McpGovernanceBlockedError,
   BudgetExceededError,
   LoopGuardError,
   GuardrailViolationError,

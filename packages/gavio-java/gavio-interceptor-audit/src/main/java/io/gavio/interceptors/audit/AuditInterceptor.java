@@ -13,7 +13,9 @@ import io.gavio.types.ToolCall;
 import io.gavio.types.TokenUsage;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -111,6 +113,7 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
                 .riskScore(ctx.riskScore())
                 .lineage(lineage instanceof PromptLineage pl ? pl : null)
                 .toolCalls(toolCallDigests(response))
+                .mcpCalls(mcpGovernanceEvents(ctx))
                 .loopGuard(ctx.loopGuard())
                 .rootRunId(ctx.rootRunId())
                 .retryCount(ctx.retryCount())
@@ -132,7 +135,8 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
                 ? Math.max(0, (System.nanoTime() - n.longValue()) / 1_000_000L)
                 : 0;
         boolean blocked = "FAIL".equals(ctx.guardrailOutcome())
-                || (ctx.loopGuard() != null && "stop".equals(ctx.loopGuard().get("action")));
+                || (ctx.loopGuard() != null && "stop".equals(ctx.loopGuard().get("action")))
+                || Boolean.TRUE.equals(ctx.state().get("mcp_governance_blocked"));
         String status = blocked ? "blocked" : "error";
         Object promptHash = ctx.state().get(PROMPT_HASH_KEY);
         Object provider = ctx.state().get(PROVIDER_KEY);
@@ -151,6 +155,7 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
                 .latencyMs(latencyMs)
                 .interceptorsFired(new ArrayList<>(ctx.interceptorsFired()))
                 .guardrailOutcome(ctx.guardrailOutcome())
+                .mcpCalls(mcpGovernanceEvents(ctx))
                 .loopGuard(ctx.loopGuard())
                 .rootRunId(ctx.rootRunId())
                 .retryCount(ctx.retryCount())
@@ -208,6 +213,27 @@ public final class AuditInterceptor implements Interceptor, ClassifierJudgeAudit
             digests.add(new AuditRecord.ToolCallDigest(call.name(), call.argumentsHash()));
         }
         return digests;
+    }
+
+    private static List<Map<String, Object>> mcpGovernanceEvents(InterceptorContext ctx) {
+        Object raw = ctx.state().get("mcp_governance_events");
+        if (!(raw instanceof List<?> events)) {
+            return List.of();
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object event : events) {
+            if (!(event instanceof Map<?, ?> map)) {
+                continue;
+            }
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (entry.getKey() instanceof String key) {
+                    copy.put(key, entry.getValue());
+                }
+            }
+            out.add(copy);
+        }
+        return out;
     }
 
     public static Builder builder() {

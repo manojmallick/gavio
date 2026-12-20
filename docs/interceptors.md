@@ -47,6 +47,9 @@ freshness, conflict, confidence, and provenance checks for tool calls/results.
 signed domain manifests, load-by-name/path APIs, overrides, suppression rules,
 and cross-SDK domain examples.
 
+**v3.4.0** — [MCP governance](#mcp-governance-f-tool-09): per-server allow-lists,
+PII and secret redaction on MCP arguments and results, and metadata-only audit events.
+
 ---
 
 ## PII Guard (`F-SEC-01`)
@@ -279,6 +282,46 @@ tools = {
 decision = analyze_tool_runtime(tools)
 replayed = replay_tool_runtime({**tools, "records": tools["calls"]})
 ```
+
+---
+
+## MCP governance (`F-TOOL-09`)
+
+`McpGovernanceInterceptor` uses the `mcp.server` field on a tool definition to
+apply a per-server allow-list. It removes unlisted MCP tools from the request
+before it reaches the provider. It scans MCP tool-call arguments in the
+provider response before the application can dispatch them, and scans tool
+results before the next provider call. Detected PII and secrets are replaced
+with `[MCP_REDACTED:<ENTITY_TYPE>]` markers that PiiGuard will not restore.
+
+The interceptor protects Gavio's normalized tool-call boundary; it does not
+connect to an MCP server. The application should dispatch the returned tool
+call arguments through its MCP client. Calls to missing or unlisted servers,
+and duplicate MCP tool names that cannot be mapped to one server, fail closed
+with `McpGovernanceBlockedError` (Python/JavaScript) or
+`McpGovernanceBlockedException` (Java).
+
+```python
+from gavio.interceptors.audit import AuditInterceptor
+from gavio.interceptors.pii import McpGovernanceInterceptor
+
+gateway = (Gateway.builder()
+           .use(AuditInterceptor())
+           .use(McpGovernanceInterceptor(allowed_servers=["payments"]))
+           .build())
+
+response = await gateway.complete(
+    messages=[{"role": "user", "content": "Transfer the invoice payment"}],
+    tools=[{
+        "name": "transfer",
+        "input_schema": {"type": "object", "properties": {"iban": {"type": "string"}}},
+        "mcp": {"server": "payments", "tool": "transfer"},
+    }],
+)
+```
+
+JavaScript and Java setup, audit schema details, and the shared vectors are in
+the [MCP governance guide](./mcp-governance.md).
 
 ---
 

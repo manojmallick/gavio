@@ -47,6 +47,21 @@ export class PiiBlockedError extends GavioError {
   }
 }
 
+/** An MCP call was rejected by the configured server allow-list. */
+export class McpGovernanceBlockedError extends GavioError {
+  readonly server: string | null
+  readonly tool: string
+  readonly reason: string
+
+  constructor(server: string | null, tool: string, reason: string) {
+    super(`MCP tool ${JSON.stringify(tool)} blocked by governance policy (${reason})`)
+    this.name = 'McpGovernanceBlockedError'
+    this.server = server
+    this.tool = tool
+    this.reason = reason
+  }
+}
+
 /** A hard budget cap was exceeded. Never swallow this — surface to user. */
 export class BudgetExceededError extends GavioError {}
 
