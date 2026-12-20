@@ -2,8 +2,7 @@
 
 > Since v1.4.0: `F-EVAL-01` and `F-EVAL-02`. Since v2.1.0: `F-EVAL-03`.
 > Since v2.2.0: `F-EVAL-04`. Since v2.4.0: `F-EVAL-05`.
-> v3.4: `F-AGT-03` (agent trajectory assertions) and `F-AGT-04` (task result judge).
-> v3.3 preview: `F-EVAL-06` (`JudgeAdapter`), `F-EVAL-07` (classifier fallback), `F-EVAL-08` (criteria judge), `F-EVAL-09` (pairwise prompt comparison), `F-EVAL-10` (batch classifier judge), and `F-EVAL-11` (judge result cache).
+> v3.3.0: `F-EVAL-06`–`F-EVAL-13` (semantic judge tiers, cache, calibration, and audit evidence) and `F-AGT-01`–`F-AGT-04` (agent task records, budgets, trajectory assertions, and task result judge). Agent task features were brought forward from the v3.4 roadmap.
 
 The Prompt Registry stores versioned chat templates and renders them into Gavio
 messages with `PromptLineage` attached. Eval suites run deterministic cases
@@ -36,7 +35,7 @@ full task record or final response. Suite reports and matching prompt-version
 gates expose `taskJudgeCount`, `taskSuccessCount`, and `taskSuccessRate` when
 at least one task judge ran. Missing/invalid records count as task failures.
 The file-backed SDK runner APIs accept a criteria judge adapter, as described
-in the [Criteria Judge](../../docs/prompt-registry-evals.md#criteria-judge-v33-preview)
+in the [Criteria Judge](#criteria-judge-f-eval-08)
 section. Shared pass/fail, missing-record, prompt-version, and privacy cases
 are in [`task-judge.json`](../../test-vectors/prompts/task-judge.json).
 
@@ -161,7 +160,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "gavio[yaml]>=3.2.2"
+      - run: pip install "gavio[yaml]>=3.3.0"
       - run: mkdir -p reports
       - run: |
           gavio eval run examples/python/21-eval-ci-gate/suite.yaml \
@@ -254,7 +253,7 @@ EvalSuite suite = new EvalSuite("support-smoke", List.of(new EvalCase(
 EvalReport report = suite.run(registry, (prompt, testCase) -> "Avery refund approved");
 ```
 
-## Classifier Judge (v3.3 preview)
+## Classifier Judge (F-EVAL-07)
 
 Add a `judge` object to a case to classify its meaning. Adapters receive the
 rendered messages, generated response, and criteria, then return `pass` or
@@ -287,7 +286,7 @@ one score check alongside deterministic assertions. See
 `spec/ClassifierJudgeVectors.schema.json` plus
 `test-vectors/prompts/classifier-judge.json` for the shared contract.
 
-## Batched Classifier Judge (F-EVAL-10 preview)
+## Batched Classifier Judge (F-EVAL-10)
 
 `EvalSuite` gathers classifier requests for a suite before invoking a
 batch-capable adapter. Python adapters implement `judge_batch(requests)`;
@@ -303,7 +302,7 @@ with shared vectors in `test-vectors/prompts/classifier-judge-batch.json`.
 `benchmarks/eval-judge-batch/README.md` publishes adapter-call and fixed-delay
 latency comparisons; it does not estimate provider token billing.
 
-## Classifier Judge Cache (F-EVAL-11 preview)
+## Classifier Judge Cache (F-EVAL-11)
 
 `ClassifierJudge` has an in-memory cache with no default entry limit.
 Reuse the same judge object across `EvalSuite` runs, or pass the same
@@ -326,7 +325,7 @@ See `spec/ClassifierJudgeCacheKey.schema.json` and
 `test-vectors/prompts/classifier-judge-cache-key.json` for the shared key
 contract.
 
-## Versioned Rubrics and Calibration (F-EVAL-12 preview)
+## Versioned Rubrics and Calibration (F-EVAL-12)
 
 A `ClassifierRubric` groups stable criteria and judge policy under an explicit
 ID and version. Its versioned calibration set contains labeled `pass` and
@@ -362,7 +361,7 @@ Shared vectors live in `test-vectors/prompts/registry-evals.json`,
 `spec/PromptTemplate.schema.json`, `spec/PromptManifest.schema.json`, and
 `spec/EvalReport.schema.json`, and `spec/ClassifierJudge.schema.json`.
 
-## Criteria Judge (v3.3 preview)
+## Criteria Judge (F-EVAL-08)
 
 A criteria judge returns one verdict for each named rubric point. IDs must be
 unique, and the adapter must return every requested ID exactly once. Each
@@ -396,7 +395,7 @@ Reports omit criterion text, prompt messages, and raw responses. See the
 [criteria vectors](../../test-vectors/prompts/criteria-judge.json), and
 cross-SDK examples in `examples/{python,javascript,java}/29-criteria-judge`.
 
-## Pairwise Judge (v3.3 preview)
+## Pairwise Judge (F-EVAL-09)
 
 A pairwise judge compares the selected candidate prompt version with the
 immediately preceding registered version. Both prompts run with the same case

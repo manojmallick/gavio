@@ -92,12 +92,12 @@ gh secret list
 
 ## 3. Cutting a release
 
-1. **Bump the version** in all three manifests so they match the tag:
-   - `packages/gavio-py/pyproject.toml` → `version`
-   - `packages/gavio-js/package.json` → `version`
-   - `packages/gavio-java/pom.xml` (parent) → `<version>` (and it flows to modules)
-   - `packages/gavio-py/gavio/__init__.py` → `__version__`
-2. Move `CHANGELOG.md` `[Unreleased]` → the new version with today's date.
+1. **Bump the SDK version in lockstep** so package manifests and runtime metadata match the tag:
+   - Python: `pyproject.toml` and `gavio.__version__`.
+   - JavaScript: `package.json`, `package-lock.json`, and `src/version.ts`.
+   - Java: every reactor POM and the Inspector runtime version.
+   Keep published example manifests and lockfiles in sync too.
+2. Move `CHANGELOG.md` `[Unreleased]` to the new version with today's date, and leave a new empty `[Unreleased]` section above it.
 3. Run the stable release gate:
    ```bash
    python3 scripts/stable_release_gate.py --version X.Y.Z
@@ -116,14 +116,18 @@ gh secret list
    replace of the old version is not safe: leave history (the CHANGELOG,
    `test-vectors/workflow/release.json`, "since X" notes) and third-party pins
    (`exec-maven-plugin` in the example POMs) alone.
-4. Commit, then tag and push:
+4. Commit the release preparation on a branch and open a pull request to `main`.
+   Wait for the required CI checks and merge it. Tag only the merged release
+   commit on `main`; never tag the unmerged preparation branch.
+5. Push the version tag:
    ```bash
-   git commit -am "chore: release v0.1.1"
-   git tag -a v0.1.1 -m "Gavio v0.1.1"
-   git push origin main --follow-tags
+   git checkout main
+   git pull --ff-only
+   git tag -a vX.Y.Z -m "Gavio vX.Y.Z"
+   git push origin vX.Y.Z
    ```
-5. Watch it: `gh run watch` (or the Actions tab). The workflow fails fast if the
-   stable release gate or any manifest/tag version check fails.
+6. Watch the tag workflow with `gh run watch` (or the Actions tab). It fails
+   fast if the stable release gate or any manifest/tag version check fails.
 
 > The version-match guard means a mismatched tag/manifest can't publish — so a
 > bad tag is safe to delete and re-push after fixing the manifest.

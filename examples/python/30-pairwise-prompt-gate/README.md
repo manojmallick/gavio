@@ -9,5 +9,5 @@ only version and verdict metadata.
 cd examples/python/30-pairwise-prompt-gate && python -m pip install -r requirements.txt && python pairwise_prompt_gate.py
 ```
 
-See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#pairwise-judge-v33-preview)
+See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#pairwise-judge-f-eval-09)
 and the shared contract in `spec/PairwiseJudge.schema.json`.

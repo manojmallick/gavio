@@ -10,5 +10,5 @@ cd ../../../packages/gavio-js && npm install && npm run build
 cd ../../examples/javascript/30-pairwise-prompt-gate && npm install && npm start
 ```
 
-See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#pairwise-judge-v33-preview)
+See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#pairwise-judge-f-eval-09)
 and the shared contract in `spec/PairwiseJudge.schema.json`.

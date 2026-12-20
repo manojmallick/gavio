@@ -9,5 +9,5 @@ pip install -r requirements.txt
 python classifier_judge.py
 ```
 
-See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#classifier-judge-v33-preview)
+See [Prompt Registry + Evals](../../../docs/prompt-registry-evals.md#classifier-judge-f-eval-07)
 and the shared contract in `spec/ClassifierJudge.schema.json`.

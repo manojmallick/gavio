@@ -11,25 +11,52 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ## [Unreleased]
 
+## [3.3.0] — 2026-12-20
+
+### Summary
+**Semantic evaluation judges, Google Discovery Engine, and task-level agent evidence.**
+This release adds judge tiers and audit-safe results across the Python,
+JavaScript, and Java SDKs. It also brings the completed agent task features
+forward from the v3.4 roadmap.
+
 ### Added
-- **Task result judge (F-AGT-04).** Prompt eval cases can judge the final task
-  response against a linked TaskRecord. Reports keep a root-run link and
-  metadata-safe verdicts, with success counts and rates per suite and prompt
-  version across Python, JavaScript, and Java.
-- **Agent trajectory assertions (F-AGT-03).** Prompt eval cases can require,
-  forbid, order, and limit tool calls from Tool Runtime replay records. Structured
-  completions and file-backed `mockCompletion` fixtures supply replay data while
-  existing text-only callbacks remain compatible.
-- **Per-agent task budgets (F-AGT-02).** Cost Governance v2 adds the
-  `task_agent` scope, which keys spend by resolved root run, agent, and policy
-  window. Shared vectors cover explicit run IDs, trace ancestry, standalone
-  calls, and all SDKs.
+- **Judge adapters (F-EVAL-06).** Adds a provider-independent `JudgeAdapter`
+  contract and shared judge vectors in all three SDKs.
+- **Classifier judge and fallback (F-EVAL-07).** Adds fixed-label judgments,
+  confidence thresholds, configurable low-confidence escalation, and explicit
+  handling for unavailable or exhausted backends.
+- **Criteria judge (F-EVAL-08).** Evaluates rubric points individually and
+  includes verdicts and short reasons in JSON and JUnit reports.
+- **Pairwise judge (F-EVAL-09).** Compares adjacent prompt versions with
+  randomized answer order and exposes the result to prompt regression gates.
+- **Batched classifier judge (F-EVAL-10).** Collects classifier cases into a
+  single adapter request. The recorded fixture measures call count and simulated
+  transport latency; it does not claim provider-token or billing savings.
+- **Judge result cache (F-EVAL-11).** Reuses unchanged verdicts using a key that
+  includes the prompt, response, and rubric version.
+- **Versioned rubrics and calibration (F-EVAL-12).** Adds named rubric versions
+  and labelled calibration cases, including known-bad answers for CI checks.
+- **Judge audit evidence (F-EVAL-13).** Adds metadata-only judge verdicts to the
+  existing hash-chained audit record without storing prompt or response content.
 - **Google Vertex AI Search / Discovery Engine provider (F-ADP-05).** Adds answer
-  and enterprise-search modes, citation/source grounding metadata, a default
-  `discovery_engine` model label, and shared request/response vectors across
-  Python, JavaScript, and Java. Java users can add the optional
-  `gavio-provider-discovery-engine` artifact. Usage is estimated in tokens;
-  Google Cloud billing is not represented by Gavio's token-price table.
+  and enterprise-search modes, source grounding metadata, a default
+  `discovery_engine` model label, and shared vectors across Python, JavaScript,
+  and Java. Java users can add the optional `gavio-provider-discovery-engine`
+  artifact. Usage is estimated in tokens; Google Cloud billing is not represented
+  by Gavio's token-price table.
+- **Root-run task records (F-AGT-01).** Aggregates outcome, cost, tokens,
+  latency, tool calls, and retries across a task, with Inspector and cost-report
+  views.
+- **Per-agent task budgets (F-AGT-02).** Adds `task_agent` budget scope keyed by
+  resolved root run, agent, and policy window.
+- **Agent trajectory assertions (F-AGT-03).** Prompt evals can require, forbid,
+  order, and limit tools using Tool Runtime replay records.
+- **Task result judge (F-AGT-04).** Prompt evals can judge the final task
+  response against a linked TaskRecord and report success rates per suite and
+  prompt version.
+- **Cross-SDK examples and documentation (F-DX-13).** Updates the published
+  Python, JavaScript, and Java examples and versioned install snippets for the
+  3.3.0 package line.
 
 ## [3.2.2] — 2026-12-07
 
@@ -1800,7 +1827,8 @@ Advanced features. Multimodal, cost optimisation, right to erasure, dashboard.
 [0.3.0]: https://github.com/manojmallick/gavio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/manojmallick/gavio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/manojmallick/gavio/releases/tag/v0.1.0
-[Unreleased]: https://github.com/manojmallick/gavio/compare/v3.2.2...HEAD
+[Unreleased]: https://github.com/manojmallick/gavio/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/manojmallick/gavio/compare/v3.2.2...v3.3.0
 [3.2.2]: https://github.com/manojmallick/gavio/compare/v3.2.1...v3.2.2
 [3.2.1]: https://github.com/manojmallick/gavio/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/manojmallick/gavio/compare/v2.7.0...v3.2.0

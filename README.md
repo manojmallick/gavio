@@ -52,7 +52,7 @@ interceptors, with **identical behaviour across three languages** — enforced b
 - **Inspector** — opt-in dev-time visualizer: live traces, per-interceptor waterfall, PII redaction diffs, and pipeline lints at `http://127.0.0.1:7411` (`inspect(true)` or `GAVIO_INSPECT=1`).
 - **Inspector agentic & production mode** — multi-agent call graphs and session views, trace replay & edit-resend (full mode only), RED stats, hash-chain verification, PII-sanitized export of any trace as a test case, and a read-only dashboard over a persisted audit store: `gavio inspect --store audit.jsonl`.
 
-> **Status:** v3.2.2 is the current stable package line. Gavio has an API
+> **Status:** v3.3.0 is the current stable package line. Gavio has an API
 > stability guarantee, a 24-month 1.x LTS policy, and release automation that
 > checks lockstep SDK versions before publishing. See
 > [STABILITY.md](./STABILITY.md) and the [CHANGELOG](./CHANGELOG.md).
@@ -93,6 +93,7 @@ last pre-1.0 product milestones, then v1.0.0 became the stable release.
 | `3.2.0` | Tool calling + overhead benchmark | Normalised tool-calling spec, shared vectors and Python reference adapters; reproducible interceptor-chain overhead benchmark; published v3.2 → v5.0 [roadmap](./docs/roadmap.md) |
 | `3.2.1` | Tool calling everywhere + loop guard | Tool calling in the JavaScript and Java SDKs, so all three share one `ToolCall` / `ToolResult` model; loop guard (max steps, cost, wall time, repeated tool calls) in all three SDKs; runaway-agent example `26`; Maven Central publish fix |
 | `3.2.2` | CLI reliability + full example parity | CLI edge-case fixes, runnable examples across all three SDKs, generated Inspector budgets and version-truth checks |
+| `3.3.0` | Semantic eval + agent task evidence | Judge tiers, batching, caching, calibration and audit evidence; Google Discovery Engine; cross-SDK TaskRecords, agent budgets, trajectory assertions and task result judging |
 
 ---
 
@@ -246,9 +247,9 @@ The Java snippet uses `gavio-core`, `gavio-interceptor-pii`, and
 
 | Language | Command | Docs |
 |---|---|---|
-| **Python** 3.10+ | `pip install gavio==3.2.2` | [packages/gavio-py](./packages/gavio-py/README.md) · [docs/packages/python.md](./docs/packages/python.md) |
-| **JavaScript** (Node 18+) | `npm install gavio@3.2.2` | [packages/gavio-js](./packages/gavio-js/README.md) · [docs/packages/javascript.md](./docs/packages/javascript.md) |
-| **Java** 17+ (Maven) | `io.github.manojmallick:gavio-core:3.2.2` plus interceptor artifacts as needed | [packages/gavio-java](./packages/gavio-java/README.md) · [docs/packages/java.md](./docs/packages/java.md) |
+| **Python** 3.10+ | `pip install gavio==3.3.0` | [packages/gavio-py](./packages/gavio-py/README.md) · [docs/packages/python.md](./docs/packages/python.md) |
+| **JavaScript** (Node 18+) | `npm install gavio@3.3.0` | [packages/gavio-js](./packages/gavio-js/README.md) · [docs/packages/javascript.md](./docs/packages/javascript.md) |
+| **Java** 17+ (Maven) | `io.github.manojmallick:gavio-core:3.3.0` plus interceptor artifacts as needed | [packages/gavio-java](./packages/gavio-java/README.md) · [docs/packages/java.md](./docs/packages/java.md) |
 
 ---
 
@@ -304,7 +305,7 @@ optional extras include `gavio[redis]`, `gavio[presidio]`, `gavio[otel]`,
 `gavio[elasticsearch]`, `gavio[pgvector]`, and `gavio[ocr]`.
 
 ```bash
-pip install gavio==3.2.2
+pip install gavio==3.3.0
 ```
 
 → **[Full Python guide](./docs/packages/python.md)** · [package README](./packages/gavio-py/README.md)
@@ -316,7 +317,7 @@ with per-subpath `exports` for tree-shaking. Native `fetch`, `node:crypto`.
 Node 18+, Deno, Bun.
 
 ```bash
-npm install gavio@3.2.2
+npm install gavio@3.3.0
 ```
 
 → **[Full JavaScript guide](./docs/packages/javascript.md)** · [package README](./packages/gavio-js/README.md)
@@ -336,17 +337,17 @@ Quickstart stack:
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-core</artifactId>
-  <version>3.2.2</version>
+  <version>3.3.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-pii</artifactId>
-  <version>3.2.2</version>
+  <version>3.3.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-audit</artifactId>
-  <version>3.2.2</version>
+  <version>3.3.0</version>
 </dependency>
 ```
 
@@ -388,6 +389,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | **Cost-optimiser routing** — reroute simple prompts to a cheaper model | `F-GOV-06` | **0.5.0** |
 | **Cost Intelligence** — tenant/feature/user attribution, cost reports, retry overhead, cache savings, scoped budget fallback | `F-COST-01/02/04` | **0.11.0** |
 | **Cost Governance v2** — policy/decision contracts, projected-spend controls, fallback/downgrade/dry-run actions, budget-aware reports | `F-COST-05` | **1.2.0** |
+| Per-agent task budgets, scoped by root run and agent | `F-AGT-02` | 3.3.0 |
 
 ### ⚡ Caching
 
@@ -406,6 +408,8 @@ gated by the same [shared test vectors](./test-vectors/).
 | Prometheus metrics (zero-dep text exposition) | `F-OBS-08` | 0.3.0 |
 | OpenTelemetry-style span exporter and JSONL conversion | `F-OBS-07` | 1.3.0 |
 | Prompt Registry + Evals — versioned templates, pass/fail cases, output hashes | `F-EVAL-01/02` | 1.4.0 |
+| Semantic eval judges — classifier fallback, criteria and pairwise judges, batching, caching, calibration, and hash-chained audit evidence | `F-EVAL-06`–`F-EVAL-13` | 3.3.0 |
+| Agent trajectory assertions and task result judge in prompt evals | `F-AGT-03/04` | 3.3.0 |
 | Eval Runner + CI Gates — `gavio eval run`, YAML/JSON suites, baseline comparison, JSON/JUnit reports | `F-EVAL-03` | 2.1.0 |
 | Prompt Registry v2 — signed manifests, semver selectors, approval metadata, metadata-safe diffs | `F-EVAL-04` | 2.2.0 |
 | Eval + Prompt Workflow — prompt/eval links, per-version gates, triage metadata, release bundles | `F-EVAL-05` | 2.4.0 |
@@ -419,7 +423,7 @@ gated by the same [shared test vectors](./test-vectors/).
 |---|---|---|
 | Dev-time visualizer — live traces (SSE), waterfalls, PII diffs, pipeline lints, embedded UI | `F-DX-09/10` | 0.6.0 |
 | Agent call graphs + session views (`/api/dag`, `/api/sessions`) | `F-OBS-10` | 0.7.0 |
-| Root-run TaskRecords — per-task outcome, cost, tokens, call latency, tool counts, retries; `/api/tasks`, Tasks tab, and Python cost report | `F-AGT-01` | v3.4 |
+| Root-run TaskRecords — per-task outcome, cost, tokens, call latency, tool counts, retries; `/api/tasks`, Tasks tab, and Python cost report | `F-AGT-01` | 3.3.0 |
 | Trace replay & edit-resend (full capture mode only) | `F-DX-11` | 0.7.0 |
 | Read-only production dashboard — RED stats, hash-chain verifier, `gavio inspect --store` | `F-DX-08` | 0.7.0 |
 | Export any trace as a PII-sanitized `GavioTestKit` test / test vector | `F-DX-12` | 0.7.0 |
@@ -453,7 +457,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | Cost Governance v2 CLI — `gavio cost report` over JSONL records and budget policies | `F-COST-05` | 1.2.0 |
 | OTel conversion CLI — `gavio events convert --to otel-json` over runtime event JSONL | `F-OBS-07` | 1.3.0 |
 | **Providers** — OpenAI · Anthropic · Gemini · Azure OpenAI · Ollama · Mock (all stdlib HTTP, no vendor SDKs) | — | 0.1–0.2 |
-| **Google Vertex AI Search / Discovery Engine adapter** — answer/search modes with grounding metadata in all three SDKs | `F-ADP-05` | Unreleased |
+| **Google Vertex AI Search / Discovery Engine adapter** — answer/search modes with grounding metadata in all three SDKs | `F-ADP-05` | 3.3.0 |
 | **OpenRouter provider adapter** — direct OpenAI-compatible integration with attribution headers | `F-ADP-02` | 0.13.0 |
 
 Conformance-tested across all three SDKs on every push and PR

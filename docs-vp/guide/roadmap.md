@@ -98,19 +98,21 @@ the next tier only when the current one is unsure.
 
 **Exit gate:** published judge agreement on the calibration sets and cost per 1,000 cases by tier, generated in CI from recorded fixtures.
 
-## v3.4: Agents
+## v3.4: Agents and MCP governance
 
 Answers the question teams ask about agents: did the whole task succeed, and what did it cost end to end?
 
+> `F-AGT-01`–`F-AGT-04` shipped in v3.3.0, brought forward from this milestone. The remaining work is the external agent case study and MCP governance.
+
 | ID | Feature | Done when |
 |---|---|---|
-| `F-AGT-01` | `TaskRecord` aggregating every call under one root run: cost, tokens, latency, tool calls, retries, outcome | Inspector and `gavio cost report` show per-task totals |
-| `F-AGT-02` | Per-agent budgets inside a task using Cost Governance v2 decisions | Planner and coder agents hold separate caps in one run |
-| `F-AGT-03` | Trajectory assertions (required, forbidden and ordered tools, max steps) checked against Tool Runtime replay records | Suites fail when an agent skips a required approval step |
-| `F-AGT-04` | Optional judge on the final task result, linked to the task record | Task success rate reported per suite and prompt version |
+| `F-AGT-01` | `TaskRecord` aggregating every call under one root run: cost, tokens, latency, tool calls, retries, outcome | Shipped in v3.3.0 |
+| `F-AGT-02` | Per-agent budgets inside a task using Cost Governance v2 decisions | Shipped in v3.3.0 |
+| `F-AGT-03` | Trajectory assertions (required, forbidden and ordered tools, max steps) checked against Tool Runtime replay records | Shipped in v3.3.0 |
+| `F-AGT-04` | Optional judge on the final task result, linked to the task record | Shipped in v3.3.0 |
 | `F-TOOL-09` | MCP governance: PII and secret scanning on MCP arguments and results, per-server allow-lists, MCP calls in the audit chain | A tool call carrying an IBAN is redacted before it reaches an MCP server |
 
-**Exit gate:** one real multi-agent project running on v3.4 with task records published as a case study.
+**Remaining exit gate:** one real multi-agent project running on v3.4 with task records published as a case study, plus the F-TOOL-09 MCP governance feature.
 
 ## v4.0: EU Compliance Edition
 
@@ -130,7 +132,7 @@ articles. Requests that cannot be routed in-region fail closed.
 
 ## v4.1: Ecosystem
 
-Replaces metadata-only adapter payloads with drop-in middleware and adds the providers regulated enterprises buy. Integrations live in optional packages so core stays dependency-free.
+Replaces metadata-only adapter payloads with drop-in middleware and adds the providers regulated enterprises buy. Integrations live in optional packages so core stays dependency-free. F-ADP-05 shipped in v3.3.0.
 
 | ID | Feature | Done when |
 |---|---|---|
@@ -138,7 +140,6 @@ Replaces metadata-only adapter payloads with drop-in middleware and adds the pro
 | `F-INT-05` | Spring AI `ChatModel` decorator and Spring Boot auto-config (separate artifact) | Sample app with PII, audit and residency on |
 | `F-INT-06` | Vercel AI SDK middleware and LlamaIndex callback | Samples in `examples/integrations` |
 | `F-ADP-04` | AWS Bedrock adapter (stdlib SigV4, declared regions) | Vectors pass in three SDKs; EU region routing works |
-| `F-ADP-05` | Google Vertex AI Search / Discovery Engine adapter (pulled forward to Unreleased; see [CHANGELOG](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md)) | Vectors pass in Python, JavaScript, and Java |
 | `F-ADP-06` | Mistral (La Plateforme) adapter | Same |
 | `F-ADP-07` | vLLM / TGI adapter with self-hosted health checks | Same |
 
