@@ -11,6 +11,11 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ## [Unreleased]
 
+### Added
+- **MCP governance (F-TOOL-09).** Adds per-server allow-lists, PII and secret
+  redaction for MCP tool arguments/results, and metadata-only MCP outcomes in
+  the audit chain across Python, JavaScript, and Java.
+
 ## [3.3.0] — 2026-12-20
 
 ### Summary

@@ -84,6 +84,11 @@ schemas, checks result freshness, detects configured conflicts, and records
 provenance in `ctx.tools.runtime`. Tool Runtime v2 also understands
 `definitions`, `permissions`, `approvals`, `records`, and MCP metadata.
 
+For MCP servers, add `mcp.server` to each tool definition and register
+`McpGovernanceInterceptor` from `gavio/interceptors/pii` to allow-list servers
+and redact PII/secrets in tool calls and results. See the
+[MCP governance guide](../../docs/mcp-governance.md).
+
 Embeddings run through the same pipeline — inputs are PII-scanned before the
 provider's embedding API is called:
 

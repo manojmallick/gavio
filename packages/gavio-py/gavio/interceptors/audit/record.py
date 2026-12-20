@@ -63,6 +63,8 @@ class AuditRecord:
     retry_count: int = 0
     status: str | None = None
     error_type: str | None = None
+    # MCP governance decisions and redaction categories only; never raw tool content.
+    mcp_calls: list[dict[str, Any]] = field(default_factory=list)
 
     @staticmethod
     def now_utc() -> str:
@@ -77,6 +79,8 @@ class AuditRecord:
         data["token_usage"] = self.token_usage.to_dict()
         if not data["tool_calls"]:
             del data["tool_calls"]
+        if not data["mcp_calls"]:
+            del data["mcp_calls"]
         if data["loop_guard"] is None:
             del data["loop_guard"]
         if data["classifier_judge"] is None:

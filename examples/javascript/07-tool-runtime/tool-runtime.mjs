@@ -1,6 +1,7 @@
 // Gavio Tool Runtime - validate tool results before model context reuse.
 
 import { Gateway, ToolRuntimeError } from 'gavio'
+import { McpGovernanceInterceptor, evaluateMcpCall } from 'gavio/interceptors/pii'
 import { analyzeToolRuntime, toolRuntime } from 'gavio/interceptors/tool-runtime'
 
 const freshConflictTools = {
@@ -49,7 +50,17 @@ console.log('conflicts :', decision.conflicts)
 console.log('confidence:', decision.confidence)
 console.log('sources   :', decision.provenance.map((p) => p.source))
 
-const gw = new Gateway({ devMode: true }).use(toolRuntime({ onFailure: 'error' }))
+const mcpDecision = await evaluateMcpCall({
+  server: 'payments',
+  tool: 'transfer',
+  allowedServers: ['payments'],
+  arguments: { iban: 'NL91ABNA0417164300' },
+})
+console.log('MCP call  :', mcpDecision.allowed, mcpDecision.arguments)
+
+const gw = new Gateway({ devMode: true })
+  .use(toolRuntime({ onFailure: 'error' }))
+  .use(new McpGovernanceInterceptor({ allowedServers: ['payments'] }))
 try {
   await gw.complete({
     messages: [{ role: 'user', content: 'reuse the cached price quote' }],

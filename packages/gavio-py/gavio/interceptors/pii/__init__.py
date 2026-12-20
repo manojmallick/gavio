@@ -6,6 +6,7 @@ from ...types import PiiMode, Sensitivity
 from .context import ScanContext
 from .guard import PiiGuard
 from .match import PiiMatch
+from .mcp_governance import McpGovernanceInterceptor, evaluate_mcp_call
 from .modality import (
     ModalityGuard,
     ModalityScanner,
@@ -46,6 +47,8 @@ from .scanners import (
 
 __all__ = [
     "PiiGuard",
+    "McpGovernanceInterceptor",
+    "evaluate_mcp_call",
     "PiiMatch",
     "PiiMode",
     "PiiScanner",

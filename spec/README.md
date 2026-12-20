@@ -8,7 +8,7 @@ serialise to shapes valid against these schemas.
 |---|---|
 | [`GavioRequest.schema.json`](./GavioRequest.schema.json) | The provider-agnostic request |
 | [`GavioResponse.schema.json`](./GavioResponse.schema.json) | The enriched response |
-| [`AuditRecord.schema.json`](./AuditRecord.schema.json) | The per-request audit entry (hashes only) |
+| [`AuditRecord.schema.json`](./AuditRecord.schema.json) | Per-request audit entry with content hashes and metadata-only governance outcomes |
 | [`ClassifierJudgeAudit.schema.json`](./ClassifierJudgeAudit.schema.json) | Metadata-only classifier verdict embedded in a hash-chained audit record |
 | [`EvalJudgeEvidence.schema.json`](./EvalJudgeEvidence.schema.json) | Recorded-fixture agreement and cost evidence for v3.3 judge tiers |
 | [`GavioRuntimeEvent.schema.json`](./GavioRuntimeEvent.schema.json) | The public runtime event/export envelope |
@@ -90,6 +90,21 @@ written before F-ADP-03 stay valid.
 - **Privacy.** PII and secret scanning covers tool-call argument string values and
   tool-role message content, before the provider payload is built. In `REDACT` mode,
   placeholders are restored in `GavioResponse.toolCalls[*].arguments` like in `content`.
+
+## MCP governance (F-TOOL-09)
+
+`McpGovernanceInterceptor` reads the `mcp.server` field on a tool definition. It
+filters MCP tools from servers outside its configured allow-list before the
+provider call, redacts PII and secrets in MCP tool-call arguments and results,
+and rejects ambiguous names or calls to missing/unlisted servers. The
+interceptor does not execute MCP tools; the application dispatches the returned
+governed arguments. MCP argument redactions use `[MCP_REDACTED:<ENTITY_TYPE>]`
+markers and are not restored by `PiiGuard`.
+
+When present, `AuditRecord.mcpCalls` (Python/Java binding:
+`mcp_calls`) contains the server and tool, call/result direction, allow/deny/
+redact action, and detected entity types. It never contains raw arguments or
+results and is omitted when empty, preserving older audit hash-chain inputs.
 
 ## Loop guard (F-REL-09)
 

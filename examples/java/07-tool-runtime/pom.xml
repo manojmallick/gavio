@@ -20,6 +20,11 @@
       <artifactId>gavio-core</artifactId>
       <version>3.3.0</version>
     </dependency>
+    <dependency>
+      <groupId>io.github.manojmallick</groupId>
+      <artifactId>gavio-interceptor-pii</artifactId>
+      <version>3.3.0</version>
+    </dependency>
   </dependencies>
 
   <build>
