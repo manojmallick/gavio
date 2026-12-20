@@ -100,6 +100,33 @@ public class GavioException extends RuntimeException {
         }
     }
 
+    /** A request's residency selector does not match the provider endpoint. */
+    public static class ResidencyPolicyBlockedException extends GavioException {
+        private final Object requestedResidency;
+        private final List<Map<String, String>> endpointRegions;
+        private final String reason;
+
+        public ResidencyPolicyBlockedException(
+                Object requestedResidency, List<Map<String, String>> endpointRegions, String reason) {
+            super("residency policy blocked provider call: " + reason);
+            this.requestedResidency = requestedResidency;
+            this.endpointRegions = List.copyOf(endpointRegions);
+            this.reason = reason;
+        }
+
+        public Object requestedResidency() {
+            return requestedResidency;
+        }
+
+        public List<Map<String, String>> endpointRegions() {
+            return endpointRegions;
+        }
+
+        public String reason() {
+            return reason;
+        }
+    }
+
     /** A hard budget cap was exceeded. Never swallow this — surface to user. */
     public static class BudgetExceededException extends GavioException {
         public BudgetExceededException(String message) {

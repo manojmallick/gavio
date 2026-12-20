@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ._ids import new_trace_id
+from .residency import ResidencyRequirement, normalize_residency
 from .tool_calling import message_text, message_tool_calls
 from .types import Message, PromptLineage, Provider, canonical_json
 
@@ -36,9 +37,11 @@ class GavioRequest:
     lineage: PromptLineage | None = None
     tools: list[dict[str, Any]] | None = None
     tool_choice: str | dict[str, Any] | None = None
+    residency: ResidencyRequirement = None
 
     def __post_init__(self) -> None:
         self.provider = Provider.coerce(self.provider)
+        self.residency = normalize_residency(self.residency)
 
     @property
     def temperature(self) -> float:

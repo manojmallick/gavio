@@ -63,6 +63,8 @@ class AuditRecord:
     retry_count: int = 0
     status: str | None = None
     error_type: str | None = None
+    # Residency request, endpoint region, and decision only; omitted when unset.
+    data_residency: list[dict[str, Any]] = field(default_factory=list)
 
     @staticmethod
     def now_utc() -> str:
@@ -77,6 +79,8 @@ class AuditRecord:
         data["token_usage"] = self.token_usage.to_dict()
         if not data["tool_calls"]:
             del data["tool_calls"]
+        if not data["data_residency"]:
+            del data["data_residency"]
         if data["loop_guard"] is None:
             del data["loop_guard"]
         if data["classifier_judge"] is None:

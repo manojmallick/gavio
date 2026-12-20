@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.gavio.GavioException.ProviderUnavailableException;
+import io.gavio.GavioException.ResidencyPolicyBlockedException;
 import io.gavio.GavioException.ServerException;
 import io.gavio.GavioException.TimeoutException;
 import io.gavio.GavioRequest;
@@ -12,6 +13,8 @@ import io.gavio.GavioResponse;
 import io.gavio.interceptors.Executor;
 import io.gavio.interceptors.InterceptorContext;
 import io.gavio.providers.MockProvider;
+import io.gavio.providers.ProviderAdapter;
+import io.gavio.types.EndpointRegion;
 import io.gavio.types.Provider;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -95,6 +98,70 @@ class ReliabilityTest {
         GavioResponse out = fallback.around(req(), new InterceptorContext("t"), primaryFails).join();
         assertEquals("from-fallback", out.content());
         assertEquals("mock", out.provider());
+    }
+
+    @Test
+    void fallbackSkipsNonmatchingRegionAndUsesMatchingAdapter() {
+        CountingAdapter denied = new CountingAdapter(List.of(new EndpointRegion("us-east-1", "us")), "bad");
+        CountingAdapter allowed = new CountingAdapter(List.of(new EndpointRegion("eu-west-1", "eu")), "eu fallback");
+        GavioRequest request = GavioRequest.builder()
+                .message("user", "hi").residency("eu").build();
+        Executor primaryFails = ignored -> {
+            throw new ProviderUnavailableException("down");
+        };
+
+        GavioResponse out = new FallbackChain(List.of(denied, allowed))
+                .around(request, new InterceptorContext(request.traceId()), primaryFails).join();
+
+        assertEquals("eu fallback", out.content());
+        assertEquals(0, denied.calls.get());
+        assertEquals(1, allowed.calls.get());
+    }
+
+    @Test
+    void fallbackFailsClosedWhenAllRegionsMismatch() {
+        CountingAdapter denied = new CountingAdapter(List.of(new EndpointRegion("us-east-1", "us")), "bad");
+        GavioRequest request = GavioRequest.builder()
+                .message("user", "hi").residency("eu").build();
+        Executor primaryFails = ignored -> {
+            throw new ProviderUnavailableException("down");
+        };
+
+        assertThrows(ResidencyPolicyBlockedException.class, () -> new FallbackChain(List.of(denied))
+                .around(request, new InterceptorContext(request.traceId()), primaryFails));
+        assertEquals(0, denied.calls.get());
+    }
+
+    private static final class CountingAdapter implements ProviderAdapter {
+        private final List<EndpointRegion> regions;
+        private final String response;
+        private final AtomicInteger calls = new AtomicInteger();
+
+        private CountingAdapter(List<EndpointRegion> regions, String response) {
+            this.regions = regions;
+            this.response = response;
+        }
+
+        @Override
+        public String providerName() {
+            return "mock";
+        }
+
+        @Override
+        public List<EndpointRegion> endpointRegions() {
+            return regions;
+        }
+
+        @Override
+        public CompletableFuture<GavioResponse> complete(GavioRequest request) {
+            calls.incrementAndGet();
+            return CompletableFuture.completedFuture(resp(response));
+        }
+
+        @Override
+        public CompletableFuture<Boolean> healthCheck() {
+            return CompletableFuture.completedFuture(true);
+        }
     }
 
     @Test

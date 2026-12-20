@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator
 
 from ..pricing import PricingProvider, estimate_tokens
 from ..request import GavioRequest
+from ..residency import EndpointRegion
 from ..response import GavioResponse
 from ..tool_calling import ProviderCompletion
 from ..types import TokenUsage
@@ -42,6 +43,11 @@ class ProviderAdapter(ABC):
     @property
     def reported_model_version(self) -> str | None:
         return None
+
+    @property
+    def endpoint_regions(self) -> tuple[EndpointRegion, ...]:
+        """Explicit endpoint region declarations, empty when the location is unknown."""
+        return ()
 
     def build_stream_response(
         self, request: GavioRequest, content: str, started_at: float

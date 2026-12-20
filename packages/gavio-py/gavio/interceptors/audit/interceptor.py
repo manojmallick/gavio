@@ -102,6 +102,7 @@ class AuditInterceptor(Interceptor):
             root_run_id=ctx.root_run_id,
             retry_count=ctx.retry_count,
             status="ok",
+            data_residency=[dict(event) for event in ctx.state.get("data_residency_events", [])],
         )
         if self.hash_chain:
             await self._append(record, strict=False)
@@ -122,7 +123,7 @@ class AuditInterceptor(Interceptor):
         latency_ms = max(0, (time.perf_counter_ns() - started) // 1_000_000) if started else 0
         blocked = ctx.guardrail_outcome == "FAIL" or (
             ctx.loop_guard is not None and ctx.loop_guard.get("action") == "stop"
-        )
+        ) or bool(ctx.state.get("data_residency_blocked"))
         status = "blocked" if blocked else "error"
         record = AuditRecord(
             trace_id=ctx.trace_id,
@@ -142,6 +143,7 @@ class AuditInterceptor(Interceptor):
             retry_count=ctx.retry_count,
             status=status,
             error_type=type(error).__name__,
+            data_residency=[dict(event) for event in ctx.state.get("data_residency_events", [])],
         )
         if self.hash_chain:
             await self._append(record, strict=False)

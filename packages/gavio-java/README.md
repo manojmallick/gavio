@@ -72,6 +72,32 @@ System.out.printf("cost=$%.6f latency=%dms%n", resp.costUsd(), resp.latencyMs())
 System.out.println("pii types: " + ((AuditRecord) resp.audit()).piiEntityTypes());
 ```
 
+## Data residency
+
+Declare every endpoint region an adapter may use. A scoped request fails closed when the adapter
+has no region declaration or any declared endpoint does not match:
+
+```java
+import io.gavio.Gateway;
+import io.gavio.GavioRequest;
+import io.gavio.GavioResponse;
+import io.gavio.providers.MockProvider;
+import io.gavio.providers.RegionAwareAdapter;
+import io.gavio.types.EndpointRegion;
+import java.util.List;
+
+var adapter = RegionAwareAdapter.withEndpointRegions(
+    new MockProvider(), List.of(new EndpointRegion("eu-west-1", "eu")));
+Gateway gateway = Gateway.builder().adapter(adapter).build();
+GavioRequest request = GavioRequest.builder().message("user", "hello").residency("eu").build();
+GavioResponse response = gateway.complete(request).join();
+```
+
+Use `.residency(List.of("eu-west-1"))` to pin the request to explicit endpoint identifiers. The
+request selector and decision metadata are documented in the
+[canonical spec](../../spec/README.md#data-residency-f-res-01); see [example 32](../../examples/java/32-data-residency/)
+for a runnable allow-and-block flow.
+
 All gateway calls return `CompletableFuture<GavioResponse>`; use `.join()`,
 `.get()`, or compose with `thenApply(...)`.
 

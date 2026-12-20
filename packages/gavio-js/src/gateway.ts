@@ -23,6 +23,8 @@ import { GavioRequest } from './request.js'
 import { RootRunResolver } from './root-run.js'
 import type { GavioResponse } from './response.js'
 import { Provider, coerceProvider } from './types.js'
+import { enforceResidency } from './residency.js'
+import type { ResidencyRequirement } from './residency.js'
 import type {
   Message,
   PromptLineage,
@@ -60,6 +62,7 @@ export interface CompleteOptions {
   agentId?: string | null
   parentTraceId?: string | null
   sessionId?: string | null
+  residency?: ResidencyRequirement | string[] | null
   metadata?: Record<string, unknown>
   /** Binary image inputs, scanned for PII before the provider call (F-SEC-09). */
   images?: Uint8Array[]
@@ -80,6 +83,7 @@ export interface EmbedOptions {
   agentId?: string | null
   parentTraceId?: string | null
   sessionId?: string | null
+  residency?: ResidencyRequirement | string[] | null
   metadata?: Record<string, unknown>
   /** Provider embedding options (dimensions, encoding format, etc.). */
   options?: Record<string, unknown>
@@ -226,6 +230,7 @@ export class Gateway {
       agentId: opts.agentId ?? null,
       parentTraceId: opts.parentTraceId ?? null,
       sessionId: opts.sessionId ?? null,
+      residency: opts.residency ?? null,
       options: opts.options ?? {},
       metadata: opts.metadata ?? {},
       images: opts.images ?? [],
@@ -260,6 +265,7 @@ export class Gateway {
       agentId: opts.agentId ?? null,
       parentTraceId: opts.parentTraceId ?? null,
       sessionId: opts.sessionId ?? null,
+      residency: opts.residency ?? null,
       options: opts.options ?? {},
       metadata: { ...(opts.metadata ?? {}), call_type: 'embedding' },
     })
@@ -324,6 +330,7 @@ export class Gateway {
       agentId: opts.agentId ?? null,
       parentTraceId: opts.parentTraceId ?? null,
       sessionId: opts.sessionId ?? null,
+      residency: opts.residency ?? null,
       options: opts.options ?? {},
       metadata: opts.metadata ?? {},
     })
@@ -387,10 +394,11 @@ export class Gateway {
     const regular = interceptors.filter((i) => !isExecutorPolicy(i))
     const chain = new InterceptorChain(regular)
 
-    let executor: Executor = call ?? ((request) => adapter.complete(request))
+    const adapterCall = call ?? ((request: GavioRequest) => adapter.complete(request))
+    let providerExecutor: Executor = adapterCall
     if (emitter !== undefined) {
-      const inner = executor
-      executor = async (request) => {
+      const inner = providerExecutor
+      providerExecutor = async (request) => {
         emitter.providerCallStart(request.provider, request.model)
         const startedAt = emitter.now()
         try {
@@ -402,6 +410,10 @@ export class Gateway {
           throw error
         }
       }
+    }
+    let executor: Executor = async (request) => {
+      enforceResidency(request.residency, adapter.endpointRegions ?? [], ctx)
+      return providerExecutor(request)
     }
     // Wrap so the first-registered policy ends up outermost.
     for (let i = policies.length - 1; i >= 0; i--) {

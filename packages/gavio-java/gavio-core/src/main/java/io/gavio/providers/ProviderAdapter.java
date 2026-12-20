@@ -3,6 +3,8 @@ package io.gavio.providers;
 import io.gavio.GavioException;
 import io.gavio.GavioRequest;
 import io.gavio.GavioResponse;
+import io.gavio.types.EndpointRegion;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Flow;
@@ -30,6 +32,11 @@ public interface ProviderAdapter {
     }
 
     CompletableFuture<Boolean> healthCheck();
+
+    /** Endpoint locations this adapter may use; empty means unknown for residency-scoped calls. */
+    default List<EndpointRegion> endpointRegions() {
+        return List.of();
+    }
 
     default Optional<String> reportedModelVersion() {
         return Optional.empty();

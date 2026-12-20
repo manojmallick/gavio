@@ -6,7 +6,9 @@ import logging
 
 from ...context import InterceptorContext
 from ...exceptions import ProviderError
+from ...exceptions import ResidencyPolicyBlockedError
 from ...interceptors.chain import Executor
+from ...residency import evaluate_residency, record_residency_decision
 from ...request import GavioRequest
 from ...response import GavioResponse
 from ...types import Provider
@@ -48,8 +50,28 @@ class FallbackChain(ExecutorPolicy):
                 len(self.fallbacks),
             )
             last_error: Exception = primary_error
+            eligible = []
+            denied_decisions = []
             for adapter in self.fallbacks:
+                decision = evaluate_residency(request.residency, adapter.endpoint_regions)
+                if decision is not None and not decision["allowed"]:
+                    denied_decisions.append(decision)
+                    continue
+                eligible.append((adapter, decision))
+
+            if request.residency is not None and not eligible:
+                decision = denied_decisions[0]
+                record_residency_decision(ctx, decision, allowed=False)
+                raise ResidencyPolicyBlockedError(
+                    decision["requestedResidency"],
+                    decision["endpointRegions"],
+                    "dry_run_would_block" if ctx.dry_run else "fallback_region_not_allowed",
+                )
+
+            for adapter, decision in eligible:
                 try:
+                    if decision is not None:
+                        record_residency_decision(ctx, decision, allowed=True)
                     rerouted = request.copy_with_messages(request.messages)
                     rerouted.provider = Provider.coerce(adapter.provider_name)
                     return await adapter.complete(rerouted)

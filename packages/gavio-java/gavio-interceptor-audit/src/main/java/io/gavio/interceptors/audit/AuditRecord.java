@@ -60,7 +60,8 @@ public record AuditRecord(
         String rootRunId,
         int retryCount,
         String status,
-        String errorType) {
+        String errorType,
+        List<Map<String, Object>> dataResidency) {
 
     public static final String SCHEMA_VERSION = "1.0";
 
@@ -104,9 +105,37 @@ public record AuditRecord(
         loopGuard = loopGuard == null ? null : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(loopGuard));
         classifierJudge = classifierJudge == null ? null
                 : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(classifierJudge));
+        if (dataResidency == null || dataResidency.isEmpty()) {
+            dataResidency = List.of();
+        } else {
+            List<Map<String, Object>> copied = new ArrayList<>();
+            for (Map<String, Object> decision : dataResidency) {
+                copied.add(java.util.Collections.unmodifiableMap(new LinkedHashMap<>(decision)));
+            }
+            dataResidency = List.copyOf(copied);
+        }
         if (retryCount < 0) {
             retryCount = 0;
         }
+    }
+
+    /** Previous full constructor retained for source compatibility before F-RES-01. */
+    public AuditRecord(
+            String traceId, String provider, String model, String timestampUtc,
+            String parentTraceId, String agentId, String sessionId, String subjectId,
+            String modelVersion, String promptHash, String responseHash, TokenUsage tokenUsage,
+            double costUsd, long latencyMs, List<String> piiEntityTypes,
+            Map<String, Integer> piiEntityCounts, List<String> interceptorsFired,
+            boolean cacheHit, String cacheType, String guardrailOutcome, Double riskScore,
+            PromptLineage lineage, String previousHash, String schemaVersion,
+            List<ToolCallDigest> toolCalls, Map<String, Object> loopGuard,
+            Map<String, Object> classifierJudge, String rootRunId, int retryCount,
+            String status, String errorType) {
+        this(traceId, provider, model, timestampUtc, parentTraceId, agentId, sessionId, subjectId,
+                modelVersion, promptHash, responseHash, tokenUsage, costUsd, latencyMs, piiEntityTypes,
+                piiEntityCounts, interceptorsFired, cacheHit, cacheType, guardrailOutcome, riskScore,
+                lineage, previousHash, schemaVersion, toolCalls, loopGuard, classifierJudge,
+                rootRunId, retryCount, status, errorType, List.of());
     }
 
     /** Constructor retained for source compatibility before F-AGT-01 task metadata. */
@@ -253,6 +282,9 @@ public record AuditRecord(
         if (classifierJudge != null) {
             data.put("classifier_judge", new LinkedHashMap<>(classifierJudge));
         }
+        if (!dataResidency.isEmpty()) {
+            data.put("data_residency", dataResidency);
+        }
         if (rootRunId != null && !rootRunId.isEmpty()) {
             data.put("root_run_id", rootRunId);
         }
@@ -285,7 +317,7 @@ public record AuditRecord(
                 subjectId, modelVersion, promptHash, responseHash, tokenUsage, costUsd, latencyMs,
                 piiEntityTypes, piiEntityCounts, interceptorsFired, cacheHit, cacheType,
                 guardrailOutcome, riskScore, lineage, hash, schemaVersion, toolCalls, loopGuard,
-                classifierJudge, rootRunId, retryCount, status, errorType);
+                classifierJudge, rootRunId, retryCount, status, errorType, dataResidency);
     }
 
     public static Builder builder() {
@@ -324,6 +356,7 @@ public record AuditRecord(
         private int retryCount;
         private String status;
         private String errorType;
+        private List<Map<String, Object>> dataResidency = List.of();
 
         public Builder traceId(String v) {
             this.traceId = v;
@@ -476,13 +509,18 @@ public record AuditRecord(
             return this;
         }
 
+        public Builder dataResidency(List<Map<String, Object>> v) {
+            this.dataResidency = v;
+            return this;
+        }
+
         public AuditRecord build() {
             return new AuditRecord(traceId, provider, model, timestampUtc, parentTraceId,
                     agentId, sessionId, subjectId, modelVersion, promptHash, responseHash,
                     tokenUsage, costUsd, latencyMs, piiEntityTypes, piiEntityCounts,
                     interceptorsFired, cacheHit, cacheType, guardrailOutcome, riskScore, lineage,
                     previousHash, SCHEMA_VERSION, toolCalls, loopGuard, classifierJudge,
-                    rootRunId, retryCount, status, errorType);
+                    rootRunId, retryCount, status, errorType, dataResidency);
         }
     }
 }

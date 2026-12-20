@@ -47,6 +47,17 @@ export class PiiBlockedError extends GavioError {
   }
 }
 
+/** A request's residency selector does not match the provider endpoint. */
+export class ResidencyPolicyBlockedError extends GavioError {
+  constructor(
+    readonly requestedResidency: string | readonly string[],
+    readonly endpointRegions: Array<{ id: string; jurisdiction: string }>,
+    readonly reason: string,
+  ) {
+    super(`residency policy blocked provider call: ${reason}`)
+  }
+}
+
 /** A hard budget cap was exceeded. Never swallow this — surface to user. */
 export class BudgetExceededError extends GavioError {}
 

@@ -5,6 +5,7 @@ import io.gavio.json.JsonValues;
 import io.gavio.types.Message;
 import io.gavio.types.PromptLineage;
 import io.gavio.types.Provider;
+import io.gavio.types.ResidencyRequirement;
 import io.gavio.types.ToolCall;
 import io.gavio.types.ToolChoice;
 import java.util.ArrayList;
@@ -37,7 +38,8 @@ public record GavioRequest(
         List<byte[]> images,
         PromptLineage lineage,
         List<Map<String, Object>> tools,
-        ToolChoice toolChoice) {
+        ToolChoice toolChoice,
+        ResidencyRequirement residency) {
 
     public GavioRequest {
         messages = List.copyOf(messages);
@@ -48,6 +50,16 @@ public record GavioRequest(
         if (traceId == null) {
             traceId = Ids.newTraceId();
         }
+    }
+
+    /** Constructor retained for source compatibility before F-RES-01 residency metadata. */
+    public GavioRequest(
+            List<Message> messages, String model, Provider provider, String traceId,
+            String agentId, String parentTraceId, String sessionId,
+            Map<String, Object> options, Map<String, Object> metadata, List<byte[]> images,
+            PromptLineage lineage, List<Map<String, Object>> tools, ToolChoice toolChoice) {
+        this(messages, model, provider, traceId, agentId, parentTraceId, sessionId,
+                options, metadata, images, lineage, tools, toolChoice, null);
     }
 
     /** A request without tool declarations — the shape before F-ADP-03. */
@@ -64,7 +76,7 @@ public record GavioRequest(
             List<byte[]> images,
             PromptLineage lineage) {
         this(messages, model, provider, traceId, agentId, parentTraceId, sessionId,
-                options, metadata, images, lineage, null, null);
+                options, metadata, images, lineage, null, null, null);
     }
 
     @SuppressWarnings("unchecked")
@@ -112,21 +124,21 @@ public record GavioRequest(
     public GavioRequest withMessages(List<Message> newMessages) {
         return new GavioRequest(
                 newMessages, model, provider, traceId, agentId,
-                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice);
+                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency);
     }
 
     /** Return a copy with a different provider (used by fallback rerouting). */
     public GavioRequest withProvider(Provider newProvider) {
         return new GavioRequest(
                 messages, model, newProvider, traceId, agentId,
-                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice);
+                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency);
     }
 
     /** Return a copy with a different model (used by cost-optimiser rerouting). */
     public GavioRequest withModel(String newModel) {
         return new GavioRequest(
                 messages, newModel, provider, traceId, agentId,
-                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice);
+                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency);
     }
 
     /** Return a copy with different tool declarations and choice. */
@@ -134,7 +146,7 @@ public record GavioRequest(
         return new GavioRequest(
                 messages, model, provider, traceId, agentId,
                 parentTraceId, sessionId, options, metadata, images, lineage,
-                newTools, newToolChoice);
+                newTools, newToolChoice, residency);
     }
 
     public static Builder builder() {
@@ -156,6 +168,7 @@ public record GavioRequest(
         private PromptLineage lineage;
         private final List<Map<String, Object>> tools = new ArrayList<>();
         private ToolChoice toolChoice;
+        private ResidencyRequirement residency;
 
         public Builder messages(List<Message> messages) {
             this.messages.clear();
@@ -200,6 +213,12 @@ public record GavioRequest(
 
         public Builder sessionId(String sessionId) {
             this.sessionId = sessionId;
+            return this;
+        }
+
+        /** Restrict the provider endpoint to the EU or an explicit region list (F-RES-01). */
+        public Builder residency(Object residency) {
+            this.residency = ResidencyRequirement.parse(residency);
             return this;
         }
 
@@ -265,7 +284,7 @@ public record GavioRequest(
                     new ArrayList<>(messages), model, provider, traceId,
                     agentId, parentTraceId, sessionId,
                     new HashMap<>(options), new HashMap<>(metadata),
-                    new ArrayList<>(images), lineage, new ArrayList<>(tools), toolChoice);
+                    new ArrayList<>(images), lineage, new ArrayList<>(tools), toolChoice, residency);
         }
     }
 }
