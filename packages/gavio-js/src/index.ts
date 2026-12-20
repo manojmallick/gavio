@@ -234,6 +234,7 @@ export type {
 
 export {
   TRUST_SCHEMA_VERSION,
+  buildResidencyEvidenceReport,
   buildProductionTrustBundle,
   trustBundleHash,
   verifyProductionTrustBundle,
@@ -241,6 +242,8 @@ export {
 export type {
   ProductionTrustBundle,
   ProductionTrustBundleOptions,
+  ResidencyEvidenceReportOptions,
+  ResidencyPeriodSummary,
   TrustBundleVerification,
   TrustJsonValue,
 } from './trust.js'

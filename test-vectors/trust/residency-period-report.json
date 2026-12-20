@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "1.0",
+  "bundleId": "residency-period-2026-07-12",
+  "generatedAt": "2026-07-13T01:00:00Z",
+  "sdk": {
+    "name": "gavio-shared-vector",
+    "version": "1.0"
+  },
+  "release": {
+    "version": "3.3.0",
+    "tag": "v3.3.0",
+    "commit": "c7717b2"
+  },
+  "runtime": {
+    "environment": "production",
+    "policySource": "project:prod",
+    "controlPlaneEnabled": true,
+    "eventExportMode": "metadata_only"
+  },
+  "privacy": {
+    "contentMode": "metadata_only",
+    "containsRawContent": false,
+    "redactedFields": [
+      "messages",
+      "content",
+      "diff"
+    ]
+  },
+  "evidence": {
+    "auditChain": {
+      "recordCount": 4,
+      "verified": true,
+      "headHash": "sha256:3fab76c6099b3f1431ffb1cb1358ca8bbd543e4c18ee3a56ac317dc0fe26319f",
+      "tailHash": "sha256:03b124464c8aefd94c23e9d5550637c209ea38fc977880e29bb7e3e39cce7663"
+    },
+    "runtimeEvents": {
+      "eventCount": 0,
+      "contentFree": true,
+      "eventTypes": []
+    },
+    "controls": [],
+    "residencyPeriod": {
+      "periodStart": "2026-07-12T00:00:00Z",
+      "periodEnd": "2026-07-13T00:00:00Z",
+      "callsWithResidency": 2,
+      "decisionCount": 3,
+      "outcomeCounts": {
+        "allow": 1,
+        "deny": 1,
+        "would_block": 1
+      },
+      "regions": [
+        {
+          "id": "eu-west-1",
+          "jurisdiction": "eu",
+          "decisionCount": 2,
+          "outcomeCounts": {
+            "allow": 1,
+            "deny": 1,
+            "would_block": 0
+          }
+        },
+        {
+          "id": "us-east-1",
+          "jurisdiction": "us",
+          "decisionCount": 2,
+          "outcomeCounts": {
+            "allow": 0,
+            "deny": 1,
+            "would_block": 1
+          }
+        }
+      ]
+    }
+  },
+  "documents": [],
+  "bundleHash": "sha256:8aa90d8504ab8f73fbf23c8ce78f4856dd1f04df896812d1432b42aebf98a996"
+}

@@ -45,6 +45,17 @@ class ProductionTrustTest {
     }
 
     @Test
+    void verifiesSharedResidencyPeriodVector() throws Exception {
+        Path vectorPath = repoRoot().resolve("test-vectors/trust/residency-period-report.json");
+        Map<String, Object> vector = Json.parseObject(Files.readString(vectorPath));
+
+        ProductionTrustVerification result = ProductionTrust.verify(vector);
+
+        assertTrue(result.valid());
+        assertEquals(vector.get("bundleHash"), result.computedHash());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void rejectsTamperedOrContentBearingBundle() {
         Map<String, Object> bundle = ProductionTrust.builder("trust-prod-support-2026-07-12")

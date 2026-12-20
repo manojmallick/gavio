@@ -252,6 +252,14 @@
       "python": { "path": "examples/python/32-data-residency" },
       "javascript": { "path": "examples/javascript/32-data-residency" },
       "java": { "path": "examples/java/32-data-residency" }
+    },
+    {
+      "id": "33",
+      "title": "Residency Evidence Report",
+      "needsKey": "no",
+      "python": { "path": "examples/python/33-residency-evidence-report" },
+      "javascript": { "path": "examples/javascript/33-residency-evidence-report" },
+      "java": { "path": "examples/java/33-residency-evidence-report" }
     }
   ]
 }

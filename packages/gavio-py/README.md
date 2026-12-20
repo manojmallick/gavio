@@ -268,7 +268,10 @@ assert verify_production_trust_bundle(bundle).valid
 
 Production Trust Package support (v1.8.0, `F-TRUST-01`) creates deterministic,
 metadata-only release evidence bundles for audit-chain, runtime-event, policy,
-benchmark, and document review.
+benchmark, and document review. `build_residency_evidence_report` adds a
+UTC-bounded residency summary after verifying the complete source chain;
+`bundleHash` is an integrity hash, not a private-key signature. See
+[`docs/trust-package.md`](../../docs/trust-package.md#residency-period-reports).
 
 ## Prompt Registry + Evals
 

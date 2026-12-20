@@ -30,6 +30,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 30 | **Pairwise Prompt Gate** — compare candidate and previous prompt versions with randomized judge order | [py](./python/30-pairwise-prompt-gate/) | [js](./javascript/30-pairwise-prompt-gate/) | [java](./java/30-pairwise-prompt-gate/) | no |
 | 31 | **Task records and per-agent task budgets** — give planner and coder separate caps within one root run, then inspect per-task totals | [py](./python/31-task-record/) | [js](./javascript/31-task-record/) | [java](./java/31-task-record/) | no |
 | 32 | **Data residency** — declare endpoint regions, allow EU requests, and audit blocked non-EU routing | [py](./python/32-data-residency/) | [js](./javascript/32-data-residency/) | [java](./java/32-data-residency/) | no |
+| 33 | **Residency Evidence Report** — summarize and verify a UTC period from a complete audit chain | [py](./python/33-residency-evidence-report/) | [js](./javascript/33-residency-evidence-report/) | [java](./java/33-residency-evidence-report/) | no |
 
 Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set, and otherwise falls back to the mock provider so it
@@ -47,6 +48,7 @@ smallest runnable project for one feature family.
 | Reliability, timeout, retry, guardrails, cache | `02`, `04` | `22` |
 | Runaway-agent protection: loop guard with step and cost caps per root run | `26` | — |
 | Request-level data residency, explicit provider endpoint regions, fail-closed routing, metadata-only audit evidence | `32` | — |
+| Period-bounded residency outcomes and endpoint-region evidence with trust-bundle integrity verification | `33` | — |
 | Cost governance, runtime labels, budget reporting | `04`, `08`, `13` | `22` |
 | Runtime events, JSONL export, OTel spans, metrics | `05`, `08`, `15` | `22` |
 | Prompt registry, eval reports, CI-style gates, release bundles | `09`, `21`, `23` | `22` |

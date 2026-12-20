@@ -1,0 +1,8 @@
+{
+  "name": "gavio-example-residency-evidence-report",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node residency-report.mjs" },
+  "dependencies": { "gavio": "^3.3.0" }
+}
