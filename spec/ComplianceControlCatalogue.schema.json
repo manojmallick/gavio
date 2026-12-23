@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/ComplianceControlCatalogue.v1.json",
+  "title": "ComplianceControlCatalogue",
+  "description": "Versioned evidence mappings for selected EU regulatory articles. Mappings are not legal determinations.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "schemaVersion",
+    "catalogueId",
+    "version",
+    "title",
+    "description",
+    "applicabilityNotice",
+    "controls",
+    "integrity"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "const": "https://gavio.io/schema/ComplianceControlCatalogue.v1.json" },
+    "schemaVersion": { "const": "1.0.0" },
+    "catalogueId": { "const": "gavio.eu-compliance-controls" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "title": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "minLength": 1 },
+    "applicabilityNotice": { "type": "string", "minLength": 1 },
+    "controls": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/control" },
+      "allOf": [
+        { "contains": { "properties": { "id": { "const": "DORA-28" } }, "required": ["id"] } },
+        { "contains": { "properties": { "id": { "const": "DORA-29" } }, "required": ["id"] } },
+        { "contains": { "properties": { "id": { "const": "DORA-30" } }, "required": ["id"] } },
+        { "contains": { "properties": { "id": { "const": "GDPR-5" } }, "required": ["id"] } },
+        { "contains": { "properties": { "id": { "const": "GDPR-25" } }, "required": ["id"] } },
+        { "contains": { "properties": { "id": { "const": "GDPR-30" } }, "required": ["id"] } },
+        { "contains": { "properties": { "id": { "const": "GDPR-32" } }, "required": ["id"] } },
+        { "contains": { "properties": { "id": { "const": "EU_AI_ACT-12" } }, "required": ["id"] } },
+        { "contains": { "properties": { "id": { "const": "EU_AI_ACT-13" } }, "required": ["id"] } },
+        { "contains": { "properties": { "id": { "const": "NIS2-21" } }, "required": ["id"] } }
+      ]
+    },
+    "integrity": { "$ref": "#/$defs/integrity" }
+  },
+  "$defs": {
+    "control": {
+      "type": "object",
+      "required": [
+        "id",
+        "framework",
+        "legalReference",
+        "applicability",
+        "controlDescription",
+        "evidenceArtifacts",
+        "limitations",
+        "externalEvidenceRequired"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["DORA-28", "DORA-29", "DORA-30", "GDPR-5", "GDPR-25", "GDPR-30", "GDPR-32", "EU_AI_ACT-12", "EU_AI_ACT-13", "NIS2-21"]
+        },
+        "framework": { "type": "string", "enum": ["DORA", "GDPR", "EU_AI_ACT", "NIS2"] },
+        "legalReference": {
+          "type": "object",
+          "required": ["instrument", "article", "sourceUrl"],
+          "additionalProperties": false,
+          "properties": {
+            "instrument": { "type": "string", "minLength": 1 },
+            "article": { "type": "string", "pattern": "^[0-9]+$" },
+            "sourceUrl": {
+              "type": "string",
+              "enum": [
+                "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng",
+                "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+                "https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng",
+                "https://eur-lex.europa.eu/eli/dir/2022/2555/oj/eng"
+              ]
+            }
+          }
+        },
+        "applicability": { "type": "string", "minLength": 1 },
+        "controlDescription": { "type": "string", "minLength": 1 },
+        "evidenceArtifacts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "kind", "description"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "kind": { "type": "string", "enum": ["gavio", "external"] },
+              "description": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "limitations": { "$ref": "#/$defs/nonEmptyStringList" },
+        "externalEvidenceRequired": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "id": { "const": "DORA-28" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "DORA" }, "legalReference": { "properties": { "instrument": { "const": "Regulation (EU) 2022/2554" }, "article": { "const": "28" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng" } } } } } },
+        { "if": { "properties": { "id": { "const": "DORA-29" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "DORA" }, "legalReference": { "properties": { "instrument": { "const": "Regulation (EU) 2022/2554" }, "article": { "const": "29" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng" } } } } } },
+        { "if": { "properties": { "id": { "const": "DORA-30" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "DORA" }, "legalReference": { "properties": { "instrument": { "const": "Regulation (EU) 2022/2554" }, "article": { "const": "30" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng" } } } } } },
+        { "if": { "properties": { "id": { "const": "GDPR-5" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "GDPR" }, "legalReference": { "properties": { "instrument": { "const": "Regulation (EU) 2016/679" }, "article": { "const": "5" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng" } } } } } },
+        { "if": { "properties": { "id": { "const": "GDPR-25" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "GDPR" }, "legalReference": { "properties": { "instrument": { "const": "Regulation (EU) 2016/679" }, "article": { "const": "25" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng" } } } } } },
+        { "if": { "properties": { "id": { "const": "GDPR-30" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "GDPR" }, "legalReference": { "properties": { "instrument": { "const": "Regulation (EU) 2016/679" }, "article": { "const": "30" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng" } } } } } },
+        { "if": { "properties": { "id": { "const": "GDPR-32" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "GDPR" }, "legalReference": { "properties": { "instrument": { "const": "Regulation (EU) 2016/679" }, "article": { "const": "32" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng" } } } } } },
+        { "if": { "properties": { "id": { "const": "EU_AI_ACT-12" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "EU_AI_ACT" }, "legalReference": { "properties": { "instrument": { "const": "Regulation (EU) 2024/1689" }, "article": { "const": "12" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng" } } } } } },
+        { "if": { "properties": { "id": { "const": "EU_AI_ACT-13" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "EU_AI_ACT" }, "legalReference": { "properties": { "instrument": { "const": "Regulation (EU) 2024/1689" }, "article": { "const": "13" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng" } } } } } },
+        { "if": { "properties": { "id": { "const": "NIS2-21" } }, "required": ["id"] }, "then": { "properties": { "framework": { "const": "NIS2" }, "legalReference": { "properties": { "instrument": { "const": "Directive (EU) 2022/2555" }, "article": { "const": "21" }, "sourceUrl": { "const": "https://eur-lex.europa.eu/eli/dir/2022/2555/oj/eng" } } } } } }
+      ]
+    },
+    "nonEmptyStringList": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "integrity": {
+      "type": "object",
+      "required": ["algorithm", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "value": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

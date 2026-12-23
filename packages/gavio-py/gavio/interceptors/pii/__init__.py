@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 from ...types import PiiMode, Sensitivity
+from .compliance_catalogue import (
+    COMPLIANCE_CATALOGUE_SCHEMA_VERSION,
+    compliance_catalogue_digest,
+    verify_compliance_catalogue,
+)
 from .context import ScanContext
 from .guard import PiiGuard
 from .match import PiiMatch
@@ -55,6 +60,9 @@ __all__ = [
     "ScanContext",
     "ScannerRegistry",
     "Sensitivity",
+    "COMPLIANCE_CATALOGUE_SCHEMA_VERSION",
+    "compliance_catalogue_digest",
+    "verify_compliance_catalogue",
     "PolicyAction",
     "PolicyDetector",
     "PolicyPack",

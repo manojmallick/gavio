@@ -260,6 +260,14 @@
       "python": { "path": "examples/python/33-residency-evidence-report" },
       "javascript": { "path": "examples/javascript/33-residency-evidence-report" },
       "java": { "path": "examples/java/33-residency-evidence-report" }
+    },
+    {
+      "id": "34",
+      "title": "EU Compliance Catalogue",
+      "needsKey": "no",
+      "python": { "path": "examples/python/34-compliance-catalogue" },
+      "javascript": { "path": "examples/javascript/34-compliance-catalogue" },
+      "java": { "path": "examples/java/34-compliance-catalogue" }
     }
   ]
 }

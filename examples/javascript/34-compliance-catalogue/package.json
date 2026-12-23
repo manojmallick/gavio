@@ -1,0 +1,8 @@
+{
+  "name": "gavio-example-compliance-catalogue",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node compliance-catalogue.mjs" },
+  "dependencies": { "gavio": "^3.3.0" }
+}
