@@ -10,9 +10,16 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
+from ...trust import verify_production_trust_bundle
+
 COMPLIANCE_CATALOGUE_SCHEMA_VERSION = "1.0.0"
+COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION = "1.0.0"
+COMPLIANCE_EVIDENCE_EXPORT_NOTICE = (
+    "Evidence index only; not legal advice or a compliance determination."
+)
 
 _FRAMEWORKS = {
     "DORA": (
@@ -62,6 +69,19 @@ _CONTROL_KEYS = {
     "limitations",
     "externalEvidenceRequired",
 }
+_EXPORT_ROOT_KEYS = {
+    "$schema",
+    "schemaVersion",
+    "assuranceNotice",
+    "framework",
+    "periodStart",
+    "periodEnd",
+    "generatedAt",
+    "catalogue",
+    "sourceTrustBundle",
+    "controls",
+    "integrity",
+}
 
 
 def compliance_catalogue_digest(catalogue: Mapping[str, Any]) -> str:
@@ -95,6 +115,163 @@ def verify_compliance_catalogue(catalogue: object) -> bool:
         return compliance_catalogue_digest(catalogue) == integrity["value"]
     except (TypeError, ValueError, OverflowError):
         return False
+
+
+def build_compliance_evidence_export(
+    *,
+    framework: str,
+    period_start: str,
+    period_end: str,
+    generated_at: str,
+    catalogue: Mapping[str, Any],
+    source_trust_bundle: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Build one framework/period evidence index from verified source documents."""
+    if not isinstance(framework, str) or framework not in _FRAMEWORKS:
+        raise ValueError(f"unsupported compliance framework: {framework}")
+    if not verify_compliance_catalogue(catalogue):
+        raise ValueError("compliance catalogue failed verification")
+    source_verification = verify_production_trust_bundle(source_trust_bundle)
+    if not source_verification.valid:
+        raise ValueError(
+            "source Trust Bundle failed verification: " + "; ".join(source_verification.errors)
+        )
+    if not _valid_utc_timestamp(generated_at):
+        raise ValueError("generatedAt must be an ISO 8601 UTC timestamp ending in Z")
+
+    source_period = _source_period(source_trust_bundle)
+    if (
+        source_period.get("periodStart") != period_start
+        or source_period.get("periodEnd") != period_end
+    ):
+        raise ValueError("requested period must exactly match source Trust Bundle residencyPeriod")
+    controls = [control for control in catalogue["controls"] if control["framework"] == framework]
+    if not controls:
+        raise ValueError(f"catalogue has no controls for framework: {framework}")
+
+    export: dict[str, Any] = {
+        "$schema": "https://gavio.io/schema/ComplianceEvidenceExport.v1.json",
+        "schemaVersion": COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION,
+        "assuranceNotice": COMPLIANCE_EVIDENCE_EXPORT_NOTICE,
+        "framework": framework,
+        "periodStart": period_start,
+        "periodEnd": period_end,
+        "generatedAt": generated_at,
+        "catalogue": json.loads(json.dumps(catalogue, ensure_ascii=False, allow_nan=False)),
+        "sourceTrustBundle": json.loads(
+            json.dumps(source_trust_bundle, ensure_ascii=False, allow_nan=False)
+        ),
+        "controls": json.loads(json.dumps(controls, ensure_ascii=False, allow_nan=False)),
+        "integrity": {"algorithm": "sha256", "value": None},
+    }
+    export["integrity"]["value"] = compliance_evidence_export_digest(export)
+    return export
+
+
+def verify_compliance_evidence_export(export: object) -> bool:
+    """Verify structure, nested catalogue and Trust Bundle, period, and digest."""
+    if not _valid_export_shape(export):
+        return False
+    assert isinstance(export, Mapping)
+    try:
+        catalogue = export["catalogue"]
+        source_bundle = export["sourceTrustBundle"]
+        if not verify_compliance_catalogue(catalogue):
+            return False
+        if not verify_production_trust_bundle(source_bundle).valid:
+            return False
+        source_period = _source_period(source_bundle)
+        if (
+            export["periodStart"] != source_period.get("periodStart")
+            or export["periodEnd"] != source_period.get("periodEnd")
+        ):
+            return False
+        expected_controls = [
+            control
+            for control in catalogue["controls"]
+            if control["framework"] == export["framework"]
+        ]
+        if export["controls"] != expected_controls:
+            return False
+        integrity = export["integrity"]
+        return compliance_evidence_export_digest(export) == integrity["value"]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def _valid_export_shape(value: object) -> bool:
+    if not isinstance(value, Mapping) or set(value) != _EXPORT_ROOT_KEYS:
+        return False
+    framework = value.get("framework")
+    if (
+        value.get("$schema") != "https://gavio.io/schema/ComplianceEvidenceExport.v1.json"
+        or value.get("schemaVersion") != COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION
+        or value.get("assuranceNotice") != COMPLIANCE_EVIDENCE_EXPORT_NOTICE
+        or not isinstance(framework, str)
+        or framework not in _FRAMEWORKS
+        or not _valid_utc_timestamp(value.get("periodStart"))
+        or not _valid_utc_timestamp(value.get("periodEnd"))
+        or not _valid_utc_timestamp(value.get("generatedAt"))
+        or _timestamp_value(value["periodStart"]) >= _timestamp_value(value["periodEnd"])
+        or not isinstance(value.get("catalogue"), Mapping)
+        or not isinstance(value.get("sourceTrustBundle"), Mapping)
+    ):
+        return False
+    controls = value.get("controls")
+    if not isinstance(controls, list) or not controls:
+        return False
+    integrity = value.get("integrity")
+    return (
+        isinstance(integrity, Mapping)
+        and set(integrity) == {"algorithm", "value"}
+        and integrity.get("algorithm") == "sha256"
+        and (
+            integrity.get("value") is None
+            or isinstance(integrity.get("value"), str)
+            and bool(re.fullmatch(r"[0-9a-f]{64}", integrity["value"]))
+        )
+    )
+
+
+def _source_period(source_trust_bundle: Mapping[str, Any]) -> Mapping[str, Any]:
+    evidence = source_trust_bundle.get("evidence")
+    if not isinstance(evidence, Mapping):
+        raise ValueError("source Trust Bundle is missing evidence")
+    period = evidence.get("residencyPeriod")
+    if not isinstance(period, Mapping):
+        raise ValueError("source Trust Bundle is missing residencyPeriod evidence")
+    return period
+
+
+def _valid_utc_timestamp(value: object) -> bool:
+    if not isinstance(value, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z", value
+    ):
+        return False
+    try:
+        datetime.fromisoformat(value[:-1] + "+00:00")
+    except ValueError:
+        return False
+    return True
+
+
+def _timestamp_value(value: str) -> datetime:
+    return datetime.fromisoformat(value[:-1] + "+00:00")
+
+
+def compliance_evidence_export_digest(export: object) -> str:
+    """Return the canonical lowercase SHA-256 digest for a valid export shape."""
+    if not _valid_export_shape(export):
+        raise ValueError("invalid compliance evidence export structure")
+    assert isinstance(export, Mapping)
+    # Reuse the repository's F-DX-13 canonical JSON so numbers and Unicode keys
+    # serialize identically to the Java and JavaScript SDKs.
+    from ...workflow import canonical_json
+
+    payload = json.loads(json.dumps(export, ensure_ascii=False, allow_nan=False))
+    payload["integrity"]["value"] = None
+    encoded = canonical_json(payload).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _valid_catalogue(value: object, *, allow_empty_digest: bool) -> bool:

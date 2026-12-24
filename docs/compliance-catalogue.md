@@ -90,3 +90,7 @@ The shared cross-SDK vector is also exercised by runnable example 34 in
 [Python](../examples/python/34-compliance-catalogue/),
 [JavaScript](../examples/javascript/34-compliance-catalogue/), and
 [Java](../examples/java/34-compliance-catalogue/).
+
+For a complete framework- and period-specific evidence file that embeds this
+catalogue and a verified residency Trust Bundle, see
+[Compliance Evidence Export](./compliance-evidence-export.md) (F-COMP-02).

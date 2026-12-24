@@ -120,7 +120,7 @@ articles. Requests that cannot be routed in-region fail closed.
 | `F-RES-01` | Data residency policy: request-level `residency: eu` (or a region list); adapters declare endpoint regions explicitly; no match fails closed or logs a dry run | An EU-tagged request never reaches a non-EU endpoint in vectors; region recorded in the audit record |
 | `F-RES-02` | Integrity-checked per-period residency evidence report | Report verifies with the Trust Package verifier; docs state that `bundleHash` is not a private-key signature |
 | `F-COMP-01` | Versioned control catalogue with an integrity-verified canonical SHA-256 digest (not a private-key signature): DORA Art. 28 to 30, GDPR Art. 5, 25, 30 and 32, EU AI Act Art. 12 and 13, NIS2 Art. 21 | Each mapping names its legal source, applicability, evidence artefact, and limits; SDKs verify the shared vector |
-| `F-COMP-02` | `gavio compliance export --framework <name> --period <period>` evidence bundle | A reviewer gets one verifiable file per framework per period |
+| `F-COMP-02` | `gavio compliance export --framework <name> --period <UTC-start/UTC-end> --catalogue <path> --trust-bundle <path>` evidence index, plus `gavio compliance verify <path>` | Each SDK verifies a shared export vector containing the complete catalogue, complete metadata-only Trust Bundle, exact framework subset, matching residency period, and canonical digest; the CLI rejects invalid input |
 | `F-COMP-03` | Gap report on the Platform Runtime Profile, per article, not as one score | Gaps listed per article |
 | `F-COMP-04` | Machine-readable provider register as input to a DORA register of information | Export matches what the router actually used |
 

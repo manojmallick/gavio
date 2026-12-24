@@ -14,6 +14,7 @@ Start here, then dive into the language you use.
 - [Self-hosted Control Plane](./control-plane.md) — local admin UI, project, key, policy, budget, audit search, workflow release, enterprise admin, and config snapshot APIs
 - [Production Trust Package](./trust-package.md) — metadata-only release evidence bundles and verification
 - [Compliance Control Catalogue](./compliance-catalogue.md) — scoped EU legal-article evidence mappings and cross-SDK integrity verification
+- [Compliance Evidence Export](./compliance-evidence-export.md) — verifiable per-framework evidence indexes for exact UTC periods
 - [Integrations](./integrations.md) — how Gavio fits beside gateways, observability, and eval tools
 - [Platform Runtime Profile](./platform-runtime.md) — metadata-only readiness score and production posture gaps
 - [Command-line tools](./cli.md) — `gavio inspect`, `cost report`, `events convert`, `policy`, `eval run`, `workflow release` with tested examples
@@ -41,6 +42,7 @@ Start here, then dive into the language you use.
 - [Control-plane event schema](../spec/ControlPlaneEvent.schema.json) — metadata-only runtime events accepted by the self-hosted control plane
 - [Enterprise admin control schema](../spec/EnterpriseAdminControl.schema.json) — scoped admin keys, rollout approvals, audit export, and retention controls
 - [Production trust bundle schema](../spec/ProductionTrustBundle.schema.json) — metadata-only release evidence bundle contract
+- [Compliance evidence export schema](../spec/ComplianceEvidenceExport.schema.json) — framework/period evidence index with embedded catalogue and Trust Bundle
 - [Platform runtime profile schema](../spec/PlatformRuntimeProfile.schema.json) — metadata-only readiness profile contract
 - [OTel mapping](./otel-mapping.md) — InspectorEvent → OpenTelemetry spans · [Grafana dashboard](./grafana/gavio-dashboard.json)
 - [CHANGELOG](../CHANGELOG.md) — release history + feature IDs

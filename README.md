@@ -158,6 +158,7 @@ pipeline in reverse order:
 - **Self-hosted Control Plane** — runtime projects, environments, hashed keys, policy rollout, budget config, audit/event search, workflow release import, config snapshots, v2.3.0 durable SQLite/Postgres storage, v2.6.0 Enterprise Admin v2 controls, and v3.1.0 UX v2 for local/private deployments.
 - **Production Trust Package** — build and verify metadata-only evidence bundles for release reviews, threat models, benchmarks, and production architecture signoff.
 - **EU Compliance Control Catalogue** — versioned mappings for selected DORA, GDPR, EU AI Act, and NIS2 articles with scoped evidence notes and cross-SDK integrity verification.
+- **Compliance Evidence Export** — verifiable per-framework, per-period evidence indexes embedding the verified catalogue and metadata-only Trust Bundle.
 - **Platform Runtime Profile** — compute metadata-only readiness scores and deterministic gaps across audit, runtime events, policies, costs, tools, and trust evidence.
 - **Platform Workflow Release** — produce reviewable release artifacts with prompt release bundles, eval gates, policy signatures, trust verification, and runtime-profile readiness.
 
@@ -289,6 +290,7 @@ compared side by side.
 | 32 | Data residency — declare endpoint regions, allow EU requests, and audit blocked non-EU routing | [py](./examples/python/32-data-residency/) | [js](./examples/javascript/32-data-residency/) | [java](./examples/java/32-data-residency/) | no |
 | 33 | Residency Evidence Report — summarize and verify a UTC period from a complete audit chain | [py](./examples/python/33-residency-evidence-report/) | [js](./examples/javascript/33-residency-evidence-report/) | [java](./examples/java/33-residency-evidence-report/) | no |
 | 34 | EU Compliance Catalogue — inspect scoped article mappings and verify the shared catalogue digest | [py](./examples/python/34-compliance-catalogue/) | [js](./examples/javascript/34-compliance-catalogue/) | [java](./examples/java/34-compliance-catalogue/) | no |
+| 35 | Compliance Evidence Export — build and verify a framework-period index from a catalogue and residency Trust Bundle | [py](./examples/python/35-compliance-evidence-export/) | [js](./examples/javascript/35-compliance-evidence-export/) | [java](./examples/java/35-compliance-evidence-export/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. All other examples run with

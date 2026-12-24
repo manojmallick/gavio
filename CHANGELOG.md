@@ -12,6 +12,7 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 ## [Unreleased]
 
 ### Added
+- **Compliance evidence export (F-COMP-02).** Adds a per-framework, per-period evidence index with Python export/verify CLI, matching builders and verifiers in Python, JavaScript and Java, and a shared cross-SDK vector. Each export embeds and re-verifies the full catalogue and metadata-only Trust Bundle; its SHA-256 digest is tamper evidence, not a publisher signature or compliance determination.
 - **EU compliance control catalogue (F-COMP-01).** Adds versioned mappings for
   selected DORA, GDPR, EU AI Act, and NIS2 articles, with applicability,
   evidence references, limitations, and shared integrity verification across

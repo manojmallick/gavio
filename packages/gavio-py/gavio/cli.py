@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +86,28 @@ def main(argv: list[str] | None = None) -> int:
     )
     sign.add_argument("path_or_name", metavar="PATH_OR_NAME")
 
+    compliance = subcommands.add_parser("compliance", help="Compliance evidence export tools.")
+    compliance_subcommands = compliance.add_subparsers(dest="compliance_command", required=True)
+    export = compliance_subcommands.add_parser(
+        "export", help="Build a verifiable evidence index for one framework and UTC period."
+    )
+    export.add_argument("--framework", choices=["DORA", "GDPR", "EU_AI_ACT", "NIS2"], required=True)
+    export.add_argument(
+        "--period",
+        required=True,
+        metavar="UTC_START/UTC_END",
+        help="Half-open residency period, with both RFC 3339 UTC timestamps ending in Z.",
+    )
+    export.add_argument("--catalogue", required=True, metavar="PATH")
+    export.add_argument("--trust-bundle", required=True, metavar="PATH")
+    export.add_argument("--output", default=None, metavar="PATH", help="Write the export JSON.")
+    export.add_argument("--generated-at", default=None, metavar="UTC_TIMESTAMP")
+    export.add_argument("--pretty", action="store_true")
+    compliance_verify = compliance_subcommands.add_parser(
+        "verify", help="Verify an exported compliance evidence JSON file."
+    )
+    compliance_verify.add_argument("path", metavar="PATH")
+
     eval_cmd = subcommands.add_parser("eval", help="Prompt eval runner and CI gates.")
     eval_subcommands = eval_cmd.add_subparsers(dest="eval_command", required=True)
     run = eval_subcommands.add_parser(
@@ -134,11 +157,82 @@ def main(argv: list[str] | None = None) -> int:
         return _events_convert(args)
     if args.command == "policy":
         return _policy(args)
+    if args.command == "compliance" and args.compliance_command == "export":
+        return _compliance_export(args)
+    if args.command == "compliance" and args.compliance_command == "verify":
+        return _compliance_verify(args)
     if args.command == "eval" and args.eval_command == "run":
         return _eval_run(args)
     if args.command == "workflow" and args.workflow_command == "release":
         return _workflow_release(args)
     return 2
+
+
+def _compliance_export(args: argparse.Namespace) -> int:
+    from .interceptors.pii import build_compliance_evidence_export
+
+    try:
+        period_parts = args.period.split("/")
+        if len(period_parts) != 2 or not all(period_parts):
+            raise ValueError("--period must be UTC_START/UTC_END")
+        output_path = Path(args.output).expanduser() if args.output else None
+        input_paths = [Path(args.catalogue).expanduser(), Path(args.trust_bundle).expanduser()]
+        if output_path is not None and output_path.resolve() in {
+            path.resolve() for path in input_paths
+        }:
+            raise ValueError("--output must not overwrite --catalogue or --trust-bundle")
+        catalogue = _load_json_object(input_paths[0])
+        source_trust_bundle = _load_json_object(input_paths[1])
+        generated_at = args.generated_at or datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        ).replace("+00:00", "Z")
+        export = build_compliance_evidence_export(
+            framework=args.framework,
+            period_start=period_parts[0],
+            period_end=period_parts[1],
+            generated_at=generated_at,
+            catalogue=catalogue,
+            source_trust_bundle=source_trust_bundle,
+        )
+        indent = 2 if args.pretty else None
+        serialized = json.dumps(export, indent=indent, sort_keys=True, ensure_ascii=False) + "\n"
+        if output_path is None:
+            print(serialized, end="")
+        else:
+            output_path.write_text(serialized, encoding="utf-8")
+            print(
+                f"ok {export['framework']} {export['periodStart']}/{export['periodEnd']} "
+                f"sha256:{export['integrity']['value']}"
+            )
+    except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as error:
+        print(f"gavio compliance export: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _compliance_verify(args: argparse.Namespace) -> int:
+    from .interceptors.pii import verify_compliance_evidence_export
+
+    try:
+        export = _load_json_object(Path(args.path).expanduser())
+        if not verify_compliance_evidence_export(export):
+            print(f"gavio compliance verify: invalid evidence export: {args.path}", file=sys.stderr)
+            return 1
+    except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as error:
+        print(f"gavio compliance verify: {error}", file=sys.stderr)
+        return 1
+    print(
+        f"ok {export['framework']} {export['periodStart']}/{export['periodEnd']} "
+        f"sha256:{export['integrity']['value']}"
+    )
+    return 0
+
+
+def _load_json_object(path: Path) -> dict[str, Any]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError(f"{path}: expected a JSON object")
+    return value
 
 
 def _inspect(args: argparse.Namespace) -> int:
