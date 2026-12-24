@@ -104,7 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument("--generated-at", default=None, metavar="UTC_TIMESTAMP")
     export.add_argument("--pretty", action="store_true")
     compliance_verify = compliance_subcommands.add_parser(
-        "verify", help="Verify a compliance evidence export or gap report JSON file."
+        "verify",
+        help="Verify a compliance evidence export, gap report, or provider register JSON file.",
     )
     compliance_verify.add_argument("path", metavar="PATH")
     gaps = compliance_subcommands.add_parser(
@@ -115,6 +116,15 @@ def main(argv: list[str] | None = None) -> int:
     gaps.add_argument("--output", default=None, metavar="PATH", help="Write the report JSON.")
     gaps.add_argument("--generated-at", default=None, metavar="UTC_TIMESTAMP")
     gaps.add_argument("--pretty", action="store_true")
+    providers = compliance_subcommands.add_parser(
+        "providers",
+        help="Build DORA B_05.01 provider rows from a register and runtime event JSONL.",
+    )
+    providers.add_argument("--register", required=True, metavar="PATH")
+    providers.add_argument("--events", required=True, metavar="PATH")
+    providers.add_argument("--output", default=None, metavar="PATH", help="Write the export JSON.")
+    providers.add_argument("--generated-at", default=None, metavar="UTC_TIMESTAMP")
+    providers.add_argument("--pretty", action="store_true")
 
     eval_cmd = subcommands.add_parser("eval", help="Prompt eval runner and CI gates.")
     eval_subcommands = eval_cmd.add_subparsers(dest="eval_command", required=True)
@@ -171,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
         return _compliance_verify(args)
     if args.command == "compliance" and args.compliance_command == "gaps":
         return _compliance_gaps(args)
+    if args.command == "compliance" and args.compliance_command == "providers":
+        return _compliance_providers(args)
     if args.command == "eval" and args.eval_command == "run":
         return _eval_run(args)
     if args.command == "workflow" and args.workflow_command == "release":
@@ -224,6 +236,8 @@ def _compliance_verify(args: argparse.Namespace) -> int:
     from .interceptors.pii import (
         verify_compliance_evidence_export,
         verify_compliance_gap_report,
+        verify_dora_provider_register,
+        verify_dora_provider_register_export,
     )
 
     try:
@@ -242,12 +256,64 @@ def _compliance_verify(args: argparse.Namespace) -> int:
                 f"ok compliance gap report {len(export['articles'])} articles "
                 f"sha256:{export['integrity']['value']}"
             )
+        elif export.get("$schema") == "https://gavio.io/schema/DoraProviderRegisterExport.v1.json":
+            if not verify_dora_provider_register_export(export):
+                raise ValueError(f"invalid DORA provider register export: {args.path}")
+            summary = (
+                f"ok DORA B_05.01 providers {len(export['providers'])} calls "
+                f"{len(export['routeEvidence'])} sha256:{export['integrity']['value']}"
+            )
+        elif export.get("$schema") == "https://gavio.io/schema/DoraProviderRegister.v1.json":
+            if not verify_dora_provider_register(export):
+                raise ValueError(f"invalid DORA provider register: {args.path}")
+            summary = (
+                f"ok DORA provider register {len(export['providers'])} providers "
+                f"sha256:{export['integrity']['value']}"
+            )
         else:
             raise ValueError(f"unsupported compliance document schema: {args.path}")
     except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as error:
         print(f"gavio compliance verify: {error}", file=sys.stderr)
         return 1
     print(summary)
+    return 0
+
+
+def _compliance_providers(args: argparse.Namespace) -> int:
+    from .interceptors.pii import build_dora_provider_register_export
+
+    try:
+        register_path = Path(args.register).expanduser()
+        events_path = Path(args.events).expanduser()
+        output_path = Path(args.output).expanduser() if args.output else None
+        if output_path is not None and output_path.resolve() in {
+            register_path.resolve(),
+            events_path.resolve(),
+        }:
+            raise ValueError("--output must not overwrite --register or --events")
+        register = _load_json_object(register_path)
+        events = _load_jsonl_objects(events_path)
+        generated_at = args.generated_at or datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        ).replace("+00:00", "Z")
+        export = build_dora_provider_register_export(
+            generated_at=generated_at,
+            provider_register=register,
+            events=events,
+        )
+        indent = 2 if args.pretty else None
+        serialized = json.dumps(export, indent=indent, sort_keys=True, ensure_ascii=False) + "\n"
+        if output_path is None:
+            print(serialized, end="")
+        else:
+            output_path.write_text(serialized, encoding="utf-8")
+            print(
+                f"ok DORA B_05.01 providers {len(export['providers'])} calls "
+                f"{len(export['routeEvidence'])} sha256:{export['integrity']['value']}"
+            )
+    except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as error:
+        print(f"gavio compliance providers: {error}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -292,6 +358,21 @@ def _load_json_object(path: Path) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"{path}: expected a JSON object")
     return value
+
+
+def _load_jsonl_objects(path: Path) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"{path}:{line_number}: invalid JSON event") from error
+        if not isinstance(value, dict):
+            raise ValueError(f"{path}:{line_number}: expected an Inspector event object")
+        records.append(value)
+    return records
 
 
 def _inspect(args: argparse.Namespace) -> int:

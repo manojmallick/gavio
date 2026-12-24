@@ -1,0 +1,89 @@
+{
+  "$schema": "https://gavio.io/schema/DoraProviderRegisterExport.v1.json",
+  "schemaVersion": "1.0.0",
+  "assuranceNotice": "Provider details are operator-supplied and route evidence covers only the supplied Gavio runtime events. This B_05.01 input is not a complete DORA register of information, legal advice, or a compliance determination.",
+  "generatedAt": "2026-12-24T20:00:00Z",
+  "templateCode": "B_05.01",
+  "providerRegisterDigest": "d5f6b3e868d7728dc22dc4cb28bef8d1b63debcaabaf540d4c03a1cf36b49dbd",
+  "providers": [
+    {
+      "providerKey": "orionai",
+      "identificationCode": "549300ABCD1234567890",
+      "identificationCodeType": "LEI",
+      "legalName": "Example Orion AI Limited",
+      "latinName": "Example Orion AI Limited",
+      "personType": "legal_person",
+      "headquartersCountry": "IE",
+      "annualExpense": 120000.5,
+      "currency": "EUR"
+    },
+    {
+      "providerKey": "northstarcloud",
+      "identificationCode": "DE-EXAMPLE-001",
+      "identificationCodeType": "EUID",
+      "additionalIdentificationCode": "549300WXYZ9876543210",
+      "additionalIdentificationCodeType": "LEI",
+      "legalName": "Example Northstar Cloud GmbH",
+      "latinName": "Example Northstar Cloud GmbH",
+      "personType": "legal_person",
+      "headquartersCountry": "DE",
+      "annualExpense": 80000,
+      "currency": "EUR",
+      "ultimateParentIdentificationCode": "549300PARENT000000001",
+      "ultimateParentIdentificationCodeType": "LEI"
+    }
+  ],
+  "doraRows": [
+    {
+      "B_05.01.0010": "549300ABCD1234567890",
+      "B_05.01.0020": "LEI",
+      "B_05.01.0050": "Example Orion AI Limited",
+      "B_05.01.0060": "Example Orion AI Limited",
+      "B_05.01.0070": "Legal person, excluding individuals acting in business capacity",
+      "B_05.01.0080": "IE",
+      "B_05.01.0090": "EUR",
+      "B_05.01.0100": 120000.5
+    },
+    {
+      "B_05.01.0010": "DE-EXAMPLE-001",
+      "B_05.01.0020": "EUID",
+      "B_05.01.0030": "549300WXYZ9876543210",
+      "B_05.01.0040": "LEI",
+      "B_05.01.0050": "Example Northstar Cloud GmbH",
+      "B_05.01.0060": "Example Northstar Cloud GmbH",
+      "B_05.01.0070": "Legal person, excluding individuals acting in business capacity",
+      "B_05.01.0080": "DE",
+      "B_05.01.0090": "EUR",
+      "B_05.01.0100": 80000,
+      "B_05.01.0110": "549300PARENT000000001",
+      "B_05.01.0120": "LEI"
+    }
+  ],
+  "routeEvidence": [
+    {
+      "eventId": "event-call-001",
+      "traceId": "trace-001",
+      "providerKey": "orionai",
+      "model": "orion-model-v1",
+      "attempt": 1
+    },
+    {
+      "eventId": "event-call-002",
+      "traceId": "trace-001",
+      "providerKey": "northstarcloud",
+      "model": "northstar-final-model",
+      "attempt": 2
+    },
+    {
+      "eventId": "event-call-003",
+      "traceId": "trace-002",
+      "providerKey": "northstarcloud",
+      "model": "northstar-code-large",
+      "attempt": 1
+    }
+  ],
+  "integrity": {
+    "algorithm": "sha256",
+    "value": "6f094a9c3306fecbc23fb6454cf12a8e966447ca9c90e3bd475fb178f22421ec"
+  }
+}

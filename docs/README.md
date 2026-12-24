@@ -16,9 +16,10 @@ Start here, then dive into the language you use.
 - [Compliance Control Catalogue](./compliance-catalogue.md) — scoped EU legal-article evidence mappings and cross-SDK integrity verification
 - [Compliance Evidence Export](./compliance-evidence-export.md) — verifiable per-framework evidence indexes for exact UTC periods
 - [Compliance Gap Report](./compliance-gap-report.md) — per-article evidence statuses and gaps from a Platform Runtime Profile, without an aggregate score
+- [DORA Provider Register](./dora-provider-register.md) — B_05.01 input rows backed by observed provider-call runtime events
 - [Integrations](./integrations.md) — how Gavio fits beside gateways, observability, and eval tools
 - [Platform Runtime Profile](./platform-runtime.md) — metadata-only readiness score and production posture gaps
-- [Command-line tools](./cli.md) — `gavio inspect`, `cost report`, `events convert`, `policy`, `eval run`, `workflow release` with tested examples
+- [Command-line tools](./cli.md) — `gavio inspect`, `cost report`, `events convert`, `policy`, `eval run`, `workflow release`, and compliance export tools with tested examples
 - [Configuration](./configuration.md) — provider keys, Inspector settings, cache directory, audit and event output
 - [Troubleshooting](./troubleshooting.md) — fixes for common setup, Inspector and CLI problems
 - [Stability](./stability.md) — API stability, LTS policy, and stable release gate

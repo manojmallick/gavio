@@ -40,6 +40,8 @@ serialise to shapes valid against these schemas.
 | [`ComplianceControlCatalogue.schema.json`](./ComplianceControlCatalogue.schema.json) | Versioned EU compliance evidence mappings with a canonical SHA-256 integrity digest; the digest is not a private-key signature |
 | [`ComplianceEvidenceExport.schema.json`](./ComplianceEvidenceExport.schema.json) | Self-contained framework/period evidence index embedding a control catalogue and Production Trust Bundle |
 | [`ComplianceGapReport.schema.json`](./ComplianceGapReport.schema.json) | Self-contained per-article evidence statuses and gaps derived from a Platform Runtime Profile, without an aggregate compliance score |
+| [`DoraProviderRegister.schema.json`](./DoraProviderRegister.schema.json) | Operator-supplied DORA provider identity and annual-cost register with canonical SHA-256 integrity |
+| [`DoraProviderRegisterExport.schema.json`](./DoraProviderRegisterExport.schema.json) | Observed provider rows for DORA B_05.01 with per-call route evidence and canonical SHA-256 integrity |
 | [`ControlPlaneRuntimeConfig.schema.json`](./ControlPlaneRuntimeConfig.schema.json) | Runtime config fetched by SDKs from the optional self-hosted control plane |
 | [`ControlPlaneEvent.schema.json`](./ControlPlaneEvent.schema.json) | Metadata-only audit/event records searchable by trace, tenant, feature, provider, model, risk, and time |
 | [`EnterpriseAdminControl.schema.json`](./EnterpriseAdminControl.schema.json) | Enterprise Admin v2 control document: identity providers, scoped admin keys, rollout approvals, audit export, and retention policies |

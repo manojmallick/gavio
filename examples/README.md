@@ -34,6 +34,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 34 | **EU Compliance Catalogue** — inspect scoped article mappings and verify the shared catalogue digest | [py](./python/34-compliance-catalogue/) | [js](./javascript/34-compliance-catalogue/) | [java](./java/34-compliance-catalogue/) | no |
 | 35 | **Compliance Evidence Export** — build and verify a framework-period index from a control catalogue and residency Trust Bundle | [py](./python/35-compliance-evidence-export/) | [js](./javascript/35-compliance-evidence-export/) | [java](./java/35-compliance-evidence-export/) | no |
 | 36 | **Compliance Gap Report** — list per-article evidence gaps from a catalogue and Platform Runtime Profile | [py](./python/36-compliance-gap-report/) | [js](./javascript/36-compliance-gap-report/) | [java](./java/36-compliance-gap-report/) | no |
+| 37 | **DORA Provider Register** — export observed provider rows for B_05.01 from verified metadata and runtime events | [py](./python/37-dora-provider-register/) | [js](./javascript/37-dora-provider-register/) | [java](./java/37-dora-provider-register/) | no |
 
 Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set, and otherwise falls back to the mock provider so it

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://gavio.io/schema/DoraProviderRegister.v1.json",
+  "schemaVersion": "1.0.0",
+  "providers": [
+    {
+      "providerKey": "orionai",
+      "identificationCode": "549300ABCD1234567890",
+      "identificationCodeType": "LEI",
+      "legalName": "Example Orion AI Limited",
+      "latinName": "Example Orion AI Limited",
+      "personType": "legal_person",
+      "headquartersCountry": "IE",
+      "annualExpense": 120000.5,
+      "currency": "EUR"
+    },
+    {
+      "providerKey": "northstarcloud",
+      "identificationCode": "DE-EXAMPLE-001",
+      "identificationCodeType": "EUID",
+      "additionalIdentificationCode": "549300WXYZ9876543210",
+      "additionalIdentificationCodeType": "LEI",
+      "legalName": "Example Northstar Cloud GmbH",
+      "latinName": "Example Northstar Cloud GmbH",
+      "personType": "legal_person",
+      "headquartersCountry": "DE",
+      "annualExpense": 80000,
+      "currency": "EUR",
+      "ultimateParentIdentificationCode": "549300PARENT000000001",
+      "ultimateParentIdentificationCodeType": "LEI"
+    },
+    {
+      "providerKey": "unusedlabs",
+      "identificationCode": "549300UNUSED000000001",
+      "identificationCodeType": "LEI",
+      "legalName": "Example Unused Labs Incorporated",
+      "latinName": "Example Unused Labs Incorporated",
+      "personType": "legal_person",
+      "headquartersCountry": "US",
+      "annualExpense": 0,
+      "currency": "USD"
+    }
+  ],
+  "integrity": {
+    "algorithm": "sha256",
+    "value": "d5f6b3e868d7728dc22dc4cb28bef8d1b63debcaabaf540d4c03a1cf36b49dbd"
+  }
+}
