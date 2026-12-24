@@ -12,6 +12,11 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 ## [Unreleased]
 
 ### Added
+- **EU compliance control catalogue (F-COMP-01).** Adds versioned mappings for
+  selected DORA, GDPR, EU AI Act, and NIS2 articles, with applicability,
+  evidence references, limitations, and shared integrity verification across
+  Python, JavaScript, and Java. The canonical SHA-256 digest detects changes;
+  it is not a private-key signature or a legal compliance determination.
 - **MCP governance (F-TOOL-09).** Adds per-server allow-lists, PII and secret
   redaction for MCP tool arguments/results, and metadata-only MCP outcomes in
   the audit chain across Python, JavaScript, and Java.

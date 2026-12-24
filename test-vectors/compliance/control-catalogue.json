@@ -1,0 +1,350 @@
+{
+  "$schema": "https://gavio.io/schema/ComplianceControlCatalogue.v1.json",
+  "schemaVersion": "1.0.0",
+  "catalogueId": "gavio.eu-compliance-controls",
+  "version": "1.0.0",
+  "title": "Gavio EU compliance evidence catalogue",
+  "description": "A scoped mapping from selected EU regulatory articles to Gavio evidence and external evidence gaps.",
+  "applicabilityNotice": "This catalogue is an engineering evidence aid, not legal advice or a compliance determination. Applicability depends on the regulated entity, processing activity, system classification, jurisdiction, and current law.",
+  "controls": [
+    {
+      "id": "DORA-28",
+      "framework": "DORA",
+      "legalReference": {
+        "instrument": "Regulation (EU) 2022/2554",
+        "article": "28",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng"
+      },
+      "applicability": "DORA Article 28 applies to financial entities within the Regulation's scope. The entity must determine its own scope and remain responsible for ICT third-party risk.",
+      "controlDescription": "Manage ICT third-party risk as part of the financial entity's ICT risk framework, including provider selection, assessment, monitoring, and exit planning.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.trust_bundle.runtime_events",
+          "kind": "gavio",
+          "description": "A configured Trust Bundle can record metadata-only runtime and provider evidence relevant to oversight."
+        },
+        {
+          "id": "gavio.residency_evidence_report",
+          "kind": "gavio",
+          "description": "A period report can summarize observed endpoint-region outcomes from a complete audit chain."
+        },
+        {
+          "id": "entity.ict_third_party_risk_framework",
+          "kind": "external",
+          "description": "The entity's ICT third-party risk framework, provider register, due diligence, monitoring, and exit records."
+        }
+      ],
+      "limitations": [
+        "Gavio does not create or assess the financial entity's third-party risk strategy, register, due diligence, or exit plan.",
+        "Runtime and region evidence covers only the configured Gavio path and the events included by the operator."
+      ],
+      "externalEvidenceRequired": [
+        "Entity risk strategy and provider register",
+        "Provider due diligence and ongoing monitoring",
+        "Exit strategy and tested transition arrangements"
+      ]
+    },
+    {
+      "id": "DORA-29",
+      "framework": "DORA",
+      "legalReference": {
+        "instrument": "Regulation (EU) 2022/2554",
+        "article": "29",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng"
+      },
+      "applicability": "DORA Article 29 applies to financial entities assessing ICT third-party concentration risk before entering arrangements that support critical or important functions.",
+      "controlDescription": "Assess concentration and substitutability risks, including reliance on the same or connected providers, subcontracting chains, and relevant third-country risks.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.trust_bundle.provider_metadata",
+          "kind": "gavio",
+          "description": "Configured runtime evidence may identify providers and endpoint regions observed on Gavio requests."
+        },
+        {
+          "id": "entity.ict_concentration_assessment",
+          "kind": "external",
+          "description": "The entity's assessment of provider concentration, substitutability, connected providers, and subcontracting chains."
+        }
+      ],
+      "limitations": [
+        "Gavio evidence does not aggregate an entity-wide provider portfolio or determine concentration risk.",
+        "Provider and region metadata does not establish ownership relationships, subcontractors, substitutability, or service criticality."
+      ],
+      "externalEvidenceRequired": [
+        "Entity-wide provider inventory and concentration analysis",
+        "Subcontracting-chain and connected-provider information",
+        "Documented substitutability and exit assessment"
+      ]
+    },
+    {
+      "id": "DORA-30",
+      "framework": "DORA",
+      "legalReference": {
+        "instrument": "Regulation (EU) 2022/2554",
+        "article": "30",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng"
+      },
+      "applicability": "DORA Article 30 applies to contractual arrangements between in-scope financial entities and ICT third-party service providers, with additional provisions for services supporting critical or important functions.",
+      "controlDescription": "Specify required contract provisions for the service, data and processing locations, security and availability, incident support, access and recovery, audit, supervisory cooperation, termination, and exit as applicable.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.trust_bundle.provider_metadata",
+          "kind": "gavio",
+          "description": "Configured evidence can show observed provider and endpoint-region metadata for Gavio traffic."
+        },
+        {
+          "id": "entity.ict_service_contract",
+          "kind": "external",
+          "description": "Executed provider contract and supporting schedules for the service and applicable DORA clauses."
+        }
+      ],
+      "limitations": [
+        "Gavio cannot establish that a provider contract contains required terms or that a provider performed them.",
+        "Observed routing or runtime behavior does not prove contractual service levels, audit rights, incident assistance, or exit rights."
+      ],
+      "externalEvidenceRequired": [
+        "Executed contracts and service schedules",
+        "Contract clause review and approval records",
+        "Provider assurance and service-level evidence"
+      ]
+    },
+    {
+      "id": "GDPR-5",
+      "framework": "GDPR",
+      "legalReference": {
+        "instrument": "Regulation (EU) 2016/679",
+        "article": "5",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng"
+      },
+      "applicability": "GDPR Article 5 applies to personal-data processing within the GDPR's territorial and material scope. Controllers are accountable for the principles in their processing context.",
+      "controlDescription": "Apply and demonstrate the principles of lawfulness, fairness, transparency, purpose limitation, minimization, accuracy, storage limitation, integrity and confidentiality, and accountability.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.pii_guard.configuration",
+          "kind": "gavio",
+          "description": "Configured PII detection and redaction policy can document a technical minimization measure on covered request paths."
+        },
+        {
+          "id": "gavio.audit.metadata",
+          "kind": "gavio",
+          "description": "Metadata-only audit records can document selected runtime and policy outcomes."
+        }
+      ],
+      "limitations": [
+        "PII detection and audit records do not establish lawful basis, fairness, transparency, purpose compatibility, accuracy, or a valid retention period.",
+        "Coverage depends on detector configuration and whether all relevant processing passes through the instrumented path."
+      ],
+      "externalEvidenceRequired": [
+        "Controller processing-purpose and lawful-basis records",
+        "Notices, data-quality processes, and retention schedules",
+        "Accountability review and data-subject rights procedures"
+      ]
+    },
+    {
+      "id": "GDPR-25",
+      "framework": "GDPR",
+      "legalReference": {
+        "instrument": "Regulation (EU) 2016/679",
+        "article": "25",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng"
+      },
+      "applicability": "GDPR Article 25 applies to controllers, taking account of the state of the art, implementation cost, processing context and risks to data subjects.",
+      "controlDescription": "Choose and operate appropriate technical and organisational measures that implement data-protection principles by design and apply data protection by default.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.pii_guard.configuration",
+          "kind": "gavio",
+          "description": "PII scanner and redaction configuration can evidence one privacy-by-design measure when enabled and tested."
+        },
+        {
+          "id": "gavio.residency_policy",
+          "kind": "gavio",
+          "description": "Request-level residency constraints and observed routing evidence can document configured location controls."
+        }
+      ],
+      "limitations": [
+        "Gavio settings do not assess whether measures are appropriate for the controller's specific processing and risk.",
+        "A configured guard does not show that defaults, collection, access, retention, or all processing components meet Article 25."
+      ],
+      "externalEvidenceRequired": [
+        "Controller design decisions and risk assessment",
+        "Default settings and end-to-end data-flow review",
+        "Testing and approval records for the deployed configuration"
+      ]
+    },
+    {
+      "id": "GDPR-30",
+      "framework": "GDPR",
+      "legalReference": {
+        "instrument": "Regulation (EU) 2016/679",
+        "article": "30",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng"
+      },
+      "applicability": "GDPR Article 30 requires controllers and, in applicable cases, processors to maintain records of processing activities, subject to the Article's terms and exceptions.",
+      "controlDescription": "Maintain a record containing the controller or processor details and the prescribed purposes, data-subject and data categories, recipients, transfers, erasure periods, and security measures as applicable.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.audit.records",
+          "kind": "gavio",
+          "description": "Audit records and runtime events can supply selected technical facts about instrumented AI request paths."
+        },
+        {
+          "id": "entity.record_of_processing_activities",
+          "kind": "external",
+          "description": "The controller's or processor's maintained record of processing activities."
+        }
+      ],
+      "limitations": [
+        "Gavio audit records are not a complete Article 30 record and do not contain all required organisational and processing details.",
+        "The catalogue does not determine whether an Article 30 exception applies."
+      ],
+      "externalEvidenceRequired": [
+        "Maintained controller or processor record of processing activities",
+        "Purpose, recipient, transfer, retention, and responsibility details",
+        "Review of any claimed statutory exception"
+      ]
+    },
+    {
+      "id": "GDPR-32",
+      "framework": "GDPR",
+      "legalReference": {
+        "instrument": "Regulation (EU) 2016/679",
+        "article": "32",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng"
+      },
+      "applicability": "GDPR Article 32 applies to controllers and processors, based on the state of the art, implementation cost, processing context and risks to individuals.",
+      "controlDescription": "Implement security measures appropriate to risk, which may include pseudonymisation or encryption, ongoing confidentiality, integrity, availability and resilience, restoration, and regular effectiveness testing.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.pii_guard.configuration",
+          "kind": "gavio",
+          "description": "Configured redaction or tokenization can evidence a selected confidentiality measure on covered data paths."
+        },
+        {
+          "id": "gavio.audit_chain",
+          "kind": "gavio",
+          "description": "Hash-chained audit evidence can help identify edits to recorded metadata."
+        },
+        {
+          "id": "gavio.trust_bundle.verification",
+          "kind": "gavio",
+          "description": "Trust Bundle verification checks integrity of the included evidence package."
+        }
+      ],
+      "limitations": [
+        "A digest detects changes to included data but does not provide signer identity, access control, encryption, or proof of operational security.",
+        "These artifacts do not establish system availability, resilience, restore capability, or regular testing of all measures."
+      ],
+      "externalEvidenceRequired": [
+        "Risk-based security assessment and control testing",
+        "Availability, continuity, backup and restoration test evidence",
+        "Access, key-management, incident and organisational security records"
+      ]
+    },
+    {
+      "id": "EU_AI_ACT-12",
+      "framework": "EU_AI_ACT",
+      "legalReference": {
+        "instrument": "Regulation (EU) 2024/1689",
+        "article": "12",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng"
+      },
+      "applicability": "Article 12 applies to high-risk AI systems. For systems in Annex III, point 1(a), concerning remote biometric identification, Article 12(3) specifies additional minimum log information.",
+      "controlDescription": "Design high-risk AI systems to support automatic event recording over their lifetime, with logging capability appropriate to the system and applicable use case.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.audit_chain",
+          "kind": "gavio",
+          "description": "Configured audit records can provide hash-chained metadata for selected Gavio-mediated calls."
+        },
+        {
+          "id": "gavio.runtime_events",
+          "kind": "gavio",
+          "description": "Runtime event exports can record selected operational events without prompt or response content in metadata-only mode."
+        }
+      ],
+      "limitations": [
+        "Gavio events cover only instrumented runtime paths and do not establish complete lifetime logging for a high-risk AI system.",
+        "Generic Gavio logs do not establish the additional Article 12 details required for the specified biometric identification use case."
+      ],
+      "externalEvidenceRequired": [
+        "System classification and Article 12 applicability assessment",
+        "System-wide logging design, coverage and retention tests",
+        "Applicable Annex III use-case logging evidence"
+      ]
+    },
+    {
+      "id": "EU_AI_ACT-13",
+      "framework": "EU_AI_ACT",
+      "legalReference": {
+        "instrument": "Regulation (EU) 2024/1689",
+        "article": "13",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng"
+      },
+      "applicability": "Article 13 applies to providers of high-risk AI systems and addresses information and instructions supplied to deployers so they can interpret and use the system appropriately.",
+      "controlDescription": "Provide high-risk AI systems with transparency and instructions for use that describe relevant capabilities, limitations, intended purpose, performance, and available logging mechanisms.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.docs.release_artifacts",
+          "kind": "gavio",
+          "description": "Gavio documentation and release artifacts can describe Gavio runtime capabilities and configuration boundaries."
+        },
+        {
+          "id": "gavio.runtime_events",
+          "kind": "gavio",
+          "description": "Configured runtime event export can evidence an available operational logging mechanism."
+        }
+      ],
+      "limitations": [
+        "Gavio documentation is not the provider's system-specific instructions for use and does not describe another AI system's performance or limitations.",
+        "Presence of runtime events does not show that deployers received or understood required information."
+      ],
+      "externalEvidenceRequired": [
+        "Provider instructions for the specific high-risk system",
+        "System-specific capabilities, limitations and performance information",
+        "Distribution and deployer communication records"
+      ]
+    },
+    {
+      "id": "NIS2-21",
+      "framework": "NIS2",
+      "legalReference": {
+        "instrument": "Directive (EU) 2022/2555",
+        "article": "21",
+        "sourceUrl": "https://eur-lex.europa.eu/eli/dir/2022/2555/oj/eng"
+      },
+      "applicability": "Article 21 applies to essential and important entities in scope, as implemented by the relevant Member State and subject to applicable national requirements.",
+      "controlDescription": "Adopt proportionate, risk-based and all-hazards cybersecurity measures covering the management areas listed in Article 21, including incident handling, continuity, supply-chain security, secure development, effectiveness, training, cryptography and access control.",
+      "evidenceArtifacts": [
+        {
+          "id": "gavio.audit_chain",
+          "kind": "gavio",
+          "description": "Configured hash-chained audit events can support evidence for selected instrumented runtime controls."
+        },
+        {
+          "id": "gavio.pii_guard.configuration",
+          "kind": "gavio",
+          "description": "Configured privacy controls can support a limited part of secure processing evidence."
+        },
+        {
+          "id": "gavio.residency_evidence_report",
+          "kind": "gavio",
+          "description": "Period-bounded provider-region evidence can support a selected supply-chain or data-location review."
+        }
+      ],
+      "limitations": [
+        "These runtime artifacts cover only selected technical measures and do not show that an entity has implemented the Article 21 management system.",
+        "The catalogue does not assess national transposition, proportionality, entity risk, or the effectiveness of the full control set."
+      ],
+      "externalEvidenceRequired": [
+        "National scope and transposition assessment",
+        "Entity-wide risk, incident, continuity and supply-chain policies",
+        "Secure development, access, training, cryptography and effectiveness assessment records"
+      ]
+    }
+  ],
+  "integrity": {
+    "algorithm": "sha256",
+    "value": "98b4e2aed3b3a0a570a64d184e6c240eecd9d2b10f0116aeb01fdd988254caa9"
+  }
+}

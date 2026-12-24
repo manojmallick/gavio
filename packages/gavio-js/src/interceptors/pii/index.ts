@@ -5,6 +5,17 @@ export type { PiiGuardOptions } from './guard.js'
 export { McpGovernanceInterceptor, evaluateMcpCall } from './mcp-governance.js'
 export type { McpCallEvaluation, McpGovernanceOptions } from './mcp-governance.js'
 export { ScanContext } from './context.js'
+export {
+  COMPLIANCE_CATALOGUE_SCHEMA_VERSION,
+  complianceCatalogueDigest,
+  verifyComplianceCatalogue,
+} from './compliance-catalogue.js'
+export type {
+  ComplianceCatalogue,
+  ComplianceControlMapping,
+  ComplianceEvidenceArtifact,
+  ComplianceLegalReference,
+} from './compliance-catalogue.js'
 export { ScannerRegistry, scannerTier } from './scanner.js'
 export type { PiiScanner } from './scanner.js'
 export { makeMatch, matchLength } from './match.js'

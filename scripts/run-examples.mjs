@@ -178,9 +178,8 @@ function stage(workDir, sdk, relPath) {
       recursive: true,
       filter: (src) => !/(^|\/)(node_modules|target|__pycache__)(\/|$)/.test(src),
     })
-    // `apps/` (example 24 starts the control plane) and `policy-packs/` (the SDKs
-    // look the catalog up from the working directory upwards) live at the repo root.
-    for (const shared of ['apps', 'policy-packs']) {
+    // Shared fixtures/catalogue data and the control-plane app stay beside each staged example.
+    for (const shared of ['apps', 'policy-packs', 'test-vectors']) {
       const link = join(root, shared)
       if (!existsSync(link)) symlinkSync(join(repoRoot, shared), link)
     }
