@@ -23,6 +23,20 @@ export type {
   ComplianceEvidenceArtifact,
   ComplianceLegalReference,
 } from './compliance-catalogue.js'
+export {
+  COMPLIANCE_GAP_REPORT_NOTICE,
+  COMPLIANCE_GAP_REPORT_SCHEMA_VERSION,
+  buildComplianceGapReport,
+  complianceGapReportDigest,
+  verifyComplianceGapReport,
+} from './compliance-gap-report.js'
+export type {
+  ComplianceArticleGap,
+  ComplianceArticleGapReport,
+  ComplianceGapArtifactStatus,
+  ComplianceGapEvidenceArtifact,
+  ComplianceGapReport,
+} from './compliance-gap-report.js'
 export { ScannerRegistry, scannerTier } from './scanner.js'
 export type { PiiScanner } from './scanner.js'
 export { makeMatch, matchLength } from './match.js'

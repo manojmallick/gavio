@@ -13,6 +13,13 @@ from .compliance_catalogue import (
     verify_compliance_catalogue,
     verify_compliance_evidence_export,
 )
+from .compliance_gap_report import (
+    COMPLIANCE_GAP_REPORT_NOTICE,
+    COMPLIANCE_GAP_REPORT_SCHEMA_VERSION,
+    build_compliance_gap_report,
+    compliance_gap_report_digest,
+    verify_compliance_gap_report,
+)
 from .context import ScanContext
 from .guard import PiiGuard
 from .match import PiiMatch
@@ -73,6 +80,11 @@ __all__ = [
     "compliance_evidence_export_digest",
     "verify_compliance_evidence_export",
     "verify_compliance_catalogue",
+    "COMPLIANCE_GAP_REPORT_NOTICE",
+    "COMPLIANCE_GAP_REPORT_SCHEMA_VERSION",
+    "build_compliance_gap_report",
+    "compliance_gap_report_digest",
+    "verify_compliance_gap_report",
     "PolicyAction",
     "PolicyDetector",
     "PolicyPack",
