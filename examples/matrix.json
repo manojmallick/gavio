@@ -284,6 +284,14 @@
       "python": { "path": "examples/python/36-compliance-gap-report" },
       "javascript": { "path": "examples/javascript/36-compliance-gap-report" },
       "java": { "path": "examples/java/36-compliance-gap-report" }
+    },
+    {
+      "id": "37",
+      "title": "DORA Provider Register",
+      "needsKey": "no",
+      "python": { "path": "examples/python/37-dora-provider-register" },
+      "javascript": { "path": "examples/javascript/37-dora-provider-register" },
+      "java": { "path": "examples/java/37-dora-provider-register" }
     }
   ]
 }

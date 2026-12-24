@@ -13,6 +13,7 @@ Source: [`packages/gavio-js`](../../packages/gavio-js/).
 - [Ecosystem Integrations](#ecosystem-integrations)
 - [Platform Runtime Profile](#platform-runtime-profile)
 - [Production Trust Package](#production-trust-package)
+- [DORA Provider Register](#dora-provider-register)
 - [Prompt Registry + Evals](#prompt-registry--evals)
 - [Platform Workflow Release](#platform-workflow-release)
 - [Testing](#testing)
@@ -539,6 +540,42 @@ console.log(verifyProductionTrustBundle(bundle).valid)
 
 See [Production Trust Package](../trust-package.md) for the bundle schema,
 threat model, privacy boundary, and cross-SDK examples.
+
+## DORA Provider Register
+
+`gavio/interceptors/pii` exposes `buildDoraProviderRegister` and
+`buildDoraProviderRegisterExport` with matching verification and digest functions.
+The export uses only provider keys found in the supplied Inspector `provider.call.start`
+events and maps operator-supplied metadata to B_05.01 columns.
+
+```ts
+import {
+  buildDoraProviderRegister,
+  buildDoraProviderRegisterExport,
+  verifyDoraProviderRegisterExport,
+} from 'gavio/interceptors/pii'
+
+const register = buildDoraProviderRegister([{
+  providerKey: 'examplecloud',
+  identificationCode: 'DE-EXAMPLE-001',
+  identificationCodeType: 'EUID',
+  legalName: 'Example Cloud GmbH',
+  latinName: 'Example Cloud GmbH',
+  personType: 'legal_person',
+  headquartersCountry: 'DE',
+  annualExpense: 120000,
+  currency: 'EUR',
+}])
+const exportValue = buildDoraProviderRegisterExport({
+  generatedAt: '2026-12-24T20:00:00Z',
+  providerRegister: register,
+  events: runtimeEvents,
+})
+if (!verifyDoraProviderRegisterExport(exportValue)) throw new Error('invalid export')
+```
+
+`runtimeEvents` is an array of Gavio Inspector event objects. See the [DORA Provider
+Register guide](../dora-provider-register.md) for the B_05.01 mapping and limits.
 
 ## Prompt Registry + Evals
 

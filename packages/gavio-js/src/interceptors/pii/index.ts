@@ -37,6 +37,24 @@ export type {
   ComplianceGapEvidenceArtifact,
   ComplianceGapReport,
 } from './compliance-gap-report.js'
+export {
+  DORA_PROVIDER_REGISTER_EXPORT_SCHEMA_VERSION,
+  DORA_PROVIDER_REGISTER_NOTICE,
+  DORA_PROVIDER_REGISTER_SCHEMA_VERSION,
+  buildDoraProviderRegister,
+  buildDoraProviderRegisterExport,
+  doraProviderRegisterDigest,
+  doraProviderRegisterExportDigest,
+  verifyDoraProviderRegister,
+  verifyDoraProviderRegisterExport,
+} from './dora-provider-register.js'
+export type {
+  DoraB05ProviderRow,
+  DoraProviderCallRouteEvidence,
+  DoraProviderRecord,
+  DoraProviderRegister,
+  DoraProviderRegisterExport,
+} from './dora-provider-register.js'
 export { ScannerRegistry, scannerTier } from './scanner.js'
 export type { PiiScanner } from './scanner.js'
 export { makeMatch, matchLength } from './match.js'

@@ -15,6 +15,7 @@ pull only what you need.
 - [Ecosystem Integrations](#ecosystem-integrations)
 - [Platform Runtime Profile](#platform-runtime-profile)
 - [Production Trust Package](#production-trust-package)
+- [DORA Provider Register](#dora-provider-register)
 - [Prompt Registry + Evals](#prompt-registry--evals)
 - [Platform Workflow Release](#platform-workflow-release)
 - [Testing](#testing)
@@ -564,6 +565,34 @@ ProductionTrustVerification result = ProductionTrust.verify(bundle);
 
 See [Production Trust Package](../trust-package.md) for the bundle schema,
 threat model, privacy boundary, and cross-SDK examples.
+
+## DORA Provider Register
+
+`io.gavio.interceptors.pii.policy.DoraProviderRegister` provides static build,
+verify, and digest methods for the source register and B_05.01 export. The export
+uses only provider keys found in the supplied Inspector `provider.call.start`
+events and maps operator-supplied metadata to B_05.01 columns.
+
+```java
+import io.gavio.interceptors.pii.policy.DoraProviderRegister;
+
+Map<String, Object> register = DoraProviderRegister.build(List.of(Map.of(
+    "providerKey", "examplecloud",
+    "identificationCode", "DE-EXAMPLE-001",
+    "identificationCodeType", "EUID",
+    "legalName", "Example Cloud GmbH",
+    "latinName", "Example Cloud GmbH",
+    "personType", "legal_person",
+    "headquartersCountry", "DE",
+    "annualExpense", 120000,
+    "currency", "EUR")));
+Map<String, Object> export = DoraProviderRegister.buildExport(
+    "2026-12-24T20:00:00Z", register, runtimeEvents);
+if (!DoraProviderRegister.verifyExport(export)) throw new IllegalStateException("invalid export");
+```
+
+`runtimeEvents` is a list of Gavio Inspector event maps. See the [DORA Provider
+Register guide](../dora-provider-register.md) for the B_05.01 mapping and limits.
 
 ## Prompt Registry + Evals
 

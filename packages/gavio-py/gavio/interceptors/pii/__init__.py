@@ -21,6 +21,17 @@ from .compliance_gap_report import (
     verify_compliance_gap_report,
 )
 from .context import ScanContext
+from .dora_provider_register import (
+    DORA_PROVIDER_REGISTER_EXPORT_SCHEMA_VERSION,
+    DORA_PROVIDER_REGISTER_NOTICE,
+    DORA_PROVIDER_REGISTER_SCHEMA_VERSION,
+    build_dora_provider_register,
+    build_dora_provider_register_export,
+    dora_provider_register_digest,
+    dora_provider_register_export_digest,
+    verify_dora_provider_register,
+    verify_dora_provider_register_export,
+)
 from .guard import PiiGuard
 from .match import PiiMatch
 from .mcp_governance import McpGovernanceInterceptor, evaluate_mcp_call
@@ -85,6 +96,15 @@ __all__ = [
     "build_compliance_gap_report",
     "compliance_gap_report_digest",
     "verify_compliance_gap_report",
+    "DORA_PROVIDER_REGISTER_EXPORT_SCHEMA_VERSION",
+    "DORA_PROVIDER_REGISTER_NOTICE",
+    "DORA_PROVIDER_REGISTER_SCHEMA_VERSION",
+    "build_dora_provider_register",
+    "build_dora_provider_register_export",
+    "dora_provider_register_digest",
+    "dora_provider_register_export_digest",
+    "verify_dora_provider_register",
+    "verify_dora_provider_register_export",
     "PolicyAction",
     "PolicyDetector",
     "PolicyPack",

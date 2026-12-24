@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/DoraProviderRegisterExport.v1.json",
+  "title": "DORA Provider Register Export",
+  "description": "Observed-provider input rows for DORA template B_05.01 plus per-call Gavio route evidence. This is not a complete register of information.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "schemaVersion", "assuranceNotice", "generatedAt", "templateCode", "providerRegisterDigest", "providers", "doraRows", "routeEvidence", "integrity"],
+  "properties": {
+    "$schema": { "const": "https://gavio.io/schema/DoraProviderRegisterExport.v1.json" },
+    "schemaVersion": { "const": "1.0.0" },
+    "assuranceNotice": { "const": "Provider details are operator-supplied and route evidence covers only the supplied Gavio runtime events. This B_05.01 input is not a complete DORA register of information, legal advice, or a compliance determination." },
+    "generatedAt": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "templateCode": { "const": "B_05.01" },
+    "providerRegisterDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "providers": { "type": "array", "items": { "$ref": "https://gavio.io/schema/DoraProviderRegister.v1.json#/$defs/provider" } },
+    "doraRows": { "type": "array", "items": { "$ref": "#/$defs/doraRow" } },
+    "routeEvidence": { "type": "array", "items": { "$ref": "#/$defs/routeEvidence" } },
+    "integrity": { "$ref": "https://gavio.io/schema/DoraProviderRegister.v1.json#/$defs/integrity" }
+  },
+  "$defs": {
+    "doraRow": {
+      "type": "object", "additionalProperties": false,
+      "required": ["B_05.01.0010", "B_05.01.0020", "B_05.01.0050", "B_05.01.0060", "B_05.01.0070", "B_05.01.0080", "B_05.01.0090", "B_05.01.0100"],
+      "properties": {
+        "B_05.01.0010": { "type": "string", "minLength": 1 },
+        "B_05.01.0020": { "type": "string", "enum": ["LEI", "EUID", "CRN", "VAT", "PNR", "NIN"] },
+        "B_05.01.0030": { "type": "string", "minLength": 1 },
+        "B_05.01.0040": { "type": "string", "enum": ["LEI", "EUID", "CRN", "VAT", "PNR", "NIN"] },
+        "B_05.01.0050": { "type": "string", "minLength": 1 },
+        "B_05.01.0060": { "type": "string", "minLength": 1 },
+        "B_05.01.0070": { "type": "string", "enum": ["Legal person, excluding individuals acting in business capacity", "Individual acting in a business capacity"] },
+        "B_05.01.0080": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "B_05.01.0090": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "B_05.01.0100": { "type": "number", "minimum": 0 },
+        "B_05.01.0110": { "type": "string", "minLength": 1 },
+        "B_05.01.0120": { "type": "string", "enum": ["LEI", "EUID", "CRN", "VAT", "PNR", "NIN"] }
+      },
+      "allOf": [
+        { "if": { "required": ["B_05.01.0030"] }, "then": { "required": ["B_05.01.0040"] } },
+        { "if": { "required": ["B_05.01.0040"] }, "then": { "required": ["B_05.01.0030"] } },
+        { "if": { "required": ["B_05.01.0110"] }, "then": { "required": ["B_05.01.0120"] } },
+        { "if": { "required": ["B_05.01.0120"] }, "then": { "required": ["B_05.01.0110"] } }
+      ]
+    },
+    "routeEvidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["eventId", "traceId", "providerKey", "model", "attempt"],
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1 },
+        "traceId": { "type": "string", "minLength": 1 },
+        "providerKey": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "model": { "type": "string", "minLength": 1 },
+        "attempt": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

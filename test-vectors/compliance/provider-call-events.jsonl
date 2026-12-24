@@ -1,0 +1,6 @@
+{"schemaVersion": "1.0", "eventId": "event-trace-001", "traceId": "trace-001", "type": "trace.start", "tNs": 0, "seq": 0, "data": {"provider": "orionai", "model": "initial-model", "messages": [{"role": "user", "content": "private prompt content"}]}}
+{"schemaVersion": "1.0", "eventId": "event-call-001", "traceId": "trace-001", "type": "provider.call.start", "tNs": 100, "seq": 1, "data": {"provider": "orionai", "model": "orion-model-v1", "attempt": 1}}
+{"schemaVersion": "1.0", "eventId": "event-call-002", "traceId": "trace-001", "type": "provider.call.start", "tNs": 200, "seq": 2, "data": {"provider": "northstarcloud", "model": "northstar-final-model", "attempt": 2}}
+{"schemaVersion": "1.0", "eventId": "event-trace-002", "traceId": "trace-002", "type": "trace.start", "tNs": 0, "seq": 0, "data": {"provider": "northstarcloud", "model": "initial-model"}}
+{"schemaVersion": "1.0", "eventId": "event-call-003", "traceId": "trace-002", "type": "provider.call.start", "tNs": 140, "seq": 1, "data": {"provider": "northstarcloud", "model": "northstar-code-large", "attempt": 1}}
+{"schemaVersion": "1.0", "eventId": "event-stream-001", "traceId": "trace-001", "type": "stream.chunk", "tNs": 300, "seq": 3, "data": {"content": "private prompt content"}}

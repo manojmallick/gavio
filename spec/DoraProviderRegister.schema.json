@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/DoraProviderRegister.v1.json",
+  "title": "DORA Provider Register",
+  "description": "Operator-supplied provider metadata used to create a B_05.01 input. Digests provide tamper evidence and are not signatures.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "schemaVersion", "providers", "integrity"],
+  "properties": {
+    "$schema": { "const": "https://gavio.io/schema/DoraProviderRegister.v1.json" },
+    "schemaVersion": { "const": "1.0.0" },
+    "providers": { "type": "array", "items": { "$ref": "#/$defs/provider" } },
+    "integrity": { "$ref": "#/$defs/integrity" }
+  },
+  "$defs": {
+    "identityCodeType": { "type": "string", "enum": ["LEI", "EUID", "CRN", "VAT", "PNR", "NIN"] },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["providerKey", "identificationCode", "identificationCodeType", "legalName", "latinName", "personType", "headquartersCountry", "annualExpense", "currency"],
+      "properties": {
+        "providerKey": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "identificationCode": { "type": "string", "minLength": 1 },
+        "identificationCodeType": { "$ref": "#/$defs/identityCodeType" },
+        "additionalIdentificationCode": { "type": "string", "minLength": 1 },
+        "additionalIdentificationCodeType": { "$ref": "#/$defs/identityCodeType" },
+        "legalName": { "type": "string", "minLength": 1 },
+        "latinName": { "type": "string", "minLength": 1 },
+        "personType": { "type": "string", "enum": ["legal_person", "individual_business"] },
+        "headquartersCountry": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "annualExpense": { "type": "number", "minimum": 0 },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "ultimateParentIdentificationCode": { "type": "string", "minLength": 1 },
+        "ultimateParentIdentificationCodeType": { "$ref": "#/$defs/identityCodeType" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "personType": { "const": "legal_person" } }, "required": ["personType"] },
+          "then": {
+            "properties": {
+              "identificationCodeType": { "enum": ["LEI", "EUID"] },
+              "additionalIdentificationCodeType": { "enum": ["LEI", "EUID"] }
+            }
+          }
+        },
+        { "if": { "required": ["additionalIdentificationCode"] }, "then": { "required": ["additionalIdentificationCodeType"] } },
+        { "if": { "required": ["additionalIdentificationCodeType"] }, "then": { "required": ["additionalIdentificationCode"] } },
+        { "if": { "required": ["ultimateParentIdentificationCode"] }, "then": { "required": ["ultimateParentIdentificationCodeType"] } },
+        { "if": { "required": ["ultimateParentIdentificationCodeType"] }, "then": { "required": ["ultimateParentIdentificationCode"] } }
+      ]
+    },
+    "integrity": {
+      "type": "object", "additionalProperties": false, "required": ["algorithm", "value"],
+      "properties": { "algorithm": { "const": "sha256" }, "value": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+    }
+  }
+}

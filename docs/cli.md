@@ -15,7 +15,7 @@ gavio --help
 | [`gavio policy`](#gavio-policy) | List, verify and sign Policy Packs |
 | [`gavio eval run`](#gavio-eval-run) | Run a prompt eval suite as a CI gate |
 | [`gavio workflow release`](#gavio-workflow-release) | Build a platform workflow release artifact |
-| [`gavio compliance export`, `gaps`, and `verify`](#gavio-compliance-export-gaps-and-verify) | Build and verify compliance evidence exports and per-article gap reports |
+| [`gavio compliance export`, `gaps`, `providers`, and `verify`](#gavio-compliance-export-gaps-and-verify) | Build and verify compliance evidence exports, gap reports, and observed DORA provider rows |
 
 The Java and JavaScript SDKs have no `gavio` command; the files these commands read and write are the same across SDKs.
 
@@ -230,6 +230,14 @@ gavio compliance gaps \
   --output compliance-gaps.json --pretty
 
 gavio compliance verify compliance-gaps.json
+
+gavio compliance providers \
+  --register test-vectors/compliance/provider-register.json \
+  --events test-vectors/compliance/provider-call-events.jsonl \
+  --output dora-provider-register.json --pretty
+
+gavio compliance verify dora-provider-register.json
+gavio compliance verify test-vectors/compliance/provider-register.json
 ```
 
 `--framework` accepts `DORA`, `GDPR`, `EU_AI_ACT`, or `NIS2`. The exact UTC start and end
@@ -241,5 +249,11 @@ returns `1` for invalid nested evidence, a mismatched period or framework subset
 digest. See [Compliance Evidence Export](compliance-evidence-export.md) for its assurance
 boundary and SDK APIs. `gavio compliance gaps` takes a verified catalogue and Platform
 Runtime Profile and writes per-article evidence gaps without an aggregate score. The
-`verify` command accepts either document. See [Compliance Gap Report](compliance-gap-report.md)
-for status handling and the assurance boundary.
+`verify` accepts those documents, plus a source DORA provider register and its B_05.01
+export. `gavio compliance providers` checks the source register, reads Gavio Inspector event
+JSONL, and emits B_05.01 rows only for provider keys observed in `provider.call.start` events.
+It preserves each event's ID, trace ID, final model, provider key, and attempt. Malformed event
+envelopes, unknown provider keys, duplicate identities, duplicate event IDs, duplicate trace
+attempts, and tampering are rejected. `--output` cannot overwrite either input. See
+[DORA Provider Register](dora-provider-register.md) for field mapping and scope, and
+[Compliance Gap Report](compliance-gap-report.md) for status handling and its assurance boundary.
