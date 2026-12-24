@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto'
+import { canonicalJson } from '../../canonical-json.js'
+import { verifyProductionTrustBundle } from '../../trust.js'
+import type { ProductionTrustBundle } from '../../trust.js'
 
 export const COMPLIANCE_CATALOGUE_SCHEMA_VERSION = '1.0.0' as const
+export const COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION = '1.0.0' as const
+export const COMPLIANCE_EVIDENCE_EXPORT_NOTICE =
+  'Evidence index only; not legal advice or a compliance determination.' as const
+
+export type ComplianceFramework = 'DORA' | 'GDPR' | 'EU_AI_ACT' | 'NIS2'
 
 export interface ComplianceLegalReference {
   instrument: string
@@ -33,6 +41,20 @@ export interface ComplianceCatalogue {
   title: string
   description: string
   applicabilityNotice: string
+  controls: ComplianceControlMapping[]
+  integrity: { algorithm: 'sha256'; value: string | null }
+}
+
+export interface ComplianceEvidenceExport {
+  $schema: 'https://gavio.io/schema/ComplianceEvidenceExport.v1.json'
+  schemaVersion: typeof COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION
+  assuranceNotice: typeof COMPLIANCE_EVIDENCE_EXPORT_NOTICE
+  framework: ComplianceFramework
+  periodStart: string
+  periodEnd: string
+  generatedAt: string
+  catalogue: ComplianceCatalogue
+  sourceTrustBundle: ProductionTrustBundle
   controls: ComplianceControlMapping[]
   integrity: { algorithm: 'sha256'; value: string | null }
 }
@@ -73,6 +95,11 @@ const controlKeys = [
   'id', 'framework', 'legalReference', 'applicability', 'controlDescription',
   'evidenceArtifacts', 'limitations', 'externalEvidenceRequired',
 ]
+const exportRootKeys = [
+  '$schema', 'schemaVersion', 'assuranceNotice', 'framework', 'periodStart', 'periodEnd',
+  'generatedAt', 'catalogue', 'sourceTrustBundle', 'controls', 'integrity',
+]
+const frameworkNames = new Set<ComplianceFramework>(['DORA', 'GDPR', 'EU_AI_ACT', 'NIS2'])
 
 /** Return the lowercase SHA-256 digest with integrity.value set to JSON null. */
 export function complianceCatalogueDigest(catalogue: unknown): string {
@@ -91,6 +118,145 @@ export function verifyComplianceCatalogue(catalogue: unknown): boolean {
   } catch {
     return false
   }
+}
+
+/** Build a digest-protected evidence index from verified catalogue and Trust Bundle inputs. */
+export function buildComplianceEvidenceExport(options: {
+  framework: ComplianceFramework
+  periodStart: string
+  periodEnd: string
+  generatedAt: string
+  catalogue: ComplianceCatalogue
+  sourceTrustBundle: ProductionTrustBundle
+}): ComplianceEvidenceExport {
+  if (
+    typeof options.framework !== 'string' ||
+    !frameworkNames.has(options.framework as ComplianceFramework)
+  ) throw new TypeError('unsupported compliance framework')
+  if (!verifyComplianceCatalogue(options.catalogue)) {
+    throw new TypeError('compliance catalogue failed verification')
+  }
+  const trustVerification = verifyProductionTrustBundle(options.sourceTrustBundle)
+  if (!trustVerification.valid) {
+    throw new TypeError(`source Trust Bundle failed verification: ${trustVerification.errors.join('; ')}`)
+  }
+  if (!validUtcTimestamp(options.generatedAt)) {
+    throw new TypeError('generatedAt must be an ISO 8601 UTC timestamp ending in Z')
+  }
+  const residencyPeriod = getResidencyPeriod(options.sourceTrustBundle)
+  if (
+    residencyPeriod.periodStart !== options.periodStart ||
+    residencyPeriod.periodEnd !== options.periodEnd ||
+    !validUtcTimestamp(options.periodStart) || !validUtcTimestamp(options.periodEnd) ||
+    Date.parse(options.periodStart) >= Date.parse(options.periodEnd)
+  ) {
+    throw new TypeError('requested period must exactly match source Trust Bundle residencyPeriod')
+  }
+  const catalogue = jsonCopy(options.catalogue) as ComplianceCatalogue
+  const sourceTrustBundle = jsonCopy(options.sourceTrustBundle) as ProductionTrustBundle
+  const controls = jsonCopy(
+    catalogue.controls.filter((control) => control.framework === options.framework),
+  ) as ComplianceControlMapping[]
+  if (controls.length === 0) throw new TypeError(`catalogue has no controls for framework: ${options.framework}`)
+
+  const result: ComplianceEvidenceExport = {
+    $schema: 'https://gavio.io/schema/ComplianceEvidenceExport.v1.json',
+    schemaVersion: COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION,
+    assuranceNotice: COMPLIANCE_EVIDENCE_EXPORT_NOTICE,
+    framework: options.framework,
+    periodStart: options.periodStart,
+    periodEnd: options.periodEnd,
+    generatedAt: options.generatedAt,
+    catalogue,
+    sourceTrustBundle,
+    controls,
+    integrity: { algorithm: 'sha256', value: null },
+  }
+  result.integrity.value = complianceEvidenceExportDigest(result)
+  return result
+}
+
+/** Verify the export envelope, exact catalogue subset, source Trust Bundle and digest. */
+export function verifyComplianceEvidenceExport(value: unknown): value is ComplianceEvidenceExport {
+  if (!validEvidenceExportShape(value)) return false
+  try {
+    const exportValue = value as ComplianceEvidenceExport
+    if (!verifyComplianceCatalogue(exportValue.catalogue)) return false
+    if (!verifyProductionTrustBundle(exportValue.sourceTrustBundle).valid) return false
+    const period = getResidencyPeriod(exportValue.sourceTrustBundle)
+    if (
+      period.periodStart !== exportValue.periodStart ||
+      period.periodEnd !== exportValue.periodEnd ||
+      Date.parse(exportValue.periodStart) >= Date.parse(exportValue.periodEnd)
+    ) return false
+    const expected = exportValue.catalogue.controls.filter(
+      (control) => control.framework === exportValue.framework,
+    )
+    if (expected.length === 0 || !jsonEqual(exportValue.controls, expected)) return false
+    return complianceEvidenceExportDigest(exportValue) === exportValue.integrity.value
+  } catch {
+    return false
+  }
+}
+
+/** Return the export digest with integrity.value replaced by JSON null. */
+export function complianceEvidenceExportDigest(exportValue: unknown): string {
+  if (!validEvidenceExportShape(exportValue, true)) {
+    throw new TypeError('invalid compliance evidence export structure')
+  }
+  const payload = jsonCopy(exportValue) as ComplianceEvidenceExport
+  payload.integrity.value = null
+  return createHash('sha256').update(canonicalJson(payload), 'utf8').digest('hex')
+}
+
+function validEvidenceExportShape(
+  value: unknown,
+  allowEmptyDigest = false,
+): value is ComplianceEvidenceExport {
+  if (!isRecord(value) || !hasExactKeys(value, exportRootKeys)) return false
+  if (
+    value.$schema !== 'https://gavio.io/schema/ComplianceEvidenceExport.v1.json' ||
+    value.schemaVersion !== COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION ||
+    value.assuranceNotice !== COMPLIANCE_EVIDENCE_EXPORT_NOTICE ||
+    typeof value.framework !== 'string' || !frameworkNames.has(value.framework as ComplianceFramework) ||
+    !validUtcTimestamp(value.periodStart) || !validUtcTimestamp(value.periodEnd) ||
+    Date.parse(value.periodStart) >= Date.parse(value.periodEnd) ||
+    !validUtcTimestamp(value.generatedAt) || !isRecord(value.catalogue) ||
+    !isRecord(value.sourceTrustBundle) || !Array.isArray(value.controls) || value.controls.length === 0
+  ) return false
+  if (!isRecord(value.integrity) || !hasExactKeys(value.integrity, ['algorithm', 'value'])) return false
+  return value.integrity.algorithm === 'sha256' && (
+    value.integrity.value === null
+      ? allowEmptyDigest
+      : typeof value.integrity.value === 'string' && /^[0-9a-f]{64}$/.test(value.integrity.value)
+  )
+}
+
+function getResidencyPeriod(bundle: ProductionTrustBundle): { periodStart: string; periodEnd: string } {
+  const evidence = bundle.evidence as unknown as Record<string, unknown>
+  const period = evidence.residencyPeriod
+  if (!isRecord(period) || typeof period.periodStart !== 'string' || typeof period.periodEnd !== 'string') {
+    throw new TypeError('source Trust Bundle is missing residencyPeriod evidence')
+  }
+  return { periodStart: period.periodStart, periodEnd: period.periodEnd }
+}
+
+function validUtcTimestamp(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) {
+    return false
+  }
+  const parsed = Date.parse(value)
+  return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 19) === value.slice(0, 19)
+}
+
+function jsonCopy<T>(value: T): T {
+  const encoded = JSON.stringify(value)
+  if (encoded === undefined) throw new TypeError('value must be JSON serializable')
+  return JSON.parse(encoded) as T
+}
+
+function jsonEqual(left: unknown, right: unknown): boolean {
+  return stableStringify(left) === stableStringify(right)
 }
 
 function validCatalogue(value: unknown, allowEmptyDigest: boolean): value is ComplianceCatalogue {

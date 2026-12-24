@@ -5,8 +5,13 @@ from __future__ import annotations
 from ...types import PiiMode, Sensitivity
 from .compliance_catalogue import (
     COMPLIANCE_CATALOGUE_SCHEMA_VERSION,
+    COMPLIANCE_EVIDENCE_EXPORT_NOTICE,
+    COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION,
+    build_compliance_evidence_export,
     compliance_catalogue_digest,
+    compliance_evidence_export_digest,
     verify_compliance_catalogue,
+    verify_compliance_evidence_export,
 )
 from .context import ScanContext
 from .guard import PiiGuard
@@ -61,7 +66,12 @@ __all__ = [
     "ScannerRegistry",
     "Sensitivity",
     "COMPLIANCE_CATALOGUE_SCHEMA_VERSION",
+    "COMPLIANCE_EVIDENCE_EXPORT_NOTICE",
+    "COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION",
+    "build_compliance_evidence_export",
     "compliance_catalogue_digest",
+    "compliance_evidence_export_digest",
+    "verify_compliance_evidence_export",
     "verify_compliance_catalogue",
     "PolicyAction",
     "PolicyDetector",

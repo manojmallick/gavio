@@ -38,6 +38,7 @@ serialise to shapes valid against these schemas.
 | [`PolicyRule.schema.json`](./PolicyRule.schema.json) | One detector/rule entry inside a Policy Pack manifest |
 | [`PolicyPackSignature.schema.json`](./PolicyPackSignature.schema.json) | Deterministic Policy Pack manifest signature metadata |
 | [`ComplianceControlCatalogue.schema.json`](./ComplianceControlCatalogue.schema.json) | Versioned EU compliance evidence mappings with a canonical SHA-256 integrity digest; the digest is not a private-key signature |
+| [`ComplianceEvidenceExport.schema.json`](./ComplianceEvidenceExport.schema.json) | Self-contained framework/period evidence index embedding a control catalogue and Production Trust Bundle |
 | [`ControlPlaneRuntimeConfig.schema.json`](./ControlPlaneRuntimeConfig.schema.json) | Runtime config fetched by SDKs from the optional self-hosted control plane |
 | [`ControlPlaneEvent.schema.json`](./ControlPlaneEvent.schema.json) | Metadata-only audit/event records searchable by trace, tenant, feature, provider, model, risk, and time |
 | [`EnterpriseAdminControl.schema.json`](./EnterpriseAdminControl.schema.json) | Enterprise Admin v2 control document: identity providers, scoped admin keys, rollout approvals, audit export, and retention policies |

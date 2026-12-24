@@ -7,10 +7,17 @@ export type { McpCallEvaluation, McpGovernanceOptions } from './mcp-governance.j
 export { ScanContext } from './context.js'
 export {
   COMPLIANCE_CATALOGUE_SCHEMA_VERSION,
+  COMPLIANCE_EVIDENCE_EXPORT_NOTICE,
+  COMPLIANCE_EVIDENCE_EXPORT_SCHEMA_VERSION,
+  buildComplianceEvidenceExport,
+  complianceEvidenceExportDigest,
   complianceCatalogueDigest,
+  verifyComplianceEvidenceExport,
   verifyComplianceCatalogue,
 } from './compliance-catalogue.js'
 export type {
+  ComplianceEvidenceExport,
+  ComplianceFramework,
   ComplianceCatalogue,
   ComplianceControlMapping,
   ComplianceEvidenceArtifact,

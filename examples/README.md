@@ -32,6 +32,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 32 | **Data residency** — declare endpoint regions, allow EU requests, and audit blocked non-EU routing | [py](./python/32-data-residency/) | [js](./javascript/32-data-residency/) | [java](./java/32-data-residency/) | no |
 | 33 | **Residency Evidence Report** — summarize and verify a UTC period from a complete audit chain | [py](./python/33-residency-evidence-report/) | [js](./javascript/33-residency-evidence-report/) | [java](./java/33-residency-evidence-report/) | no |
 | 34 | **EU Compliance Catalogue** — inspect scoped article mappings and verify the shared catalogue digest | [py](./python/34-compliance-catalogue/) | [js](./javascript/34-compliance-catalogue/) | [java](./java/34-compliance-catalogue/) | no |
+| 35 | **Compliance Evidence Export** — build and verify a framework-period index from a control catalogue and residency Trust Bundle | [py](./python/35-compliance-evidence-export/) | [js](./javascript/35-compliance-evidence-export/) | [java](./java/35-compliance-evidence-export/) | no |
 
 Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set, and otherwise falls back to the mock provider so it
@@ -51,6 +52,7 @@ smallest runnable project for one feature family.
 | Request-level data residency, explicit provider endpoint regions, fail-closed routing, metadata-only audit evidence | `32` | — |
 | Period-bounded residency outcomes and endpoint-region evidence with trust-bundle integrity verification | `33` | — |
 | Scoped DORA, GDPR, EU AI Act and NIS2 article mappings with shared catalogue integrity verification | `34` | — |
+| Verifiable evidence index for one compliance framework and residency period | `35` | — |
 | Cost governance, runtime labels, budget reporting | `04`, `08`, `13` | `22` |
 | Runtime events, JSONL export, OTel spans, metrics | `05`, `08`, `15` | `22` |
 | Prompt registry, eval reports, CI-style gates, release bundles | `09`, `21`, `23` | `22` |

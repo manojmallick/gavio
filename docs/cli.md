@@ -15,6 +15,7 @@ gavio --help
 | [`gavio policy`](#gavio-policy) | List, verify and sign Policy Packs |
 | [`gavio eval run`](#gavio-eval-run) | Run a prompt eval suite as a CI gate |
 | [`gavio workflow release`](#gavio-workflow-release) | Build a platform workflow release artifact |
+| [`gavio compliance export` / `verify`](#gavio-compliance-export-and-verify) | Build and verify a framework-period evidence index |
 
 The Java and JavaScript SDKs have no `gavio` command; the files these commands read and write are the same across SDKs.
 
@@ -211,3 +212,24 @@ gavio workflow release workflow.json --output workflow-release.json --pretty
 ```
 
 Without that first step you get `gavio workflow release: [Errno 2] No such file or directory: 'trust.json'`. See [Platform Workflow Release](platform-workflow-release.md).
+
+## `gavio compliance export` and `verify`
+
+```bash
+gavio compliance export --framework GDPR \
+  --period 2026-07-12T00:00:00Z/2026-07-13T00:00:00Z \
+  --catalogue test-vectors/compliance/control-catalogue.json \
+  --trust-bundle test-vectors/trust/residency-period-report.json \
+  --output compliance-evidence.json --pretty
+
+gavio compliance verify compliance-evidence.json
+```
+
+`--framework` accepts `DORA`, `GDPR`, `EU_AI_ACT`, or `NIS2`. The exact UTC start and end
+must match the source Trust Bundle's `evidence.residencyPeriod`; the output embeds that
+complete Trust Bundle and catalogue along with the framework's catalogue mappings.
+`--generated-at UTC_TIMESTAMP` sets a deterministic export-generation timestamp; otherwise
+the CLI uses the current UTC time. Omit `--output` to print the JSON to stdout. Verification
+returns `1` for invalid nested evidence, a mismatched period or framework subset, or a bad
+digest. See [Compliance Evidence Export](compliance-evidence-export.md) for the assurance
+boundary and SDK APIs.
