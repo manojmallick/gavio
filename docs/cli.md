@@ -15,7 +15,7 @@ gavio --help
 | [`gavio policy`](#gavio-policy) | List, verify and sign Policy Packs |
 | [`gavio eval run`](#gavio-eval-run) | Run a prompt eval suite as a CI gate |
 | [`gavio workflow release`](#gavio-workflow-release) | Build a platform workflow release artifact |
-| [`gavio compliance export` / `verify`](#gavio-compliance-export-and-verify) | Build and verify a framework-period evidence index |
+| [`gavio compliance export`, `gaps`, and `verify`](#gavio-compliance-export-gaps-and-verify) | Build and verify compliance evidence exports and per-article gap reports |
 
 The Java and JavaScript SDKs have no `gavio` command; the files these commands read and write are the same across SDKs.
 
@@ -213,7 +213,7 @@ gavio workflow release workflow.json --output workflow-release.json --pretty
 
 Without that first step you get `gavio workflow release: [Errno 2] No such file or directory: 'trust.json'`. See [Platform Workflow Release](platform-workflow-release.md).
 
-## `gavio compliance export` and `verify`
+## `gavio compliance export`, `gaps`, and `verify`
 
 ```bash
 gavio compliance export --framework GDPR \
@@ -223,6 +223,13 @@ gavio compliance export --framework GDPR \
   --output compliance-evidence.json --pretty
 
 gavio compliance verify compliance-evidence.json
+
+gavio compliance gaps \
+  --catalogue test-vectors/compliance/control-catalogue.json \
+  --profile platform-runtime-profile.json \
+  --output compliance-gaps.json --pretty
+
+gavio compliance verify compliance-gaps.json
 ```
 
 `--framework` accepts `DORA`, `GDPR`, `EU_AI_ACT`, or `NIS2`. The exact UTC start and end
@@ -231,5 +238,8 @@ complete Trust Bundle and catalogue along with the framework's catalogue mapping
 `--generated-at UTC_TIMESTAMP` sets a deterministic export-generation timestamp; otherwise
 the CLI uses the current UTC time. Omit `--output` to print the JSON to stdout. Verification
 returns `1` for invalid nested evidence, a mismatched period or framework subset, or a bad
-digest. See [Compliance Evidence Export](compliance-evidence-export.md) for the assurance
-boundary and SDK APIs.
+digest. See [Compliance Evidence Export](compliance-evidence-export.md) for its assurance
+boundary and SDK APIs. `gavio compliance gaps` takes a verified catalogue and Platform
+Runtime Profile and writes per-article evidence gaps without an aggregate score. The
+`verify` command accepts either document. See [Compliance Gap Report](compliance-gap-report.md)
+for status handling and the assurance boundary.

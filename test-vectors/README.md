@@ -24,6 +24,9 @@ offending SDK's test-vector run goes red.
 | [`integrations/adapters.json`](./integrations/adapters.json) | Ecosystem adapter payload cases — verify LiteLLM, promptfoo, Langfuse, OpenLIT, LangChain, LangGraph, and Vercel AI SDK payload shapes, trace propagation, metadata hashes, and raw-content omission across SDKs. |
 | [`integrations/ecosystem-trust.json`](./integrations/ecosystem-trust.json) | Ecosystem Trust Package cases — verify generated compatibility matrix rows, adapter coverage, metadata-only privacy boundaries, and sample production app coverage across SDKs. |
 | [`platform-runtime/profile.json`](./platform-runtime/profile.json) | Platform Runtime Profile cases — verify deterministic profile hashing, metadata-only posture, required runtime surfaces, readiness score, and gap codes. |
+| [`compliance/control-catalogue.json`](./compliance/control-catalogue.json) | EU Compliance Control Catalogue cases (F-COMP-01) — verify article mappings and the shared catalogue digest. |
+| [`compliance/evidence-export.json`](./compliance/evidence-export.json) | Framework/period compliance evidence export (F-COMP-02) — embeds and verifies the full compliance catalogue and metadata-only residency Trust Bundle, exact framework subset, exact UTC residency period, and canonical digest across SDKs. |
+| [`compliance/gap-report.json`](./compliance/gap-report.json) | Per-article compliance evidence gaps (F-COMP-03) — embeds the verified catalogue and Platform Runtime Profile, covers all four frameworks and all five artifact statuses, and pins the same derived rows and canonical digest across SDKs. |
 | [`control-plane/enterprise-admin-v2.json`](./control-plane/enterprise-admin-v2.json) | Enterprise Admin v2 cases — verify OIDC/SAML-lite metadata redaction, scoped admin-key behavior, rollout approval gates, audit export privacy, and retention apply semantics. |
 | [`workflow/release.json`](./workflow/release.json) | Platform Workflow Release cases (`F-DX-13`) — `canonicalJsonCases` pin the cross-SDK canonical JSON form (key order by code point, integral numbers, escapes); `hashCases` pin `platformWorkflowReleaseHash` (environment-specific `evals[*].runner` / `source` excluded); `releaseCases` write `files` plus `manifest` to a temp directory, run the file-based release builder, strip the environment fields, and compare `passed`, `reasons`, and the whole artifact by canonical JSON. |
 | [`runtime-events/export-redaction.json`](./runtime-events/export-redaction.json) | Runtime exporter privacy contract (F-EXP-01) — verify metadata-only export strips content-bearing event fields while preserving trace and decision metadata. |
@@ -54,6 +57,12 @@ offending SDK's test-vector run goes red.
 | [`cost-governance/cost-report.json`](./cost-governance/cost-report.json) | Cost Governance v2 report cases — attach budget remaining and forecast fields to Cost Intelligence reports. |
 
 ## Case formats
+
+`compliance/gap-report.json` is the F-COMP-03 cross-SDK contract. It embeds the complete
+catalogue and Platform Runtime Profile, has one derived article row per catalogue control,
+and includes passing, warning, failing, not-applicable, and unreported artifact statuses.
+Only warning, failing, and unreported artifacts appear in per-article `gaps` arrays. The
+root has no aggregate compliance score.
 
 `checksums.json`:
 ```json

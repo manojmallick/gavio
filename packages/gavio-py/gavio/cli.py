@@ -104,9 +104,17 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument("--generated-at", default=None, metavar="UTC_TIMESTAMP")
     export.add_argument("--pretty", action="store_true")
     compliance_verify = compliance_subcommands.add_parser(
-        "verify", help="Verify an exported compliance evidence JSON file."
+        "verify", help="Verify a compliance evidence export or gap report JSON file."
     )
     compliance_verify.add_argument("path", metavar="PATH")
+    gaps = compliance_subcommands.add_parser(
+        "gaps", help="Build a per-article gap report from a catalogue and Platform Runtime Profile."
+    )
+    gaps.add_argument("--catalogue", required=True, metavar="PATH")
+    gaps.add_argument("--profile", required=True, metavar="PATH")
+    gaps.add_argument("--output", default=None, metavar="PATH", help="Write the report JSON.")
+    gaps.add_argument("--generated-at", default=None, metavar="UTC_TIMESTAMP")
+    gaps.add_argument("--pretty", action="store_true")
 
     eval_cmd = subcommands.add_parser("eval", help="Prompt eval runner and CI gates.")
     eval_subcommands = eval_cmd.add_subparsers(dest="eval_command", required=True)
@@ -161,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
         return _compliance_export(args)
     if args.command == "compliance" and args.compliance_command == "verify":
         return _compliance_verify(args)
+    if args.command == "compliance" and args.compliance_command == "gaps":
+        return _compliance_gaps(args)
     if args.command == "eval" and args.eval_command == "run":
         return _eval_run(args)
     if args.command == "workflow" and args.workflow_command == "release":
@@ -211,20 +221,69 @@ def _compliance_export(args: argparse.Namespace) -> int:
 
 
 def _compliance_verify(args: argparse.Namespace) -> int:
-    from .interceptors.pii import verify_compliance_evidence_export
+    from .interceptors.pii import (
+        verify_compliance_evidence_export,
+        verify_compliance_gap_report,
+    )
 
     try:
         export = _load_json_object(Path(args.path).expanduser())
-        if not verify_compliance_evidence_export(export):
-            print(f"gavio compliance verify: invalid evidence export: {args.path}", file=sys.stderr)
-            return 1
+        if export.get("$schema") == "https://gavio.io/schema/ComplianceEvidenceExport.v1.json":
+            if not verify_compliance_evidence_export(export):
+                raise ValueError(f"invalid evidence export: {args.path}")
+            summary = (
+                f"ok {export['framework']} {export['periodStart']}/{export['periodEnd']} "
+                f"sha256:{export['integrity']['value']}"
+            )
+        elif export.get("$schema") == "https://gavio.io/schema/ComplianceGapReport.v1.json":
+            if not verify_compliance_gap_report(export):
+                raise ValueError(f"invalid compliance gap report: {args.path}")
+            summary = (
+                f"ok compliance gap report {len(export['articles'])} articles "
+                f"sha256:{export['integrity']['value']}"
+            )
+        else:
+            raise ValueError(f"unsupported compliance document schema: {args.path}")
     except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as error:
         print(f"gavio compliance verify: {error}", file=sys.stderr)
         return 1
-    print(
-        f"ok {export['framework']} {export['periodStart']}/{export['periodEnd']} "
-        f"sha256:{export['integrity']['value']}"
-    )
+    print(summary)
+    return 0
+
+
+def _compliance_gaps(args: argparse.Namespace) -> int:
+    from .interceptors.pii import build_compliance_gap_report
+
+    try:
+        output_path = Path(args.output).expanduser() if args.output else None
+        input_paths = [Path(args.catalogue).expanduser(), Path(args.profile).expanduser()]
+        if output_path is not None and output_path.resolve() in {
+            path.resolve() for path in input_paths
+        }:
+            raise ValueError("--output must not overwrite --catalogue or --profile")
+        catalogue = _load_json_object(input_paths[0])
+        profile = _load_json_object(input_paths[1])
+        generated_at = args.generated_at or datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        ).replace("+00:00", "Z")
+        report = build_compliance_gap_report(
+            generated_at=generated_at,
+            catalogue=catalogue,
+            profile=profile,
+        )
+        indent = 2 if args.pretty else None
+        serialized = json.dumps(report, indent=indent, sort_keys=True, ensure_ascii=False) + "\n"
+        if output_path is None:
+            print(serialized, end="")
+        else:
+            output_path.write_text(serialized, encoding="utf-8")
+            print(
+                f"ok compliance gap report {len(report['articles'])} articles "
+                f"sha256:{report['integrity']['value']}"
+            )
+    except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as error:
+        print(f"gavio compliance gaps: {error}", file=sys.stderr)
+        return 1
     return 0
 
 

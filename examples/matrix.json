@@ -276,6 +276,14 @@
       "python": { "path": "examples/python/35-compliance-evidence-export" },
       "javascript": { "path": "examples/javascript/35-compliance-evidence-export" },
       "java": { "path": "examples/java/35-compliance-evidence-export" }
+    },
+    {
+      "id": "36",
+      "title": "Compliance Gap Report",
+      "needsKey": "no",
+      "python": { "path": "examples/python/36-compliance-gap-report" },
+      "javascript": { "path": "examples/javascript/36-compliance-gap-report" },
+      "java": { "path": "examples/java/36-compliance-gap-report" }
     }
   ]
 }

@@ -15,6 +15,7 @@ Start here, then dive into the language you use.
 - [Production Trust Package](./trust-package.md) — metadata-only release evidence bundles and verification
 - [Compliance Control Catalogue](./compliance-catalogue.md) — scoped EU legal-article evidence mappings and cross-SDK integrity verification
 - [Compliance Evidence Export](./compliance-evidence-export.md) — verifiable per-framework evidence indexes for exact UTC periods
+- [Compliance Gap Report](./compliance-gap-report.md) — per-article evidence statuses and gaps from a Platform Runtime Profile, without an aggregate score
 - [Integrations](./integrations.md) — how Gavio fits beside gateways, observability, and eval tools
 - [Platform Runtime Profile](./platform-runtime.md) — metadata-only readiness score and production posture gaps
 - [Command-line tools](./cli.md) — `gavio inspect`, `cost report`, `events convert`, `policy`, `eval run`, `workflow release` with tested examples
@@ -43,6 +44,7 @@ Start here, then dive into the language you use.
 - [Enterprise admin control schema](../spec/EnterpriseAdminControl.schema.json) — scoped admin keys, rollout approvals, audit export, and retention controls
 - [Production trust bundle schema](../spec/ProductionTrustBundle.schema.json) — metadata-only release evidence bundle contract
 - [Compliance evidence export schema](../spec/ComplianceEvidenceExport.schema.json) — framework/period evidence index with embedded catalogue and Trust Bundle
+- [Compliance gap report schema](../spec/ComplianceGapReport.schema.json) — self-contained per-article evidence statuses and gaps from a Platform Runtime Profile
 - [Platform runtime profile schema](../spec/PlatformRuntimeProfile.schema.json) — metadata-only readiness profile contract
 - [OTel mapping](./otel-mapping.md) — InspectorEvent → OpenTelemetry spans · [Grafana dashboard](./grafana/gavio-dashboard.json)
 - [CHANGELOG](../CHANGELOG.md) — release history + feature IDs
