@@ -4,7 +4,7 @@ description: "Current Gavio roadmap, release status, feature IDs, implementation
 
 # Gavio roadmap: v3.2 → v5.0
 
-Status — updated 2026-12-25 · v4.0.0 release candidate prepared · local checks passed, CI and publication pending
+Status — updated 2026-12-25 · v4.0.0 released · CI passed · external evidence goals remain open
 
 This roadmap tracks Gavio from the released v3.3.0 line through the planned v5.0
 platform. The release dates below are historical targets. Current release and
@@ -22,7 +22,7 @@ extension path.
 | `3.2` | Proof and polish | Released as `3.2.2`, adopter and outside-rerun evidence still open | Real integrations, loop guard, normalised tool calls, full SDK example parity |
 | `3.3` | Semantic eval | Released as `3.3.0` on 2026-12-20 | Tiered LLM-judge eval inside the eval runner |
 | `3.4` | Agents | Implementation merged, case study gate open, work carried into the direct v4.0 target | Task-level cost and success across multi-agent runs |
-| `4.0` | EU Compliance Edition | Release PR #170 is open; local checks pass, supported-runtime CI and external evidence remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
+| `4.0` | EU Compliance Edition | Released as `4.0.0` to PyPI, npm, and Maven Central on 2026-12-25; supported-runtime CI passed and external evidence goals remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
 | `4.1` | Provider coverage and routing | Planned after `4.0` | At least eight maintained provider paths, policy routing, and failover |
 | `4.2` | Ecosystem and shared governance | Planned after `4.1` | Supported framework integrations, shared budget storage, and resilient MCP |
 | `4.3` | Assurance and hardening | Planned after `4.2` | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
@@ -66,9 +66,9 @@ Credible to a stranger: real integrations, honest numbers, full SDK parity, and 
 
 **Exit gate:** three adopters listed, one external benchmark rerun, parity CI green.
 
-**Progress (2026-12-25).** v3.2 is released as v3.2.2 and v3.3 is released as v3.3.0. The v3.2 external evidence gate remains open for three verifiable adopters and an independent benchmark rerun. The v3.3 semantic-evaluation work and F-AGT-01 through F-AGT-04 shipped in v3.3.0. v3.4 implementation includes MCP governance merged in PR #155. Its external multi-agent TaskRecord case study remains open in [issue #156](https://github.com/manojmallick/gavio/issues/156). The v4.0.0 candidate carries this implementation and discloses the open case-study evidence gate.
+**Progress (2026-12-25).** v3.2 is released as v3.2.2 and v3.3 is released as v3.3.0. The v3.2 external evidence gate remains open for three verifiable adopters and an independent benchmark rerun. The v3.3 semantic-evaluation work and F-AGT-01 through F-AGT-04 shipped in v3.3.0. v3.4 implementation includes MCP governance merged in PR #155. Its external multi-agent TaskRecord case study remains open in [issue #156](https://github.com/manojmallick/gavio/issues/156). v4.0.0 shipped this implementation while keeping the open case-study evidence gate visible.
 
-The v4.0.0 release candidate includes the residency and compliance artefacts in this section, plus structured cost evidence, strict per-attempt budget reservations, and progress-aware loop governance. The new governance examples are `38` through `41` in the [example matrix](https://github.com/manojmallick/gavio/blob/main/examples/README.md). Package publication is pending the release PR, tag, and registry workflow.
+The v4.0.0 release includes the residency and compliance artefacts in this section, plus structured cost evidence, strict per-attempt budget reservations, and progress-aware loop governance. The new governance examples are `38` through `41` in the [example matrix](https://github.com/manojmallick/gavio/blob/main/examples/README.md). Release PR [#170](https://github.com/manojmallick/gavio/pull/170) is merged, the `v4.0.0` tag and GitHub Release are published, and the registry workflow passed. See the [release plan](./release-v4.0.md) for registry verification and evidence limits.
 
 Current v4 evidence status is recorded here to keep feature completion distinct from release readiness:
 
@@ -121,7 +121,7 @@ the next tier only when the current one is unsure.
 
 Answers the question teams ask about agents: did the whole task succeed, and what did it cost end to end?
 
-> `F-AGT-01`–`F-AGT-04` shipped in v3.3.0, brought forward from this milestone. MCP governance (`F-TOOL-09`) was merged in PR #155. The external agent case study remains an open evidence goal. The v4.0.0 release candidate proceeds under the documented user-directed exception.
+> `F-AGT-01`–`F-AGT-04` shipped in v3.3.0, brought forward from this milestone. MCP governance (`F-TOOL-09`) was merged in PR #155. The external agent case study remains an open evidence goal. v4.0.0 shipped under the documented user-directed exception.
 
 | ID | Feature | Done when |
 |---|---|---|
@@ -129,17 +129,17 @@ Answers the question teams ask about agents: did the whole task succeed, and wha
 | `F-AGT-02` | Per-agent budgets inside a task using Cost Governance v2 decisions | Shipped in v3.3.0 |
 | `F-AGT-03` | Trajectory assertions (required, forbidden and ordered tools, max steps) checked against Tool Runtime replay records | Shipped in v3.3.0 |
 | `F-AGT-04` | Optional judge on the final task result, linked to the task record | Shipped in v3.3.0 |
-| `F-TOOL-09` | MCP governance with PII and secret scanning on MCP arguments and results, per-server allow-lists, and MCP calls in the audit chain | Merged in PR #155 and carried into the v4.0.0 release candidate |
+| `F-TOOL-09` | MCP governance with PII and secret scanning on MCP arguments and results, per-server allow-lists, and MCP calls in the audit chain | Merged in PR #155 and shipped in v4.0.0 |
 
-**Open v3.4 evidence goal carried into v4.0.0:** one real multi-agent project running with task records published as a case study (tracked in [issue #156](https://github.com/manojmallick/gavio/issues/156)). The release candidate does not claim that evidence exists.
+**Open v3.4 evidence goal carried into v4.0.0:** one real multi-agent project running with task records published as a case study (tracked in [issue #156](https://github.com/manojmallick/gavio/issues/156)). The release does not claim that evidence exists.
 
 ## v4.0: EU Compliance Edition
 
 Proves where data went and maps runtime evidence to specific regulatory
 articles. Requests that cannot be routed in-region fail closed.
 
-See the [v4.0.0 release plan](./release-v4.0) for the current readiness
-matrix, remaining evidence gates, and tag sequence.
+See the [v4.0.0 release plan](./release-v4.0) for release verification and
+the remaining evidence gates.
 
 | ID | Feature | Done when |
 |---|---|---|

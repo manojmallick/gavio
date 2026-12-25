@@ -5,12 +5,11 @@ four tools from the earlier comparison. It uses public product documentation and
 the Gavio repository. It is not a production bake-off, security assessment, or
 independent compliance audit.
 
-Gavio has two columns. `Gavio 3.3.0` describes the published package, while
-`Gavio v4.0.0 candidate` scores the implementation prepared for release. The
-v4 scores are conditional where independent evidence remains open. The candidate
-is not yet a published package. Cost accounting remains at 3 until shared-store
-concurrency and performance evidence close the gap exposed by the local journal
-pilot.
+Gavio has two columns. `Gavio 3.3.0` describes the previous published package,
+while `Gavio v4.0.0` scores the release published on 2026-12-25. The v4 scores
+are conditional where independent evidence remains open. Cost accounting
+remains at 3 until shared-store concurrency and performance evidence close the
+gap exposed by the local journal pilot.
 
 ## Scores
 
@@ -21,7 +20,7 @@ coverage. Categories have equal weight because no category weights were
 supplied. Scores are informed judgment from the cited product surfaces, not
 measured head-to-head results.
 
-| Category | Gavio 3.3.0 | Gavio v4.0.0 candidate | LiteLLM | Portkey | Langfuse | Guardrails AI |
+| Category | Gavio 3.3.0 | Gavio v4.0.0 | LiteLLM | Portkey | Langfuse | Guardrails AI |
 |---|---:|---:|---:|---:|---:|---:|
 | Policy enforcement and guardrails | 4 | 4 | 4 | 5 | 4 | 4 |
 | Provider breadth | 2 | 2 | 5 | 5 | 4 | 1 |
@@ -83,7 +82,7 @@ The divisor 4 is the largest possible difference between two scores on the
 competitors. A higher index means Gavio's score profile is less like the
 competitor set overall.
 
-| Compared profile | Gavio 3.3.0 similarity | Gavio v4.0.0 candidate similarity | Gavio v4.2 target similarity |
+| Compared profile | Gavio 3.3.0 similarity | Gavio v4.0.0 similarity | Gavio v4.2 target similarity |
 |---|---:|---:|---:|
 | LiteLLM | 65.0% | 60.0% | 75.0% |
 | Portkey | 60.0% | 60.0% | 75.0% |
@@ -108,7 +107,7 @@ before that category returns to 4.
 
 | Release target | Main score changes | Target equal-weight mean |
 |---|---|---:|
-| v4.0.0 candidate | Current conditional score. Provider breadth 2, routing 2, cost and budgets 3, ecosystem 3 | 3.4 / 5 |
+| v4.0.0 | Current conditional score. Provider breadth 2, routing 2, cost and budgets 3, ecosystem 3 | 3.4 / 5 |
 | v4.1 | Provider breadth 2 → 4 and routing 2 → 4, with eight maintained provider paths and tested routing/failover | 3.8 / 5 |
 | v4.2 | Cost and budgets 3 → 4, ecosystem 3 → 4, and evidence gates keep the other six categories at 4 | 4.0 / 5 |
 | v5.0 | Plugin SDK, conformance kit, registry, and outside maintainers sustain and extend the 4/5 floor | At least 4.0 / 5 |

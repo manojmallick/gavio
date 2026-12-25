@@ -26,7 +26,7 @@ features:
     linkText: Interceptors →
   - icon: 🔁
     title: Request runtime, not a black box
-    details: Retry with backoff, fallback, timeouts, circuit breaker, and load balancing wrap every call. The Inspector shows live traces, agent graphs, replay, RED stats, and a read-only production dashboard. v3.3.0 added semantic judges and task-level agent evidence. The v4.0.0 release candidate adds request-level residency, regulatory evidence artifacts, exact cost reconciliation, strict budget reservations, and progress-aware loop governance. External evidence goals remain open and are disclosed in the release plan.
+    details: Retry with backoff, fallback, timeouts, circuit breaker, and load balancing wrap every call. The Inspector shows live traces, agent graphs, replay, RED stats, and a read-only production dashboard. v3.3.0 added semantic judges and task-level agent evidence. v4.0.0 shipped request-level residency, regulatory evidence artifacts, exact cost reconciliation, strict budget reservations, and progress-aware loop governance. External evidence goals remain open and are disclosed in the release plan.
     link: /guide/interceptors
     linkText: Production core →
   - icon: 🌐
