@@ -303,6 +303,10 @@ public final class TraceEmitter {
         }
         data.put("costUsd", response.costUsd());
         putCostAssessment(data, response);
+        Object usageBasis = response.metadata().get("usageBasis");
+        if ("provider-reported".equals(usageBasis) || "estimated-from-text".equals(usageBasis)) {
+            data.put("usageBasis", usageBasis);
+        }
         emit("provider.call.end", data);
     }
 

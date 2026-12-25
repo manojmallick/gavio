@@ -158,11 +158,33 @@ describe('inspector HTTP server', () => {
 
     const ui = await fetch(`${base}/`)
     expect(ui.headers.get('content-type')).toContain('text/html')
-    expect(await ui.text()).toContain('Gavio Inspector')
+    const uiHtml = await ui.text()
+    expect(uiHtml).toContain('Gavio Inspector')
+    expect(uiHtml).toContain('Provider call diagnostics')
+    expect(uiHtml).toContain('attempt / ID')
+    expect(uiHtml).toContain('rate per unit')
 
     const pipeline = (await (await fetch(`${base}/api/pipeline`)).json()) as Record<string, unknown>
     expect(pipeline['provider']).toBe('mock')
     expect(Array.isArray(pipeline['interceptors'])).toBe(true)
+  })
+
+  it('records estimated mock usage and pricing diagnostics per provider call', async () => {
+    const { gw, base } = await serve()
+    const response = await gw.complete({ messages: [{ role: 'user', content: 'offline' }] })
+    expect(response.metadata['usageBasis']).toBe('estimated-from-text')
+
+    const detail = await fetch(`${base}/api/traces/${response.traceId}`)
+    const trace = (await detail.json()) as {
+      events: Array<{ type: string; data: Record<string, unknown> }>
+    }
+    const providerCall = trace.events.find((event) => event.type === 'provider.call.end')
+    expect(providerCall?.data['usageBasis']).toBe('estimated-from-text')
+    expect(providerCall?.data['usage']).toMatchObject({ promptTokens: expect.any(Number) })
+    expect(providerCall?.data['gavioCostAssessment']).toMatchObject({ status: 'free' })
+    expect(providerCall?.data).toMatchObject({ attempt: 1, attemptId: `${response.traceId}:1` })
+    expect(providerCall?.data['modelVersion']).toBe(response.modelVersion)
+    expect(providerCall?.data['durationUs']).toEqual(expect.any(Number))
   })
 
   it('requires the bearer token when authToken is set', async () => {

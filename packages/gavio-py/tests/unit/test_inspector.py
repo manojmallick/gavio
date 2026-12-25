@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from gavio import ConfigurationError, Gateway, GavioRequest, GavioResponse
+from gavio import ConfigurationError, Gateway, GavioRequest, GavioResponse, Provider
 from gavio.context import InterceptorContext
 from gavio.exceptions import ProviderError
 from gavio.inspector import InspectorConfig
@@ -142,6 +142,16 @@ async def test_http_server_endpoints() -> None:
             trace = json.loads(r.read())
         assert trace["summary"]["traceId"] == resp.trace_id
         assert trace["events"]
+        provider_call = next(
+            event for event in trace["events"] if event["type"] == "provider.call.end"
+        )
+        assert provider_call["data"]["usageBasis"] == "estimated-from-text"
+        assert provider_call["data"]["usage"]["totalTokens"] == resp.usage.total_tokens
+        assert provider_call["data"]["gavioCostAssessment"]["status"] == "free"
+        assert provider_call["data"]["attempt"] == 1
+        assert provider_call["data"]["attemptId"] == f"{resp.trace_id}:1"
+        assert provider_call["data"]["modelVersion"] == resp.model_version
+        assert provider_call["data"]["durationUs"] >= 0
 
         with pytest.raises(urllib.error.HTTPError) as excinfo:
             urllib.request.urlopen(f"{base}/api/traces/no-such-trace")
@@ -150,8 +160,27 @@ async def test_http_server_endpoints() -> None:
         with urllib.request.urlopen(f"{base}/") as r:
             html = r.read().decode()
         assert "Gavio Inspector" in html
+        assert "Provider call diagnostics" in html
+        assert "usageBasis" in html
+        assert "attempt / ID" in html
+        assert "rate per unit" in html
     finally:
         gw.inspector.stop()
+
+
+async def test_mock_provider_marks_completion_and_embedding_usage_as_estimated() -> None:
+    request = GavioRequest(
+        messages=[{"role": "user", "content": "offline"}],
+        model="mock",
+        provider=Provider.MOCK,
+    )
+    provider = MockProvider()
+
+    completion = await provider.complete(request)
+    embedding = await provider.embed(request)
+
+    assert completion.metadata["usageBasis"] == "estimated-from-text"
+    assert embedding.metadata["usageBasis"] == "estimated-from-text"
 
 
 async def test_http_server_auth_token() -> None:
