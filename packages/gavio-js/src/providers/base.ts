@@ -68,8 +68,11 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
     usage: TokenUsage,
     modelVersion: string,
     startedAt: number,
+    usageBasis = 'provider-reported',
   ): GavioResponse {
-    const response = this.buildResponse(request, '', usage, modelVersion, startedAt, undefined, 'embedding')
+    const response = this.buildResponse(
+      request, '', usage, modelVersion, startedAt, undefined, 'embedding', usageBasis,
+    )
     response.embeddings = vectors
     return response
   }
@@ -113,7 +116,7 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
       ? Number(assessment.amountUsd)
       : this.pricing.estimate(request.model, usage)
     const costAssessment: Record<string, unknown> = { ...assessment }
-    if (usageBasis === 'estimated-from-text') {
+    if (usageBasis === 'estimated-from-text' && assessment.status !== 'free') {
       costAssessment['estimatedAmount'] = assessment.amount
       costAssessment['status'] = 'unknown'
       costAssessment['amount'] = null

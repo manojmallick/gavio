@@ -38,6 +38,7 @@ Or without a code change: `GAVIO_INSPECT=1` (plus `GAVIO_INSPECT_PORT` /
 
 - Live trace list (SSE) with status, latency, cost, PII and cache badges
 - A waterfall per trace — every interceptor span with duration + the provider call
+- Provider-call diagnostics per attempt, including usage basis and input/output/total tokens, model version, attempt ID, provider duration, and structured cost assessment with rate-card components when available
 - PII redaction diffs (original vs redacted, side by side)
 - Decision records — cache, cost-router, or your own `ctx.inspect(key, value)`
 - Pipeline view with ordering lints (e.g. audit registered before pii_guard)
@@ -59,6 +60,15 @@ The server binds `127.0.0.1` by default; non-loopback binds require an
 `/api/traces`, `/api/traces/{id}`, `/api/stream`) is identical in all three
 SDKs — contract in [`spec/InspectorEvent.schema.json`](../spec/InspectorEvent.schema.json),
 parity enforced by [`test-vectors/inspector/`](../test-vectors/inspector/).
+
+Open a trace and inspect **Provider calls** to debug individual LLM attempts.
+The table shows whether usage is provider-reported, estimated from text, or
+unavailable, along with input/output/total tokens. When pricing metadata is
+present, the assessment includes its status, matched model, rate-card source,
+verification state, and input/output cost components. Attempt ID, model version,
+and provider duration help correlate retries with provider logs. MockProvider
+token counts are estimates, and their cost assessment should be read as a
+diagnostic estimate rather than provider billing data.
 
 ## Agentic & production mode (v0.7.0)
 

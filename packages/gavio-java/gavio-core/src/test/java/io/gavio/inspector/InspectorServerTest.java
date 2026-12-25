@@ -72,6 +72,22 @@ class InspectorServerTest {
         assertEquals(200, detail.statusCode());
         Map<String, Object> d = Json.parseObject(detail.body());
         assertTrue(((List<?>) d.get("events")).size() > 0, "trace detail must include events");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> events = (List<Map<String, Object>>) (List<?>) d.get("events");
+        Map<String, Object> providerCall = events.stream()
+                .filter(event -> "provider.call.end".equals(event.get("type")))
+                .map(event -> (Map<String, Object>) event.get("data"))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("estimated-from-text", providerCall.get("usageBasis"));
+        assertTrue(providerCall.containsKey("usage"));
+        assertEquals(1L, ((Number) providerCall.get("attempt")).longValue());
+        assertEquals(traceId + ":1", providerCall.get("attemptId"));
+        assertEquals("mock-1", providerCall.get("modelVersion"));
+        assertTrue(((Number) providerCall.get("durationUs")).longValue() >= 0);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> assessment = (Map<String, Object>) providerCall.get("gavioCostAssessment");
+        assertEquals("free", assessment.get("status"));
 
         assertEquals(404, get(base + "/api/traces/no-such-trace").statusCode());
 
@@ -79,6 +95,9 @@ class InspectorServerTest {
         assertEquals(200, ui.statusCode());
         assertTrue(ui.headers().firstValue("Content-Type").orElse("").contains("text/html"));
         assertTrue(ui.body().contains("Gavio Inspector"), "UI page must be served at /");
+        assertTrue(ui.body().contains("Provider call diagnostics"));
+        assertTrue(ui.body().contains("attempt / ID"));
+        assertTrue(ui.body().contains("rate per unit"));
 
         Map<String, Object> pipeline = Json.parseObject(get(base + "/api/pipeline").body());
         assertEquals("mock", pipeline.get("provider"));

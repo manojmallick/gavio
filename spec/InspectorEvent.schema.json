@@ -138,6 +138,7 @@
         "attemptId": { "type": "string", "minLength": 1 },
         "errorType": { "type": "string" },
         "modelVersion": { "type": "string" },
+        "usageBasis": { "type": "string", "enum": ["provider-reported", "estimated-from-text"] },
         "costUsd": { "type": "number", "minimum": 0 },
         "gavioCostAssessment": { "$ref": "https://gavio.dev/spec/PricingAssessment.schema.json" },
         "usage": {
