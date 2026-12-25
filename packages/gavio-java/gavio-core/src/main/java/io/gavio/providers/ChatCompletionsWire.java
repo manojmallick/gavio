@@ -97,6 +97,23 @@ public final class ChatCompletionsWire {
                 model == null ? null : model.toString());
     }
 
+    /** Return an inclusive input/cache breakdown when cached prompt tokens are reported. */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> usageBreakdownFromResponse(Map<String, Object> payload) {
+        Map<String, Object> usage = payload.get("usage") instanceof Map<?, ?> u
+                ? (Map<String, Object>) u : Map.of();
+        Map<String, Object> details = usage.get("prompt_tokens_details") instanceof Map<?, ?> d
+                ? (Map<String, Object>) d : Map.of();
+        if (!details.containsKey("cached_tokens")) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("inputTokens", asInt(usage.get("prompt_tokens")));
+        out.put("outputTokens", asInt(usage.get("completion_tokens")));
+        out.put("cacheReadTokens", asInt(details.get("cached_tokens")));
+        out.put("cacheWriteTokens", 0);
+        out.put("inputBasis", "inclusive");
+        return out;
+    }
+
     private static Map<String, Object> toNativeMessage(Message message) {
         Map<String, Object> out = new LinkedHashMap<>();
         if ("assistant".equals(message.role()) && message.hasToolCalls()) {

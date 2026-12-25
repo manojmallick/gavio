@@ -154,6 +154,44 @@ for (const [file, modules] of Object.entries(FILES)) {
   }
 }
 
+describe('provider cache usage normalization', () => {
+  it('keeps OpenAI cached prompt tokens as an inclusive input breakdown', () => {
+    const completion = openai.fromProviderResponse({
+      choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+      usage: {
+        prompt_tokens: 100,
+        completion_tokens: 10,
+        prompt_tokens_details: { cached_tokens: 70 },
+      },
+    })
+    expect(completion.usageBreakdown).toEqual({
+      inputTokens: 100,
+      outputTokens: 10,
+      cacheReadTokens: 70,
+      cacheWriteTokens: 0,
+      inputBasis: 'inclusive',
+    })
+  })
+
+  it('keeps Gemini cached content tokens as an inclusive input breakdown', () => {
+    const completion = gemini.fromProviderResponse({
+      candidates: [{ content: { parts: [{ text: 'ok' }] } }],
+      usageMetadata: {
+        promptTokenCount: 100,
+        candidatesTokenCount: 10,
+        cachedContentTokenCount: 70,
+      },
+    })
+    expect(completion.usageBreakdown).toEqual({
+      inputTokens: 100,
+      outputTokens: 10,
+      cacheReadTokens: 70,
+      cacheWriteTokens: 0,
+      inputBasis: 'inclusive',
+    })
+  })
+})
+
 describe('tool-calling vectors — arguments hash', () => {
   const cases: Doc[] = doc('arguments-hash.json')['cases']
   for (const c of cases) {

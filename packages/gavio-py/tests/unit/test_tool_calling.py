@@ -113,6 +113,42 @@ def test_response_vectors_native_to_normalised(module: ModuleType, case: dict) -
     assert completion.to_wire() == case["expected"]
 
 
+def test_openai_cached_prompt_usage_is_normalized_as_inclusive() -> None:
+    completion = openai.from_provider_response({
+        "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+        "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {"cached_tokens": 70},
+        },
+    })
+    assert completion.usage_breakdown == {
+        "inputTokens": 100,
+        "outputTokens": 10,
+        "cacheReadTokens": 70,
+        "cacheWriteTokens": 0,
+        "inputBasis": "inclusive",
+    }
+
+
+def test_gemini_cached_content_usage_is_normalized_as_inclusive() -> None:
+    completion = gemini.from_provider_response({
+        "candidates": [{"content": {"parts": [{"text": "ok"}]}}],
+        "usageMetadata": {
+            "promptTokenCount": 100,
+            "candidatesTokenCount": 10,
+            "cachedContentTokenCount": 70,
+        },
+    })
+    assert completion.usage_breakdown == {
+        "inputTokens": 100,
+        "outputTokens": 10,
+        "cacheReadTokens": 70,
+        "cacheWriteTokens": 0,
+        "inputBasis": "inclusive",
+    }
+
+
 @pytest.mark.parametrize(("module", "case"), _cases("errorCases"))
 def test_malformed_response_vectors_raise_without_leaking_arguments(
     module: ModuleType, case: dict

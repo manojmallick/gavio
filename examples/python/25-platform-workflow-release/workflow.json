@@ -3,8 +3,8 @@
   "workflowId": "support-platform-release",
   "generatedAt": "2026-07-12T12:00:00Z",
   "release": {
-    "version": "3.3.0",
-    "tag": "v3.3.0",
+    "version": "4.0.0",
+    "tag": "v4.0.0",
     "commit": "local-example"
   },
   "prompts": {

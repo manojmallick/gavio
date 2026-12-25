@@ -163,6 +163,73 @@ def test_state_records_tool_calls_by_hash_and_keeps_first_seen_order() -> None:
     assert {h for _, h in state.tool_calls} == hashes
 
 
+def test_progress_signal_only_clears_repeat_counts_when_it_strictly_increases() -> None:
+    state = LoopGuardState()
+    call = ToolCall(id="c", name="poll", arguments={"job": "synthetic"})
+    assert state.observe_progress(4) is False  # first value establishes a baseline
+    state.record(0, [call])
+    assert state.observe_progress(4) is False
+    assert state.observe_progress(3) is False
+    assert list(state.tool_calls.values()) == [1]
+    assert state.observe_progress(5) is True
+    assert state.tool_calls == {}
+    assert state.steps == 1
+
+
+def test_progress_benchmark_compares_step_cap_current_guard_and_candidate() -> None:
+    current_policy = LoopGuardPolicy(id="current", max_steps=12, max_repeated_tool_calls=3)
+    step_only_policy = LoopGuardPolicy(id="step-only", max_steps=12)
+    call = ToolCall(id="poll", name="check_status", arguments={"job": "synthetic"})
+
+    def stop_position(
+        counters: list[int], policy: LoopGuardPolicy, *, observe_progress: bool
+    ) -> int | None:
+        state = LoopGuardState()
+        for position, counter in enumerate(counters, start=1):
+            if observe_progress:
+                state.observe_progress(counter)
+            decision = evaluate_loop_guard(policy, state, run_id="run", elapsed_seconds=0)
+            if decision.blocked:
+                return position
+            state.record(0, [call])
+        return None
+
+    progress_legacy_stops = 0
+    progress_candidate_stops = 0
+    progress_step_only_stops = 0
+    stalled_current_stops = 0
+    stalled_candidate_stops = 0
+    stalled_step_only_positions: list[int] = []
+    for _ in range(40):
+        progress = list(range(8))
+        progress_legacy_stops += stop_position(
+            progress, current_policy, observe_progress=False
+        ) is not None
+        progress_candidate_stops += stop_position(
+            progress, current_policy, observe_progress=True
+        ) is not None
+        progress_step_only_stops += stop_position(
+            progress, step_only_policy, observe_progress=False
+        ) is not None
+        stalled = [0] * 13
+        stalled_current_stops += stop_position(
+            stalled, current_policy, observe_progress=False
+        ) == 4
+        stalled_candidate_stops += stop_position(
+            stalled, current_policy, observe_progress=True
+        ) == 4
+        stalled_step_only_positions.append(
+            stop_position(stalled, step_only_policy, observe_progress=False) or 0
+        )
+
+    assert progress_legacy_stops == 40
+    assert progress_candidate_stops == 0
+    assert progress_step_only_stops == 0
+    assert stalled_current_stops == 40
+    assert stalled_candidate_stops == 40
+    assert stalled_step_only_positions == [13] * 40
+
+
 def test_root_run_resolver_is_bounded_and_validated() -> None:
     resolver = RootRunResolver(3)
     for index in range(10):

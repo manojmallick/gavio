@@ -102,6 +102,7 @@ public final class TraceEmitter {
         data.put("retryCount", ctx.retryCount());
         data.put("latencyMs", elapsedMs());
         data.put("costUsd", response.costUsd());
+        putCostAssessment(data, response);
         Double cacheSavingsUsd = metadataNumber(response.metadata(), "cacheSavingsUsd", "cache_savings_usd");
         if (cacheSavingsUsd != null) {
             data.put("cacheSavingsUsd", cacheSavingsUsd);
@@ -279,6 +280,7 @@ public final class TraceEmitter {
         data.put("provider", request.provider().value());
         data.put("model", request.model());
         data.put("attempt", attempt);
+        data.put("attemptId", request.traceId() + ":" + attempt);
         emit("provider.call.start", data);
     }
 
@@ -287,6 +289,7 @@ public final class TraceEmitter {
         data.put("durationUs", Math.max(0, durationNs / 1_000L));
         data.put("status", "ok");
         data.put("attempt", attempt);
+        data.put("attemptId", response.traceId() + ":" + attempt);
         if (response.modelVersion() != null && !response.modelVersion().isEmpty()) {
             data.put("modelVersion", response.modelVersion());
         }
@@ -299,6 +302,7 @@ public final class TraceEmitter {
             data.put("usage", u);
         }
         data.put("costUsd", response.costUsd());
+        putCostAssessment(data, response);
         emit("provider.call.end", data);
     }
 
@@ -307,6 +311,7 @@ public final class TraceEmitter {
         data.put("durationUs", Math.max(0, durationNs / 1_000L));
         data.put("status", "error");
         data.put("attempt", attempt);
+        data.put("attemptId", traceId + ":" + attempt);
         data.put("errorType", cause.getClass().getSimpleName());
         emit("provider.call.end", data);
     }
@@ -331,6 +336,13 @@ public final class TraceEmitter {
             }
         }
         return out;
+    }
+
+    private static void putCostAssessment(Map<String, Object> data, GavioResponse response) {
+        Object value = response.metadata().get("gavioCostAssessment");
+        if (value instanceof Map<?, ?> map) {
+            data.put("gavioCostAssessment", map);
+        }
     }
 
     @SuppressWarnings("unchecked")

@@ -208,6 +208,21 @@ public final class GeminiAdapter extends AbstractProviderAdapter {
                 null);
     }
 
+    /** Return an inclusive input/cache breakdown when cached content tokens are reported. */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> usageBreakdownFromResponse(Map<String, Object> payload) {
+        Map<String, Object> usage = payload.get("usageMetadata") instanceof Map<?, ?> u
+                ? (Map<String, Object>) u : Map.of();
+        if (!usage.containsKey("cachedContentTokenCount")) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("inputTokens", asInt(usage.get("promptTokenCount")));
+        out.put("outputTokens", asInt(usage.get("candidatesTokenCount")));
+        out.put("cacheReadTokens", asInt(usage.get("cachedContentTokenCount")));
+        out.put("cacheWriteTokens", 0);
+        out.put("inputBasis", "inclusive");
+        return out;
+    }
+
     @Override
     public CompletableFuture<GavioResponse> complete(GavioRequest request) {
         if (apiKey == null || apiKey.isEmpty()) {
@@ -219,7 +234,7 @@ public final class GeminiAdapter extends AbstractProviderAdapter {
         String url = baseUrl + "/models/" + request.model() + ":generateContent?key=" + apiKey;
         return HttpJson.postJson(url, payload, Map.of(), timeoutSeconds)
                 .thenApply(data -> buildCompletionResponse(
-                        request, fromProviderResponse(data), started));
+                        request, fromProviderResponse(data), started, usageBreakdownFromResponse(data)));
     }
 
     private record CallRef(String name, boolean supplied) {

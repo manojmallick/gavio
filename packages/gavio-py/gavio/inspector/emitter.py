@@ -67,6 +67,7 @@ class TraceEmitter:
             "latency_ms": self._elapsed_ms(),
             "interceptors_fired": list(ctx.interceptors_fired),
             "cost_usd": response.cost_usd,
+            "cost_assessment": _metadata_assessment(response.metadata),
             "cache_savings_usd": _metadata_number(
                 response.metadata, "cacheSavingsUsd", "cache_savings_usd"
             ),
@@ -205,7 +206,10 @@ class TraceEmitter:
             self._attempt += 1
             self._emit(
                 "provider.call.start",
-                events.provider_call_start_data(provider_name, request.model, self._attempt),
+                events.provider_call_start_data(
+                    provider_name, request.model, self._attempt,
+                    attempt_id=f"{self._trace_id}:{self._attempt}",
+                ),
             )
             started = time.perf_counter_ns()
             try:
@@ -218,6 +222,7 @@ class TraceEmitter:
                         duration_us,
                         "error",
                         attempt=self._attempt,
+                        attempt_id=f"{self._trace_id}:{self._attempt}",
                         error_type=type(error).__name__,
                     ),
                 )
@@ -230,9 +235,11 @@ class TraceEmitter:
                     duration_us,
                     "ok",
                     attempt=self._attempt,
+                    attempt_id=f"{self._trace_id}:{self._attempt}",
                     model_version=response.model_version or None,
                     usage=response.usage,
                     cost_usd=response.cost_usd,
+                    cost_assessment=_metadata_assessment(response.metadata),
                 ),
             )
             return response
@@ -249,3 +256,8 @@ def _metadata_number(metadata: dict[str, Any], *keys: str) -> float | None:
         if isinstance(value, (int, float)) and value >= 0:
             return float(value)
     return None
+
+
+def _metadata_assessment(metadata: dict[str, Any]) -> dict[str, Any] | None:
+    value = metadata.get("gavioCostAssessment")
+    return value if isinstance(value, dict) else None

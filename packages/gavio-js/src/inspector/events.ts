@@ -185,29 +185,34 @@ export function providerCallStartData(
   provider: string,
   model: string,
   attempt: number,
+  attemptId?: string,
 ): Record<string, unknown> {
-  return { provider, model, attempt }
+  return { provider, model, attempt, ...(attemptId ? { attemptId } : {}) }
 }
 
 export interface ProviderCallEndMeta {
   attempt?: number
+  attemptId?: string
   durationUs: number
   status: 'ok' | 'error'
   errorType?: string
   modelVersion?: string
   usage?: { promptTokens: number; completionTokens: number; totalTokens: number }
   costUsd?: number
+  gavioCostAssessment?: Record<string, unknown>
 }
 
 export function providerCallEndData(meta: ProviderCallEndMeta): Record<string, unknown> {
   const data: Record<string, unknown> = { durationUs: meta.durationUs, status: meta.status }
   if (meta.attempt !== undefined) data['attempt'] = meta.attempt
+  if (meta.attemptId !== undefined) data['attemptId'] = meta.attemptId
   if (meta.errorType !== undefined) data['errorType'] = meta.errorType
   if (meta.modelVersion !== undefined && meta.modelVersion !== '') {
     data['modelVersion'] = meta.modelVersion
   }
   if (meta.usage !== undefined) data['usage'] = meta.usage
   if (meta.costUsd !== undefined) data['costUsd'] = meta.costUsd
+  if (meta.gavioCostAssessment !== undefined) data['gavioCostAssessment'] = meta.gavioCostAssessment
   return data
 }
 
@@ -217,6 +222,7 @@ export interface TraceEndMeta {
   status: 'ok' | 'error' | 'blocked'
   latencyMs: number
   costUsd?: number
+  gavioCostAssessment?: Record<string, unknown>
   cacheSavingsUsd?: number
   cacheHit?: boolean
   cacheType?: string | null
@@ -232,6 +238,7 @@ export function traceEndData(meta: TraceEndMeta): Record<string, unknown> {
     interceptorsFired: [...meta.interceptorsFired],
   }
   if (meta.costUsd !== undefined) data['costUsd'] = meta.costUsd
+  if (meta.gavioCostAssessment !== undefined) data['gavioCostAssessment'] = meta.gavioCostAssessment
   if (meta.cacheSavingsUsd !== undefined) data['cacheSavingsUsd'] = meta.cacheSavingsUsd
   if (meta.cacheHit !== undefined) data['cacheHit'] = meta.cacheHit
   if (meta.cacheType !== undefined) data['cacheType'] = meta.cacheType

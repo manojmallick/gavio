@@ -84,6 +84,8 @@ export default defineConfig({
           { text: 'Architecture', link: '/guide/architecture' },
           { text: 'Interceptors', link: '/guide/interceptors' },
           { text: 'Inspector', link: '/guide/inspector' },
+          { text: 'Tool comparison', link: '/guide/tool-comparison' },
+          { text: 'v4.0.0 release plan', link: '/guide/release-v4.0' },
           { text: 'Runtime Events', link: '/guide/runtime-events' },
           { text: 'Prompt Registry + Evals', link: '/guide/prompt-registry-evals' },
           { text: 'Control Plane', link: '/guide/control-plane' },

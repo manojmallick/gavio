@@ -66,7 +66,8 @@ public final class AzureOpenAiAdapter extends AbstractProviderAdapter {
 
         return HttpJson.postJson(url(request), payload, Map.of("api-key", apiKey), timeoutSeconds)
                 .thenApply(data -> buildCompletionResponse(
-                        request, fromProviderResponse(data), started));
+                        request, fromProviderResponse(data), started,
+                        ChatCompletionsWire.usageBreakdownFromResponse(data)));
     }
 
     @Override

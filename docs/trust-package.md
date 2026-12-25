@@ -126,7 +126,7 @@ from gavio import build_production_trust_bundle, verify_production_trust_bundle
 bundle = build_production_trust_bundle(
     bundle_id="trust-prod-support-2026-07-12",
     generated_at="2026-07-12T12:00:00Z",
-    release={"version": "3.3.0", "tag": "v3.3.0"},
+    release={"version": "4.0.0", "tag": "v4.0.0"},
     runtime={
         "environment": "production",
         "policySource": "project:prod-support",
@@ -146,7 +146,7 @@ import { buildProductionTrustBundle, verifyProductionTrustBundle } from 'gavio'
 const bundle = buildProductionTrustBundle({
   bundleId: 'trust-prod-support-2026-07-12',
   generatedAt: '2026-07-12T12:00:00Z',
-  release: { version: '3.3.0', tag: 'v3.3.0' },
+  release: { version: '4.0.0', tag: 'v4.0.0' },
   runtime: {
     environment: 'production',
     policySource: 'project:prod-support',
@@ -163,7 +163,7 @@ Java:
 ```java
 Map<String, Object> bundle = ProductionTrust.builder("trust-prod-support-2026-07-12")
     .generatedAt("2026-07-12T12:00:00Z")
-    .release("3.3.0", "v3.3.0", commit)
+    .release("4.0.0", "v4.0.0", commit)
     .runtime("production", "project:prod-support", true, "metadata_only")
     .auditChain(recordCount, chainOk, headHash, tailHash)
     .build();
@@ -183,7 +183,7 @@ report = build_residency_evidence_report(
     period_start="2026-07-12T00:00:00Z",
     period_end="2026-07-13T00:00:00Z",
     generated_at="2026-07-13T01:00:00Z",
-    release={"version": "3.3.0"},
+    release={"version": "4.0.0"},
     runtime={"environment": "production", "policySource": "project:prod", "eventExportMode": "metadata_only"},
     audit_records=audit_records,
 )
@@ -198,7 +198,7 @@ const report = buildResidencyEvidenceReport({
   periodStart: '2026-07-12T00:00:00Z',
   periodEnd: '2026-07-13T00:00:00Z',
   generatedAt: '2026-07-13T01:00:00Z',
-  release: { version: '3.3.0' },
+  release: { version: '4.0.0' },
   runtime: { environment: 'production', policySource: 'project:prod', eventExportMode: 'metadata_only' },
   auditRecords,
 })
@@ -209,7 +209,7 @@ console.log(verifyProductionTrustBundle(report).valid)
 Map<String, Object> report = ResidencyEvidenceReport.build(
     ProductionTrust.builder("residency-prod-2026-07-12")
         .generatedAt("2026-07-13T01:00:00Z")
-        .release("3.3.0", "v3.3.0", commit)
+        .release("4.0.0", "v4.0.0", commit)
         .runtime("production", "project:prod", true, "metadata_only"),
     auditRecords,
     "2026-07-12T00:00:00Z",

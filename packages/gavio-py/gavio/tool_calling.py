@@ -177,6 +177,7 @@ class ProviderCompletion:
     finish_reason: FinishReason | None = None
     usage: TokenUsage = field(default_factory=TokenUsage)
     model_version: str | None = None
+    usage_breakdown: dict[str, int | str] | None = None
 
     def to_wire(self) -> dict[str, Any]:
         """The spec (camelCase) shape used by the shared test vectors."""
@@ -190,6 +191,11 @@ class ProviderCompletion:
                 "totalTokens": self.usage.total_tokens,
             },
             "modelVersion": self.model_version,
+            **(
+                {"usageBreakdown": dict(self.usage_breakdown)}
+                if self.usage_breakdown is not None
+                else {}
+            ),
         }
 
 

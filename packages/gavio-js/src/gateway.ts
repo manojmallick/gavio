@@ -306,9 +306,9 @@ export class Gateway {
    *
    * The provider stream is buffered in full so the post-interceptor pipeline
    * (guardrails, PII restore, audit) runs on the complete response before any
-   * chunk reaches the caller. Pre/post interceptors run via the chain; executor
-   * policies (retry, circuit breaker, cache) are not applied to the streaming
-   * path.
+   * chunk reaches the caller. Only strict reservation policies wrap the stream.
+   * Other executor policies are excluded because retrying a partially consumed
+   * stream needs an explicit provider-specific replay contract.
    */
   async *stream(opts: CompleteOptions): AsyncGenerator<string> {
     const adapter = this.resolveAdapter()
@@ -344,8 +344,8 @@ export class Gateway {
     }
 
     if (this.inspectorInstance === null) {
-      const { chain } = this.buildPipeline(adapter, ctx)
-      const response = await chain.execute(request, ctx, bufferingExecutor)
+      const { chain, executor } = this.buildPipeline(adapter, ctx, bufferingExecutor, undefined, true)
+      const response = await chain.execute(request, ctx, executor)
       // Post-interceptors have run on the fully buffered response; emit it now.
       yield response.content
       return
@@ -354,7 +354,7 @@ export class Gateway {
     // Streaming is buffered (F-REL-06), so the inspector sees the same event
     // shape as complete(): trace.start → provider.call.* → trace.end.
     const emitter = this.inspectorInstance.beginTrace(request)
-    const { chain, executor } = this.buildPipeline(adapter, ctx, bufferingExecutor, emitter)
+    const { chain, executor } = this.buildPipeline(adapter, ctx, bufferingExecutor, emitter, true)
     emitter.traceStart(request, ctx)
     let response: GavioResponse
     try {
@@ -382,6 +382,7 @@ export class Gateway {
     ctx: InterceptorContext,
     call?: Executor,
     emitter?: TraceEmitter,
+    strictReservationsOnly = false,
   ): { chain: InterceptorChain; executor: Executor } {
     let interceptors = [...this.interceptors]
 
@@ -390,7 +391,13 @@ export class Gateway {
       interceptors = [auditInterceptor(), ...interceptors]
     }
 
-    const policies = interceptors.filter(isExecutorPolicy)
+    const registeredPolicies = interceptors.filter(isExecutorPolicy).filter(
+      (policy) => !strictReservationsOnly || policy.strictReservationInnermost === true,
+    )
+    const policies = [
+      ...registeredPolicies.filter((policy) => policy.strictReservationInnermost !== true),
+      ...registeredPolicies.filter((policy) => policy.strictReservationInnermost === true),
+    ]
     const regular = interceptors.filter((i) => !isExecutorPolicy(i))
     const chain = new InterceptorChain(regular)
 
@@ -413,6 +420,8 @@ export class Gateway {
     }
     let executor: Executor = async (request) => {
       enforceResidency(request.residency, adapter.endpointRegions ?? [], ctx)
+      ctx.state['gavio:provider-dispatch-count'] =
+        Number(ctx.state['gavio:provider-dispatch-count'] ?? 0) + 1
       return providerExecutor(request)
     }
     // Wrap so the first-registered policy ends up outermost.

@@ -52,9 +52,10 @@ interceptors, with **identical behaviour across three languages** — enforced b
 - **Inspector** — opt-in dev-time visualizer: live traces, per-interceptor waterfall, PII redaction diffs, and pipeline lints at `http://127.0.0.1:7411` (`inspect(true)` or `GAVIO_INSPECT=1`).
 - **Inspector agentic & production mode** — multi-agent call graphs and session views, trace replay & edit-resend (full mode only), RED stats, hash-chain verification, PII-sanitized export of any trace as a test case, and a read-only dashboard over a persisted audit store: `gavio inspect --store audit.jsonl`.
 
-> **Status:** v3.3.0 is the current stable package line. Gavio has an API
-> stability guarantee, a 24-month 1.x LTS policy, and release automation that
-> checks lockstep SDK versions before publishing. See
+> **Status:** v4.0.0 release candidate metadata and install examples are
+> prepared. Registry publication is pending the release PR and tag workflow.
+> Gavio has an API stability guarantee, a 24-month 1.x LTS policy, and release
+> automation that checks lockstep SDK versions before publishing. See
 > [STABILITY.md](./STABILITY.md) and the [CHANGELOG](./CHANGELOG.md).
 
 ---
@@ -94,6 +95,7 @@ last pre-1.0 product milestones, then v1.0.0 became the stable release.
 | `3.2.1` | Tool calling everywhere + loop guard | Tool calling in the JavaScript and Java SDKs, so all three share one `ToolCall` / `ToolResult` model; loop guard (max steps, cost, wall time, repeated tool calls) in all three SDKs; runaway-agent example `26`; Maven Central publish fix |
 | `3.2.2` | CLI reliability + full example parity | CLI edge-case fixes, runnable examples across all three SDKs, generated Inspector budgets and version-truth checks |
 | `3.3.0` | Semantic eval + agent task evidence | Judge tiers, batching, caching, calibration and audit evidence; Google Discovery Engine; cross-SDK TaskRecords, agent budgets, trajectory assertions and task result judging |
+| `4.0.0` | Accounting + governance evidence | Request-level residency, compliance evidence exports, exact cost reconciliation, strict budget reservations, and progress-aware loop governance |
 
 ---
 
@@ -151,6 +153,7 @@ pipeline in reverse order:
 - **Ecosystem Integrations** — compatibility matrix, metadata helpers, adapter payload helpers, conformance-generated trust evidence, and offline recipes for common gateways, observability tools, eval tools, frameworks, and provider SDKs.
 - **Prompt Registry + Evals** — file-backed semver prompt manifests, approval metadata, metadata-safe diffs, prompt lineage, deterministic eval reports, `gavio eval run` CI gates, prompt-to-eval links, triage metadata, and prompt release bundles.
 - **Cost Intelligence** — tenant/feature/user attribution, `/api/cost-report`, retry overhead, cache savings, and scoped budget fallback.
+- **v4.0.0 release candidate** — structured cost evidence, strict per-attempt budget reservations, progress-aware loop governance, and regulatory evidence artifacts. External evidence goals remain open and are listed in the [release plan](./docs/release-v4.0.md).
 - **Cost Governance v2** — budget policy/decision contracts, projected-spend controls, fallback/downgrade/dry-run actions, budget-aware reports, and `gavio cost report`.
 - **Domain-aware Policy Packs** — signed catalog manifests for core, finance, healthcare, legal, HR, support, code security, and regional identifiers, plus custom regex-rule packs with overrides and false-positive suppression.
 - **Tool Runtime** — validate tool inputs/outputs, freshness, conflicts, permissions, approvals, replay records, and MCP provenance before tool results re-enter model context.
@@ -251,9 +254,9 @@ The Java snippet uses `gavio-core`, `gavio-interceptor-pii`, and
 
 | Language | Command | Docs |
 |---|---|---|
-| **Python** 3.10+ | `pip install gavio==3.3.0` | [packages/gavio-py](./packages/gavio-py/README.md) · [docs/packages/python.md](./docs/packages/python.md) |
-| **JavaScript** (Node 18+) | `npm install gavio@3.3.0` | [packages/gavio-js](./packages/gavio-js/README.md) · [docs/packages/javascript.md](./docs/packages/javascript.md) |
-| **Java** 17+ (Maven) | `io.github.manojmallick:gavio-core:3.3.0` plus interceptor artifacts as needed | [packages/gavio-java](./packages/gavio-java/README.md) · [docs/packages/java.md](./docs/packages/java.md) |
+| **Python** 3.10+ | `pip install gavio==4.0.0` | [packages/gavio-py](./packages/gavio-py/README.md) · [docs/packages/python.md](./docs/packages/python.md) |
+| **JavaScript** (Node 18+) | `npm install gavio@4.0.0` | [packages/gavio-js](./packages/gavio-js/README.md) · [docs/packages/javascript.md](./docs/packages/javascript.md) |
+| **Java** 17+ (Maven) | `io.github.manojmallick:gavio-core:4.0.0` plus interceptor artifacts as needed | [packages/gavio-java](./packages/gavio-java/README.md) · [docs/packages/java.md](./docs/packages/java.md) |
 
 ---
 
@@ -295,6 +298,10 @@ compared side by side.
 | 35 | Compliance Evidence Export — build and verify a framework-period index from a catalogue and residency Trust Bundle | [py](./examples/python/35-compliance-evidence-export/) | [js](./examples/javascript/35-compliance-evidence-export/) | [java](./examples/java/35-compliance-evidence-export/) | no |
 | 36 | Compliance Gap Report — list per-article evidence gaps from a catalogue and Platform Runtime Profile | [py](./examples/python/36-compliance-gap-report/) | [js](./examples/javascript/36-compliance-gap-report/) | [java](./examples/java/36-compliance-gap-report/) | no |
 | 37 | DORA Provider Register — export observed provider rows for B_05.01 from verified metadata and runtime events | [py](./examples/python/37-dora-provider-register/) | [js](./examples/javascript/37-dora-provider-register/) | [java](./examples/java/37-dora-provider-register/) | no |
+| 38 | Cost Governance Evidence — exact modeled pricing, attempt-level reconciliation, fallback, denial, cache hit, and late-usage correction | [py](./examples/python/38-cost-governance-evidence/) | [js](./examples/javascript/38-cost-governance-evidence/) | [java](./examples/java/38-cost-governance-evidence/) | no |
+| 39 | Strict Budget Reservations — in-memory concurrent holds, exact settlement, and explicit bound limits | [py](./examples/python/39-strict-budget-reservations/) | [js](./examples/javascript/39-strict-budget-reservations/) | [java](./examples/java/39-strict-budget-reservations/) | no |
+| 40 | Shared Budget Journal — reopen a reservation and settle it from another SDK on the same host | [py](./examples/python/40-shared-budget-journal/) | [js](./examples/javascript/40-shared-budget-journal/) | [java](./examples/java/40-shared-budget-journal/) | no |
+| 41 | Loop Progress Governance — allow declared progress, stop stalled repeated actions, record a blocked decision, and recover | [py](./examples/python/41-loop-progress-governance/) | [js](./examples/javascript/41-loop-progress-governance/) | [java](./examples/java/41-loop-progress-governance/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. All other examples run with
@@ -315,7 +322,7 @@ optional extras include `gavio[redis]`, `gavio[presidio]`, `gavio[otel]`,
 `gavio[elasticsearch]`, `gavio[pgvector]`, and `gavio[ocr]`.
 
 ```bash
-pip install gavio==3.3.0
+pip install gavio==4.0.0
 ```
 
 → **[Full Python guide](./docs/packages/python.md)** · [package README](./packages/gavio-py/README.md)
@@ -327,7 +334,7 @@ with per-subpath `exports` for tree-shaking. Native `fetch`, `node:crypto`.
 Node 18+, Deno, Bun.
 
 ```bash
-npm install gavio@3.3.0
+npm install gavio@4.0.0
 ```
 
 → **[Full JavaScript guide](./docs/packages/javascript.md)** · [package README](./packages/gavio-js/README.md)
@@ -347,17 +354,17 @@ Quickstart stack:
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-core</artifactId>
-  <version>3.3.0</version>
+  <version>4.0.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-pii</artifactId>
-  <version>3.3.0</version>
+  <version>4.0.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-audit</artifactId>
-  <version>3.3.0</version>
+  <version>4.0.0</version>
 </dependency>
 ```
 
@@ -388,7 +395,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | Retry (exp backoff + jitter), Fallback chain, Timeout | `F-REL-01/02/07` | 0.1.0 |
 | Circuit breaker, Load balancer (weighted round-robin) | `F-REL-03/04` | 0.2.0 |
 | Streaming reliability — buffer response before post-interceptors run | `F-REL-06` | 0.3.0 |
-| Loop guard — stop a runaway agent per root run: max steps, cost, wall time and repeated tool calls; stop, fall back or dry-run; verdict on the audit record. **Python, JavaScript and Java** | `F-REL-09` | 3.2.1 |
+| Loop guard — stop a runaway agent per root run: max steps, cost, wall time and repeated tool calls; stop, fall back or dry-run; progress signals, explicit blocked status and audit evidence. **Python, JavaScript and Java** | `F-REL-09` | 3.2.1 |
 
 ### 💰 Cost & governance
 

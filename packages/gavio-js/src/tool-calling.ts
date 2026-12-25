@@ -9,6 +9,7 @@
 import { ConfigurationError, MalformedToolCallError } from './errors.js'
 import { FinishReason, TokenUsage, ToolCall } from './types.js'
 import type { Message, ToolChoice, ToolDefinition } from './types.js'
+import type { UsageBreakdown } from './pricing.js'
 
 export const EMPTY_OBJECT_SCHEMA: Record<string, unknown> = { type: 'object', properties: {} }
 
@@ -213,6 +214,7 @@ export interface ProviderCompletionInit {
   toolCalls?: ToolCall[]
   finishReason?: FinishReason | null
   usage?: TokenUsage
+  usageBreakdown?: UsageBreakdown
   modelVersion?: string | null
 }
 
@@ -222,6 +224,7 @@ export class ProviderCompletion {
   readonly toolCalls: ToolCall[]
   readonly finishReason: FinishReason | null
   readonly usage: TokenUsage
+  readonly usageBreakdown: UsageBreakdown | null
   readonly modelVersion: string | null
 
   constructor(init: ProviderCompletionInit = {}) {
@@ -229,6 +232,7 @@ export class ProviderCompletion {
     this.toolCalls = init.toolCalls ?? []
     this.finishReason = init.finishReason ?? null
     this.usage = init.usage ?? new TokenUsage()
+    this.usageBreakdown = init.usageBreakdown ?? null
     this.modelVersion = init.modelVersion ?? null
   }
 
@@ -239,6 +243,7 @@ export class ProviderCompletion {
     finishReason: FinishReason | null
     usage: ReturnType<TokenUsage['toJSON']>
     modelVersion: string | null
+    usageBreakdown?: UsageBreakdown
   } {
     return {
       content: this.content,
@@ -246,6 +251,7 @@ export class ProviderCompletion {
       finishReason: this.finishReason,
       usage: this.usage.toJSON(),
       modelVersion: this.modelVersion,
+      ...(this.usageBreakdown ? { usageBreakdown: this.usageBreakdown } : {}),
     }
   }
 }

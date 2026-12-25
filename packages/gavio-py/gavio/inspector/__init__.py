@@ -24,6 +24,7 @@ from .analytics import build_dag, build_sessions, build_stats, build_task_record
 from .buffer import RingBuffer
 from .bus import InspectorBus
 from .config import InspectorConfig
+from .cost_reconciliation import build_cost_reconciliation_report
 from .emitter import TraceEmitter
 from .export import export_trace, sanitize_messages
 from .inspector import Inspector
@@ -41,6 +42,7 @@ __all__ = [
     "build_sessions",
     "build_stats",
     "build_task_records",
+    "build_cost_reconciliation_report",
     "export_trace",
     "open_store",
     "sanitize_messages",

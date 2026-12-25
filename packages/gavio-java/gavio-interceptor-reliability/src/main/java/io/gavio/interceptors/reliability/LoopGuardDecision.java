@@ -6,8 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The loop guard's verdict on one provider call (F-REL-09). Metadata only: counts, a cost and a
- * time — never prompts, responses or tool arguments. Shape: {@code spec/LoopGuardDecision.schema.json}.
+ * The loop guard's verdict on one provider call (F-REL-09). Metadata only: counts, flags and
+ * optional caller progress references — never prompts, responses or tool arguments. Shape:
+ * {@code spec/LoopGuardDecision.schema.json}.
  *
  * @param allowed false only for action {@code stop}
  * @param action {@code allow}, {@code stop}, {@code fallback} or {@code dry_run}
@@ -51,6 +52,11 @@ public record LoopGuardDecision(
         breaches = List.copyOf(breaches);
     }
 
+    /** Whether this decision prevents the provider call from being dispatched. */
+    public boolean blocked() {
+        return !allowed;
+    }
+
     /** This verdict downgraded to a recorded breach: the call goes through unchanged. */
     LoopGuardDecision asDryRun() {
         return new LoopGuardDecision(policyId, runId, true, "dry_run", breached, breaches, reason,
@@ -63,6 +69,7 @@ public record LoopGuardDecision(
         out.put("policyId", policyId);
         out.put("runId", runId);
         out.put("allowed", allowed);
+        out.put("blocked", blocked());
         out.put("action", action);
         out.put("breached", breached);
         out.put("breaches", new ArrayList<>(breaches));

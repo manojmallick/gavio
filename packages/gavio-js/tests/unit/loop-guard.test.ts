@@ -38,6 +38,65 @@ const read = (relative: string): Doc =>
   JSON.parse(readFileSync(fileURLToPath(new URL(relative, ROOT)), 'utf8'))
 const VECTORS = read('test-vectors/loop-guard/decisions.json')
 
+describe('loop guard progress state', () => {
+  it('clears repeat counts only when the caller signal strictly increases', () => {
+    const state = new LoopGuardState()
+    const call = new ToolCall({ id: 'c', name: 'poll', arguments: { job: 'synthetic' } })
+    expect(state.observeProgress(4)).toBe(false) // first value establishes a baseline
+    state.record(0, [call])
+    expect(state.observeProgress(4)).toBe(false)
+    expect(state.observeProgress(3)).toBe(false)
+    expect(state.toolCalls.size).toBe(1)
+    expect(state.observeProgress(5)).toBe(true)
+    expect(state.toolCalls.size).toBe(0)
+    expect(state.steps).toBe(1)
+  })
+
+  it('compares 40 progress and 40 stalled sequences with step-cap and prior guard behavior', () => {
+    const currentPolicy = policy({ maxSteps: 12, maxRepeatedToolCalls: 3 })
+    const stepOnlyPolicy = policy({ maxSteps: 12 })
+    const call = new ToolCall({ id: 'poll', name: 'check_status', arguments: { job: 'synthetic' } })
+    const stopPosition = (
+      counters: number[],
+      selectedPolicy: LoopGuardPolicyInit,
+      observeProgress: boolean,
+    ): number | null => {
+      const state = new LoopGuardState()
+      for (const [index, counter] of counters.entries()) {
+        if (observeProgress) state.observeProgress(counter)
+        const decision = evaluateLoopGuard({ policy: selectedPolicy, state, runId: 'run' })
+        if (decision.blocked) return index + 1
+        state.record(0, [call])
+      }
+      return null
+    }
+
+    let legacyFalseStops = 0
+    let candidateFalseStops = 0
+    let stepOnlyFalseStops = 0
+    let stalledCurrentStops = 0
+    let stalledCandidateStops = 0
+    const stalledStepOnlyPositions: number[] = []
+    for (let sequence = 0; sequence < 40; sequence += 1) {
+      const progress = Array.from({ length: 8 }, (_, counter) => counter)
+      if (stopPosition(progress, currentPolicy, false) !== null) legacyFalseStops += 1
+      if (stopPosition(progress, currentPolicy, true) !== null) candidateFalseStops += 1
+      if (stopPosition(progress, stepOnlyPolicy, false) !== null) stepOnlyFalseStops += 1
+      const stalled = Array.from({ length: 13 }, () => 0)
+      if (stopPosition(stalled, currentPolicy, false) === 4) stalledCurrentStops += 1
+      if (stopPosition(stalled, currentPolicy, true) === 4) stalledCandidateStops += 1
+      stalledStepOnlyPositions.push(stopPosition(stalled, stepOnlyPolicy, false) ?? 0)
+    }
+
+    expect(legacyFalseStops).toBe(40)
+    expect(candidateFalseStops).toBe(0)
+    expect(stepOnlyFalseStops).toBe(0)
+    expect(stalledCurrentStops).toBe(40)
+    expect(stalledCandidateStops).toBe(40)
+    expect(stalledStepOnlyPositions).toStrictEqual(Array.from({ length: 40 }, () => 13))
+  })
+})
+
 // ---- shared vectors ------------------------------------------------------------------
 
 describe('loop guard vectors — decisions', () => {
@@ -289,6 +348,91 @@ describe('loop guard interceptor — stopping a runaway agent', () => {
     expect(JSON.stringify(stopped.decision)).not.toContain(secret)
   })
 
+  it('distinguishes progress from stalled repeated polling across 40 sequences', async () => {
+    const toolCall = new ToolCall({ id: 'poll', name: 'check_status', arguments: { job: 'synthetic' } })
+    const { adapter, models } = scripted({ toolCalls: [toolCall] })
+    const sink = new CollectingSink()
+    const gateway = gatewayFor(
+      adapter,
+      loopGuard({ policy: policy({ maxSteps: 12, maxRepeatedToolCalls: 3 }) }),
+      { sink },
+    )
+
+    for (let sequence = 0; sequence < 40; sequence += 1) {
+      const runId = `progress-${sequence}`
+      for (let counter = 0; counter < 8; counter += 1) {
+        await gateway.complete({
+          messages: MESSAGES,
+          metadata: {
+            runId,
+            loopGuardProgressCounter: counter,
+            loopGuardPriorAttemptRef: `${runId}-attempt-${counter}`,
+          },
+        })
+      }
+    }
+    expect(sink.records[0]!.loopGuard!.progressAdvanced).toBe(false)
+    expect(sink.records[1]!.loopGuard!.progressAdvanced).toBe(true)
+
+    for (let sequence = 0; sequence < 40; sequence += 1) {
+      const runId = `stalled-${sequence}`
+      const stalled = () =>
+        gateway.complete({
+          messages: MESSAGES,
+          metadata: {
+            runId,
+            loopGuardProgressCounter: 0,
+            loopGuardPriorAttemptRef: `${runId}-prior`,
+          },
+        })
+      await stalled()
+      await stalled()
+      await stalled()
+      const stopped = await caught(
+        gateway.complete({
+          messages: MESSAGES,
+          metadata: {
+            runId,
+            loopGuardProgressCounter: 0,
+            loopGuardPriorAttemptRef: `${runId}-attempt-3`,
+          },
+        }),
+      )
+      expect(stopped.decision['blocked']).toBe(true)
+      expect(stopped.decision['progressCounter']).toBe(0)
+      expect(stopped.decision['progressAdvanced']).toBe(false)
+      expect(stopped.decision['priorAttemptRef']).toBe(`${runId}-attempt-3`)
+      expect(stopped.decision['breached']).toBe('repeated_tool_call')
+
+      await gateway.complete({
+        messages: MESSAGES,
+        metadata: {
+          runId,
+          loopGuardProgressCounter: 1,
+          loopGuardPriorAttemptRef: `${runId}-recovered-from-3`,
+        },
+      })
+    }
+
+    expect(models).toHaveLength(40 * 8 + 40 * 4)
+  })
+
+  it('rejects invalid progress metadata before provider dispatch', async () => {
+    const { adapter, models } = scripted()
+    const gateway = gatewayFor(adapter, loopGuard({ policy: policy() }))
+    for (const counter of [true, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      await expect(
+        gateway.complete({ messages: MESSAGES, metadata: { loopGuardProgressCounter: counter } }),
+      ).rejects.toBeInstanceOf(ConfigurationError)
+    }
+    for (const reference of ['  ', 3]) {
+      await expect(
+        gateway.complete({ messages: MESSAGES, metadata: { loopGuardPriorAttemptRef: reference } }),
+      ).rejects.toBeInstanceOf(ConfigurationError)
+    }
+    expect(models).toStrictEqual([])
+  })
+
   it('measures wall time from the first call of the run', async () => {
     let now = 1000
     const { adapter } = scripted()
@@ -408,6 +552,7 @@ describe('loop guard interceptor — actions', () => {
     const verdicts = sink.records.map((r) => r.loopGuard!)
     expect(verdicts.map((v) => v.action)).toStrictEqual(['allow', 'allow', 'dry_run', 'dry_run'])
     expect(verdicts.map((v) => v.breached)).toStrictEqual([null, null, 'max_steps', 'max_steps'])
+    expect(verdicts.every((v) => v.blocked === false)).toBe(true)
   })
 
   it('a gateway dry run never stops or reroutes', async () => {
@@ -466,6 +611,10 @@ describe('loop guard interceptor — audit, inspector, governance', () => {
       steps: 2,
       costUsd: 0.5,
       elapsedSeconds: third.elapsedSeconds,
+      blocked: false,
+      progressCounter: null,
+      progressAdvanced: false,
+      priorAttemptRef: null,
     })
     expect('loopGuard' in sink.records[2]!.toJSON()).toBe(true)
     expect(JSON.stringify(sink.records[2]!.toJSON())).not.toContain(secret)

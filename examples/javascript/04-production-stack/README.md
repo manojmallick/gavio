@@ -5,7 +5,7 @@ the semantic cache around the mock provider. The repeated request should hit the
 cache while still producing a new audit record.
 
 ```bash
-npm install gavio@3.3.0
+npm install gavio@4.0.0
 node stack.mjs
 ```
 

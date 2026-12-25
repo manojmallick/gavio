@@ -101,6 +101,19 @@ describe('GET /api/dag', () => {
   })
 })
 
+describe('GET /api/cost-reconciliation', () => {
+  it('reports attempt-level modeled cost without claiming a provider bill', async () => {
+    const { gw, base } = await serve('metadata')
+    const response = await gw.complete({ messages: [{ role: 'user', content: 'offline' }] })
+    const report = await getJson(base, `/api/cost-reconciliation?taskId=${response.traceId}`)
+    expect(report['schemaVersion']).toBe('gavio.cost-reconciliation.v1')
+    expect(report['coverage']).toBe('complete')
+    expect(report['providerAttempts']).toBe(1)
+    expect(report['knownModeledSubtotalUsd']).toBe('0.000000000000')
+    expect(report['independentBillStatus']).toBe('unavailable')
+  })
+})
+
 describe('GET /api/sessions', () => {
   it('aggregates traces by session', async () => {
     const { gw, base } = await serve()

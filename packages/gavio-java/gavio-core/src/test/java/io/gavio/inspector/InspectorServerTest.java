@@ -93,4 +93,22 @@ class InspectorServerTest {
         assertEquals(200, get(base + "/api/health", "Authorization", "Bearer hunter2").statusCode());
         assertEquals(401, get(base + "/api/health", "Authorization", "Bearer wrong").statusCode());
     }
+
+    @Test
+    void costReconciliationEndpointReportsAttemptAssessmentAndBillingLimit() throws Exception {
+        String base = serve(InspectorConfig.builder().mode(CaptureMode.METADATA));
+        gateway.complete(List.of(Message.of("user", "offline"))).join();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> traces = Json.parseObject(get(base + "/api/traces").body());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) (List<?>) traces.get("traces");
+        String traceId = String.valueOf(rows.get(0).get("traceId"));
+        Map<String, Object> report = Json.parseObject(
+                get(base + "/api/cost-reconciliation?taskId=" + traceId).body());
+        assertEquals("gavio.cost-reconciliation.v1", report.get("schemaVersion"));
+        assertEquals("complete", report.get("coverage"), report.toString());
+        assertEquals(1L, ((Number) report.get("providerAttempts")).longValue());
+        assertEquals("0.000000000000", report.get("knownModeledSubtotalUsd"));
+        assertEquals("unavailable", report.get("independentBillStatus"));
+    }
 }

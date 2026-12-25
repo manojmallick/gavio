@@ -5,6 +5,7 @@ import io.gavio.GavioResponse;
 import io.gavio.PricingProvider;
 import io.gavio.toolcalling.ProviderCompletion;
 import io.gavio.types.TokenUsage;
+import java.util.Map;
 import java.util.List;
 
 /** Base adapter sharing a pricing provider and a response builder. */
@@ -26,7 +27,7 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
                 PricingProvider.estimateTokens(request.promptText()),
                 PricingProvider.estimateTokens(content));
         String mv = reportedModelVersion().orElse(request.model());
-        return buildResponse(request, content, usage, mv, startedNanos);
+        return buildResponse(request, content, usage, mv, startedNanos, null, "chat", "estimated-from-text");
     }
 
     /**
@@ -39,7 +40,7 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
             TokenUsage usage,
             String modelVersion,
             long startedNanos) {
-        return buildResponse(request, "", usage, modelVersion, startedNanos)
+        return buildResponse(request, "", usage, modelVersion, startedNanos, null, "embedding", "provider-reported")
                 .withEmbeddings(vectors);
     }
 
@@ -55,14 +56,58 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
                 .withFinishReason(completion.finishReason());
     }
 
+    protected GavioResponse buildCompletionResponse(
+            GavioRequest request, ProviderCompletion completion, long startedNanos,
+            Map<String, Object> rawUsageBreakdown) {
+        PricingProvider.UsageBreakdown breakdown = null;
+        if (rawUsageBreakdown != null) {
+            breakdown = new PricingProvider.UsageBreakdown(
+                    asLong(rawUsageBreakdown.get("inputTokens")),
+                    asLong(rawUsageBreakdown.get("outputTokens")),
+                    asLong(rawUsageBreakdown.get("cacheReadTokens")),
+                    asLong(rawUsageBreakdown.get("cacheWriteTokens")),
+                    String.valueOf(rawUsageBreakdown.getOrDefault("inputBasis", "exclusive")));
+        }
+        return buildResponse(request, completion.content(), completion.usage(), completion.modelVersion(),
+                startedNanos, breakdown, "chat", "provider-reported")
+                .withToolCalls(completion.toolCalls())
+                .withFinishReason(completion.finishReason());
+    }
+
     protected GavioResponse buildResponse(
             GavioRequest request,
             String content,
             TokenUsage usage,
             String modelVersion,
             long startedNanos) {
+        return buildResponse(request, content, usage, modelVersion, startedNanos, null, "chat", "provider-reported");
+    }
+
+    protected GavioResponse buildResponse(
+            GavioRequest request,
+            String content,
+            TokenUsage usage,
+            String modelVersion,
+            long startedNanos,
+            PricingProvider.UsageBreakdown usageBreakdown,
+            String operation,
+            String usageBasis) {
         long latencyMs = (System.nanoTime() - startedNanos) / 1_000_000L;
         String mv = (modelVersion == null || modelVersion.isEmpty()) ? request.model() : modelVersion;
+        PricingProvider.Assessment assessment = pricing.assess(
+                mv, usageBreakdown == null ? new PricingProvider.UsageBreakdown(usage.promptTokens(), usage.completionTokens())
+                        : usageBreakdown,
+                providerName(), operation, null, request.model());
+        double costUsd = assessment.amountUsd() != null && "USD".equals(assessment.currency())
+                ? Double.parseDouble(assessment.amountUsd()) : pricing.estimate(request.model(), usage);
+        Map<String, Object> assessmentData = new java.util.LinkedHashMap<>(assessment.toMap());
+        if ("estimated-from-text".equals(usageBasis)) {
+            assessmentData.put("estimatedAmount", assessment.amount());
+            assessmentData.put("status", "unknown");
+            assessmentData.put("amount", null);
+            assessmentData.put("amountUsd", null);
+            assessmentData.put("reason", "final-provider-usage-unavailable");
+        }
         return GavioResponse.builder()
                 .traceId(request.traceId())
                 .content(content)
@@ -70,8 +115,14 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
                 .provider(providerName())
                 .modelVersion(mv)
                 .usage(usage)
-                .costUsd(pricing.estimate(request.model(), usage))
+                .costUsd(costUsd)
                 .latencyMs(latencyMs)
+                .metadata("gavioCostAssessment", assessmentData)
+                .metadata("usageBasis", usageBasis)
                 .build();
+    }
+
+    private static long asLong(Object value) {
+        return value instanceof Number number ? number.longValue() : 0L;
     }
 }

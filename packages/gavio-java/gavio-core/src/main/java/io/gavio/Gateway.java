@@ -69,6 +69,15 @@ public final class Gateway {
                 regular.add(i);
             }
         }
+        List<ExecutorPolicy> orderedPolicies = new ArrayList<>();
+        for (ExecutorPolicy policy : policies) {
+            if (!policy.strictReservationInnermost()) orderedPolicies.add(policy);
+        }
+        for (ExecutorPolicy policy : policies) {
+            if (policy.strictReservationInnermost()) orderedPolicies.add(policy);
+        }
+        policies.clear();
+        policies.addAll(orderedPolicies);
         this.chain = new InterceptorChain(regular);
         if (inspector != null) {
             // POST /api/replay re-fires through this gateway's complete(), so a
@@ -179,9 +188,10 @@ public final class Gateway {
      * <p>The provider stream is buffered in full so the post-interceptor pipeline
      * (guardrails, PII restore, audit) runs on the complete response before any
      * chunk reaches the caller. The returned publisher emits the final, fully
-     * processed content as a single item. Pre/post interceptors run via the
-     * chain; executor policies (retry, circuit breaker, cache) are not applied to
-     * the streaming path.
+     * processed content as a single item. Only strict reservation policies wrap
+     * the stream. Other executor policies are excluded because retrying a
+     * partially consumed stream needs an explicit provider-specific replay
+     * contract.
      */
     public Flow.Publisher<String> stream(GavioRequest request) {
         if (request.hasTools()) {
@@ -198,7 +208,7 @@ public final class Gateway {
         // trace.end (F-DX-09).
         TraceEmitter emitter = newEmitter();
         CompletableFuture<GavioResponse> responseFuture =
-                chain.execute(request, ctx, buildExecutor(ctx, bufferingExecutor, emitter), emitter);
+                chain.execute(request, ctx, buildExecutor(ctx, bufferingExecutor, emitter, true), emitter);
 
         return subscriber -> subscriber.onSubscribe(new Flow.Subscription() {
             private boolean served = false;
@@ -295,6 +305,12 @@ public final class Gateway {
 
     /** Compose executor policies around a provider call instrumented per attempt. */
     private Executor buildExecutor(InterceptorContext ctx, Executor call, TraceEmitter emitter) {
+        return buildExecutor(ctx, call, emitter, false);
+    }
+
+    /** Compose all executor policies or only strict reservations around a provider call. */
+    private Executor buildExecutor(
+            InterceptorContext ctx, Executor call, TraceEmitter emitter, boolean strictReservationsOnly) {
         Executor providerExecutor = call;
         if (emitter != null) {
             providerExecutor = instrumentProviderCall(providerExecutor, emitter);
@@ -302,11 +318,17 @@ public final class Gateway {
         Executor instrumented = providerExecutor;
         Executor executor = request -> {
             ResidencyPolicy.enforce(request, adapter.endpointRegions(), ctx);
+            Object value = ctx.state().get("gavio:provider-dispatch-count");
+            int count = value instanceof Number number ? number.intValue() : 0;
+            ctx.state().put("gavio:provider-dispatch-count", count + 1);
             return instrumented.execute(request);
         };
         // Wrap so the first-registered policy ends up outermost.
-        for (int i = policies.size() - 1; i >= 0; i--) {
-            executor = wrapPolicy(policies.get(i), executor, ctx);
+        List<ExecutorPolicy> activePolicies = strictReservationsOnly
+                ? policies.stream().filter(ExecutorPolicy::strictReservationInnermost).toList()
+                : policies;
+        for (int i = activePolicies.size() - 1; i >= 0; i--) {
+            executor = wrapPolicy(activePolicies.get(i), executor, ctx);
         }
         return executor;
     }

@@ -1,6 +1,6 @@
 {
   "feature": "F-REL-09",
-  "description": "Loop guard: pure limit evaluation (decisionCases), run-state accumulation over a sequence of calls (runCases), the root-run resolver and its bounded map (rootRunCases), and invalid policies (policyErrorCases). Semantics: spec/README.md, 'Loop guard'.",
+  "description": "Loop guard: pure limit evaluation including blocked status (decisionCases), run-state accumulation over a sequence of calls (runCases), the root-run resolver and its bounded map (rootRunCases), and invalid policies (policyErrorCases). Semantics: spec/README.md, 'Loop guard'.",
   "decisionCases": [
     {
       "id": "no-limits-never-breach",
@@ -29,7 +29,8 @@
         "steps": 1000,
         "costUsd": 1000.0,
         "elapsedSeconds": 1000000.0,
-        "repeatedToolCall": null
+        "repeatedToolCall": null,
+        "blocked": false
       },
       "expectedAbsent": [
         "targetModel"
@@ -66,7 +67,8 @@
         "steps": 2,
         "costUsd": 0.5,
         "elapsedSeconds": 30.0,
-        "repeatedToolCall": null
+        "repeatedToolCall": null,
+        "blocked": false
       }
     },
     {
@@ -87,7 +89,8 @@
         "action": "allow",
         "breached": null,
         "breaches": [],
-        "steps": 24
+        "steps": 24,
+        "blocked": false
       }
     },
     {
@@ -112,7 +115,8 @@
         ],
         "reason": "max_steps_reached",
         "steps": 25,
-        "repeatedToolCall": null
+        "repeatedToolCall": null,
+        "blocked": true
       },
       "expectedAbsent": [
         "targetModel"
@@ -135,7 +139,8 @@
         "allowed": true,
         "action": "allow",
         "breached": null,
-        "costUsd": 0.99999999
+        "costUsd": 0.99999999,
+        "blocked": false
       }
     },
     {
@@ -159,7 +164,8 @@
           "max_cost"
         ],
         "reason": "max_cost_reached",
-        "costUsd": 1.0
+        "costUsd": 1.0,
+        "blocked": true
       }
     },
     {
@@ -183,7 +189,8 @@
           "max_cost"
         ],
         "steps": 0,
-        "costUsd": 0.0
+        "costUsd": 0.0,
+        "blocked": true
       }
     },
     {
@@ -203,7 +210,8 @@
         "allowed": true,
         "action": "allow",
         "breached": null,
-        "elapsedSeconds": 59.99
+        "elapsedSeconds": 59.99,
+        "blocked": false
       }
     },
     {
@@ -227,7 +235,8 @@
           "max_wall_time"
         ],
         "reason": "max_wall_time_reached",
-        "elapsedSeconds": 60.0
+        "elapsedSeconds": 60.0,
+        "blocked": true
       }
     },
     {
@@ -253,7 +262,8 @@
         "allowed": true,
         "action": "allow",
         "breached": null,
-        "repeatedToolCall": null
+        "repeatedToolCall": null,
+        "blocked": false
       }
     },
     {
@@ -287,7 +297,8 @@
           "name": "search",
           "argumentsHash": "hash-search-cats",
           "count": 3
-        }
+        },
+        "blocked": true
       }
     },
     {
@@ -318,7 +329,8 @@
         "allowed": true,
         "action": "allow",
         "breached": null,
-        "repeatedToolCall": null
+        "repeatedToolCall": null,
+        "blocked": false
       }
     },
     {
@@ -353,7 +365,8 @@
           "name": "read",
           "argumentsHash": "hash-read-cats",
           "count": 4
-        }
+        },
+        "blocked": true
       }
     },
     {
@@ -396,7 +409,8 @@
           "name": "search",
           "argumentsHash": "hash-search-cats",
           "count": 3
-        }
+        },
+        "blocked": true
       }
     },
     {
@@ -423,7 +437,8 @@
           "max_cost",
           "max_wall_time"
         ],
-        "reason": "max_cost_reached"
+        "reason": "max_cost_reached",
+        "blocked": true
       }
     },
     {
@@ -448,7 +463,8 @@
           "max_steps"
         ],
         "reason": "max_steps_reached",
-        "targetModel": "gpt-4o-mini"
+        "targetModel": "gpt-4o-mini",
+        "blocked": false
       }
     },
     {
@@ -472,7 +488,8 @@
           "max_steps"
         ],
         "reason": "max_steps_reached",
-        "steps": 7
+        "steps": 7,
+        "blocked": false
       },
       "expectedAbsent": [
         "targetModel"
@@ -497,7 +514,8 @@
         "action": "allow",
         "breached": null,
         "breaches": [],
-        "reason": "within_limits"
+        "reason": "within_limits",
+        "blocked": false
       },
       "expectedAbsent": [
         "targetModel"
@@ -519,7 +537,8 @@
         "allowed": true,
         "action": "allow",
         "costUsd": 0.3,
-        "elapsedSeconds": 0.33333333
+        "elapsedSeconds": 0.33333333,
+        "blocked": false
       }
     }
   ],

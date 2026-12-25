@@ -340,6 +340,17 @@ class ToolCallingTest {
                 .traceId("t").content("hi").build().toAssistantMessage());
     }
 
+    @Test
+    void chatCompletionsCachedPromptUsageIsKeptAsInclusiveBreakdown() {
+        Map<String, Object> payload = Map.of("usage", Map.of(
+                "prompt_tokens", 100,
+                "completion_tokens", 10,
+                "prompt_tokens_details", Map.of("cached_tokens", 70)));
+        assertEquals(args("inputTokens", 100, "outputTokens", 10, "cacheReadTokens", 70,
+                "cacheWriteTokens", 0, "inputBasis", "inclusive"),
+                ChatCompletionsWire.usageBreakdownFromResponse(payload));
+    }
+
     // ---- translation helpers ----------------------------------------------------------------
 
     @Test

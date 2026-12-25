@@ -5,7 +5,7 @@ The synthetic prompt and response are deliberately checked to stay out of every
 payload.
 
 ```bash
-npm install gavio@3.3.0
+npm install gavio@4.0.0
 node integrations.mjs
 ```
 

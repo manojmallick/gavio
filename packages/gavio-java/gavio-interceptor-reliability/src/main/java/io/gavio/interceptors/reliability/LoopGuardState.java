@@ -25,6 +25,7 @@ public final class LoopGuardState {
     private int steps;
     private double costUsd;
     private Double startedAt;
+    private Long progressCounter;
     private final Map<ToolKey, Integer> toolCalls = new LinkedHashMap<>();
 
     public int steps() {
@@ -42,6 +43,23 @@ public final class LoopGuardState {
 
     void startedAt(double startedAt) {
         this.startedAt = startedAt;
+    }
+
+    /** Advance the caller-declared run signal and clear repeat counts only on progress. */
+    public boolean observeProgress(Long counter) {
+        if (counter == null) {
+            return false;
+        }
+        if (progressCounter == null) {
+            progressCounter = counter;
+            return false;
+        }
+        if (counter <= progressCounter) {
+            return false;
+        }
+        progressCounter = counter;
+        toolCalls.clear();
+        return true;
     }
 
     /**

@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.dev/spec/CostReconciliationReport.schema.json",
+  "title": "Gavio Cost Reconciliation Report",
+  "description": "Attempt-level modeled-usage evidence. This report does not represent an independent provider invoice.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "evidenceScope",
+    "taskId",
+    "coverage",
+    "requestCount",
+    "providerAttempts",
+    "retries",
+    "deniedBeforeDispatch",
+    "localCacheHits",
+    "knownModeledSubtotalByCurrency",
+    "knownModeledSubtotalUsd",
+    "unknownDispatchedAttempts",
+    "conflictingAttempts",
+    "independentBillStatus",
+    "taskCorrectness",
+    "attempts",
+    "nextAction"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "gavio.cost-reconciliation.v1" },
+    "evidenceScope": { "const": "supplied-event-window" },
+    "taskId": { "type": "string", "minLength": 1 },
+    "coverage": { "enum": ["complete", "partial"] },
+    "requestCount": { "type": "integer", "minimum": 0 },
+    "providerAttempts": { "type": "integer", "minimum": 0 },
+    "retries": { "type": "integer", "minimum": 0 },
+    "deniedBeforeDispatch": { "type": "integer", "minimum": 0 },
+    "localCacheHits": { "type": "integer", "minimum": 0 },
+    "knownModeledSubtotalByCurrency": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/amount" }
+    },
+    "knownModeledSubtotalUsd": {
+      "oneOf": [
+        { "$ref": "#/$defs/amount" },
+        { "type": "null" }
+      ]
+    },
+    "unknownDispatchedAttempts": { "type": "integer", "minimum": 0 },
+    "conflictingAttempts": { "type": "integer", "minimum": 0 },
+    "independentBillStatus": { "enum": ["unavailable", "provided", "reconciled"] },
+    "taskCorrectness": { "enum": ["ungraded", "passed", "failed", "inconclusive"] },
+    "attempts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/attempt" }
+    },
+    "nextAction": { "type": "string", "minLength": 1 }
+  },
+  "$defs": {
+    "amount": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{12}$"
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["attemptId", "traceId", "status", "amount", "currency"],
+      "properties": {
+        "attemptId": { "type": "string", "minLength": 1 },
+        "traceId": { "type": "string", "minLength": 1 },
+        "provider": { "type": ["string", "null"] },
+        "model": { "type": ["string", "null"] },
+        "requestedModel": { "type": ["string", "null"] },
+        "attempt": { "type": ["integer", "null"] },
+        "status": { "enum": ["pending", "priced", "free", "unknown", "conflict"] },
+        "amount": { "oneOf": [{ "$ref": "#/$defs/amount" }, { "type": "null" }] },
+        "currency": { "type": ["string", "null"] },
+        "rateCardDigest": { "type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$" },
+        "resolutionSource": { "type": ["string", "null"], "enum": ["caller-override", "rate-card", "bundled-catalog", null] },
+        "valuationTime": { "type": ["string", "null"] },
+        "effectiveFrom": { "type": ["string", "null"], "format": "date" },
+        "effectiveTo": { "type": ["string", "null"], "format": "date" },
+        "usage": { "type": ["object", "null"], "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "rateComponents": { "type": ["array", "null"], "items": { "type": "object" } },
+        "providerStatus": { "type": ["string", "null"] },
+        "reason": { "type": ["string", "null"] },
+        "rateCardId": { "type": ["string", "null"] },
+        "source": { "type": ["string", "null"] },
+        "verification": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

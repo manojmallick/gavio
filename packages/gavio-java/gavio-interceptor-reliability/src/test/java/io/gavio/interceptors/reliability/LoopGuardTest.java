@@ -103,6 +103,23 @@ class LoopGuardTest {
         return GavioRequest.builder().message("user", "keep going").model("mock").provider(Provider.MOCK);
     }
 
+    private static Integer stopPosition(List<Long> counters, LoopGuardPolicy selectedPolicy,
+            boolean observeProgress) {
+        LoopGuardState state = new LoopGuardState();
+        ToolCall call = new ToolCall("poll", "check_status", args("job", "synthetic"));
+        for (int index = 0; index < counters.size(); index++) {
+            if (observeProgress) {
+                state.observeProgress(counters.get(index));
+            }
+            LoopGuardDecision decision = LoopGuard.evaluate(selectedPolicy, state, "run", 0.0);
+            if (decision.blocked()) {
+                return index + 1;
+            }
+            state.record(0.0, List.of(call));
+        }
+        return null;
+    }
+
     /** An agent loop: the first call is the root, every later call names it as its parent. */
     private static List<GavioResponse> agentLoop(Gateway gateway, int calls) {
         List<GavioResponse> responses = new ArrayList<>();
@@ -163,6 +180,149 @@ class LoopGuardTest {
         assertTrue(stopped.getMessage().contains("'lookup'"));
         assertFalse(stopped.getMessage().contains(secret));
         assertFalse(stopped.decision().toString().contains(secret));
+    }
+
+    @Test
+    void progressSignalAllowsPollingAndStopsStalledRepeatsAcross40Sequences() {
+        ToolCall polling = new ToolCall("poll", "check_status", args("job", "synthetic"));
+        Scripted provider = new Scripted(0.0, List.of(polling), false);
+        Gateway gateway = gateway(provider,
+                LoopGuard.of(policy().maxSteps(12).maxRepeatedToolCalls(3).build()));
+
+        for (int sequence = 0; sequence < 40; sequence++) {
+            String runId = "progress-" + sequence;
+            for (int counter = 0; counter < 8; counter++) {
+                gateway.complete(request()
+                        .metadata("runId", runId)
+                        .metadata("loopGuardProgressCounter", counter)
+                        .metadata("loopGuardPriorAttemptRef", runId + "-attempt-" + counter)
+                        .build()).join();
+            }
+        }
+
+        for (int sequence = 0; sequence < 40; sequence++) {
+            String runId = "stalled-" + sequence;
+            for (int attempt = 0; attempt < 3; attempt++) {
+                gateway.complete(request()
+                        .metadata("runId", runId)
+                        .metadata("loopGuardProgressCounter", 0)
+                        .metadata("loopGuardPriorAttemptRef", runId + "-prior")
+                        .build()).join();
+            }
+            LoopGuardException stopped = stopped(() -> gateway.complete(request()
+                    .metadata("runId", runId)
+                    .metadata("loopGuardProgressCounter", 0)
+                    .metadata("loopGuardPriorAttemptRef", runId + "-attempt-3")
+                    .build()).join());
+            assertEquals(true, stopped.decision().get("blocked"));
+            assertEquals(0L, stopped.decision().get("progressCounter"));
+            assertEquals(false, stopped.decision().get("progressAdvanced"));
+            assertEquals(runId + "-attempt-3", stopped.decision().get("priorAttemptRef"));
+            assertEquals("repeated_tool_call", stopped.decision().get("breached"));
+
+            gateway.complete(request()
+                    .metadata("runId", runId)
+                    .metadata("loopGuardProgressCounter", 1)
+                    .metadata("loopGuardPriorAttemptRef", runId + "-recovered-from-3")
+                    .build()).join();
+        }
+
+        assertEquals(40 * 8 + 40 * 4, provider.seen.size());
+    }
+
+    @Test
+    void invalidProgressMetadataFailsBeforeProviderDispatch() {
+        Scripted provider = Scripted.plain();
+        Gateway gateway = gateway(provider, LoopGuard.of(policy().build()));
+
+        for (Object counter : List.of(true, -1, 1.5, 9_007_199_254_740_992L)) {
+            CompletionException badCounter = assertThrows(CompletionException.class,
+                    () -> gateway.complete(request().metadata("loopGuardProgressCounter", counter).build()).join());
+            assertTrue(badCounter.getCause() instanceof ConfigurationException);
+        }
+        for (Object reference : List.of("  ", 3)) {
+            CompletionException badReference = assertThrows(CompletionException.class,
+                    () -> gateway.complete(request().metadata("loopGuardPriorAttemptRef", reference).build()).join());
+            assertTrue(badReference.getCause() instanceof ConfigurationException);
+        }
+        assertTrue(provider.seen.isEmpty());
+    }
+
+    @Test
+    void progressStateOnlyClearsRepeatCountsWhenTheSignalStrictlyIncreases() {
+        LoopGuardState state = new LoopGuardState();
+        ToolCall call = new ToolCall("c", "poll", args("job", "synthetic"));
+        assertFalse(state.observeProgress(4L)); // first value establishes a baseline
+        state.record(0.0, List.of(call));
+        assertFalse(state.observeProgress(4L));
+        assertFalse(state.observeProgress(3L));
+        assertEquals(1, state.toolCallCounts().size());
+        assertTrue(state.observeProgress(5L));
+        assertTrue(state.toolCallCounts().isEmpty());
+        assertEquals(1, state.steps());
+    }
+
+    @Test
+    void progressAdvanceAndAttemptReferenceArePresentInTheInterceptedDecision() {
+        LoopGuard guard = LoopGuard.of(policy().maxRepeatedToolCalls(3).build());
+        GavioRequest first = request()
+                .metadata("runId", "progress-wire")
+                .metadata("loopGuardProgressCounter", 0)
+                .metadata("loopGuardPriorAttemptRef", "attempt-0")
+                .build();
+        guard.before(first, new InterceptorContext(first.traceId())).join();
+
+        GavioRequest second = request()
+                .metadata("runId", "progress-wire")
+                .metadata("loopGuardProgressCounter", 1)
+                .metadata("loopGuardPriorAttemptRef", "attempt-1")
+                .build();
+        InterceptorContext context = new InterceptorContext(second.traceId());
+        guard.before(second, context).join();
+        Map<?, ?> inspected = (Map<?, ?>) context.drainInspections().get("loop_guard");
+
+        assertEquals(false, context.loopGuard().get("blocked"));
+        assertEquals(true, context.loopGuard().get("progress_advanced"));
+        assertEquals("attempt-1", context.loopGuard().get("prior_attempt_ref"));
+        assertEquals(true, inspected.get("progressAdvanced"));
+        assertEquals("attempt-1", inspected.get("priorAttemptRef"));
+    }
+
+    @Test
+    void progressBenchmarkComparesStepCapCurrentGuardAndCandidateAcross40Sequences() {
+        LoopGuardPolicy current = policy().maxSteps(12).maxRepeatedToolCalls(3).build();
+        LoopGuardPolicy stepOnly = policy().maxSteps(12).build();
+        int legacyFalseStops = 0;
+        int candidateFalseStops = 0;
+        int stepOnlyFalseStops = 0;
+        int stalledCurrentStops = 0;
+        int stalledCandidateStops = 0;
+        List<Integer> stalledStepOnlyPositions = new ArrayList<>();
+
+        for (int sequence = 0; sequence < 40; sequence++) {
+            List<Long> progress = new ArrayList<>();
+            for (long counter = 0; counter < 8; counter++) {
+                progress.add(counter);
+            }
+            if (stopPosition(progress, current, false) != null) legacyFalseStops++;
+            if (stopPosition(progress, current, true) != null) candidateFalseStops++;
+            if (stopPosition(progress, stepOnly, false) != null) stepOnlyFalseStops++;
+
+            List<Long> stalled = new ArrayList<>();
+            for (int attempt = 0; attempt < 13; attempt++) {
+                stalled.add(0L);
+            }
+            if (Integer.valueOf(4).equals(stopPosition(stalled, current, false))) stalledCurrentStops++;
+            if (Integer.valueOf(4).equals(stopPosition(stalled, current, true))) stalledCandidateStops++;
+            stalledStepOnlyPositions.add(stopPosition(stalled, stepOnly, false));
+        }
+
+        assertEquals(40, legacyFalseStops);
+        assertEquals(0, candidateFalseStops);
+        assertEquals(0, stepOnlyFalseStops);
+        assertEquals(40, stalledCurrentStops);
+        assertEquals(40, stalledCandidateStops);
+        assertEquals(java.util.Collections.nCopies(40, 13), stalledStepOnlyPositions);
     }
 
     @Test
@@ -300,7 +460,9 @@ class LoopGuardTest {
         InterceptorContext ctx2 = new InterceptorContext(again.traceId());
         guard.before(again, ctx2).join();
         assertEquals("max_steps", ctx2.loopGuard().get("breached"));
-        assertEquals(List.of("policy_id", "run_id", "action", "breached", "steps", "cost_usd", "elapsed_seconds"),
+        assertFalse((Boolean) ctx2.loopGuard().get("blocked"));
+        assertEquals(List.of("policy_id", "run_id", "action", "breached", "steps", "cost_usd",
+                        "elapsed_seconds", "blocked", "progress_counter", "progress_advanced", "prior_attempt_ref"),
                 new ArrayList<>(ctx2.loopGuard().keySet()));
         @SuppressWarnings("unchecked")
         Map<String, Object> inspected = (Map<String, Object>) ctx2.drainInspections().get("loop_guard");

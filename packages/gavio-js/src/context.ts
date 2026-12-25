@@ -2,7 +2,7 @@
 
 import type { GavioRequest } from './request.js'
 
-/** The loop guard's verdict as the audit record keeps it: counts only (F-REL-09). */
+/** Loop guard metadata kept on an audit record (F-REL-09). No prompts or tool arguments. */
 export interface LoopGuardAuditEntry {
   policyId: string
   runId: string
@@ -11,6 +11,10 @@ export interface LoopGuardAuditEntry {
   steps: number
   costUsd: number
   elapsedSeconds: number
+  blocked?: boolean
+  progressCounter?: number | null
+  progressAdvanced?: boolean
+  priorAttemptRef?: string | null
 }
 
 const COST_DIMENSION_KEYS = [
@@ -69,8 +73,8 @@ export class InterceptorContext {
   riskScore: number | null = null
   guardrailOutcome: string | null = null
   /**
-   * The loop guard's verdict on this call (F-REL-09), for the audit record: policyId, runId,
-   * action, breached, steps, costUsd, elapsedSeconds. Counts only.
+   * The loop guard's verdict on this call (F-REL-09), for the audit record, including whether
+   * dispatch was blocked and any caller-declared progress metadata.
    */
   loopGuard: LoopGuardAuditEntry | null = null
 

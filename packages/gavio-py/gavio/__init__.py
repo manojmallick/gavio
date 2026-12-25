@@ -1,6 +1,6 @@
 """Gavio — AI request runtime and inspector for production systems.
 
-Stable public API surface (v3.3.0):
+Stable public API surface (v4.0.0):
 
     from gavio import Gateway, GavioRequest, GavioResponse, Provider
 
@@ -52,6 +52,7 @@ from .platform_runtime import (
     platform_runtime_readiness,
     verify_platform_runtime_profile,
 )
+from .pricing import PricingAssessment, PricingProvider, RateCard, UsageBreakdown
 from .prompts import (
     ClassifierJudge,
     ClassifierJudgeConfig,
@@ -116,7 +117,7 @@ from .workflow import (
     run_platform_workflow_release_file,
 )
 
-__version__ = "3.3.0"
+__version__ = "4.0.0"
 
 __all__ = [
     "__version__",
@@ -143,6 +144,10 @@ __all__ = [
     "RegionAwareAdapter",
     "with_endpoint_regions",
     "GavioResponse",
+    "PricingProvider",
+    "PricingAssessment",
+    "RateCard",
+    "UsageBreakdown",
     "InterceptorContext",
     "Provider",
     "Message",

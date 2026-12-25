@@ -32,19 +32,19 @@ pull only what you need.
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-core</artifactId>
-  <version>3.3.0</version>
+  <version>4.0.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-pii</artifactId>
-  <version>3.3.0</version>
+  <version>4.0.0</version>
 </dependency>
 ```
 
 **Gradle (Kotlin DSL)**
 ```kotlin
-implementation("io.github.manojmallick:gavio-core:3.3.0")
-implementation("io.github.manojmallick:gavio-interceptor-pii:3.3.0")
+implementation("io.github.manojmallick:gavio-core:4.0.0")
+implementation("io.github.manojmallick:gavio-interceptor-pii:4.0.0")
 ```
 
 > The Maven **groupId** is `io.github.manojmallick`; the Java **package** in
@@ -417,6 +417,27 @@ var taskGateway = Gateway.builder()
     .build();
 ```
 
+## Strict budget reservations (v4 work in progress)
+
+`StrictBudgetPolicy` reserves an application-supplied USD upper bound around
+each final provider attempt. It checks all configured scopes atomically and
+settles exact usage after dispatch. Keep the reservation open when usage is
+unknown. The amount is recorded in full if actual usage exceeds the bound.
+
+```java
+import io.gavio.interceptors.governance.FileStrictBudgetStore;
+
+var store = new FileStrictBudgetStore(Path.of("/var/lib/my-service/strict-budget.journal"));
+// Pass store to StrictBudgetPolicy with bounded admission and usage resolvers.
+```
+
+`InMemoryStrictBudgetStore` is shared only within one JVM instance. The file
+store shares a journal across Python, JavaScript, and Java processes on one host
+with a local POSIX filesystem. Every operation replays and validates the
+journal, so latency grows with journal size. It has no automatic compaction or
+multi-host guarantee. See [example 39](https://github.com/manojmallick/gavio/tree/main/examples/java/39-strict-budget-reservations)
+and [example 40](https://github.com/manojmallick/gavio/tree/main/examples/java/40-shared-budget-journal).
+
 ## Self-hosted Control Plane
 
 Control Plane support (v1.7.0) loads runtime config from an optional
@@ -503,7 +524,7 @@ import io.gavio.trust.ProductionTrustVerification;
 
 Map<String, Object> bundle = ProductionTrust.builder("trust-prod-support-2026-07-12")
     .generatedAt("2026-07-12T12:00:00Z")
-    .release("3.3.0", "v3.3.0", commit)
+    .release("4.0.0", "v4.0.0", commit)
     .runtime("production", "project:prod-support", true, "metadata_only")
     .auditChain(recordCount, chainOk, headHash, tailHash)
     .build();

@@ -54,9 +54,11 @@ serialise to shapes valid against these schemas.
 | [`BudgetDecision.schema.json`](./BudgetDecision.schema.json) | Cost Governance v2 allow/warn/block/fallback decision |
 | [`CostReport.schema.json`](./CostReport.schema.json) | Cost Governance v2 spend, overhead, savings, and budget report |
 | [`LoopGuardPolicy.schema.json`](./LoopGuardPolicy.schema.json) | Loop guard limits for one root run (F-REL-09): max steps, cost, wall time and repeated tool calls, and what happens on a breach |
-| [`LoopGuardDecision.schema.json`](./LoopGuardDecision.schema.json) | Loop guard verdict on one provider call (F-REL-09): allow, stop, fallback or dry_run, which limit was reached, and the run's counts |
+| [`LoopGuardDecision.schema.json`](./LoopGuardDecision.schema.json) | Loop guard verdict on one provider call (F-REL-09): allow, stop, fallback or dry_run, explicit blocked status, run counts, and optional progress metadata |
 | [`TaskRecord.schema.json`](./TaskRecord.schema.json) | Content-free aggregation of every call under one root run (F-AGT-01): cost, tokens, latency, tools, retries, and outcome |
 | [`InspectorEvent.schema.json`](./InspectorEvent.schema.json) | One span event emitted by the gateway's InspectorBus; events sharing a `traceId` assemble into a trace. Content-bearing fields exist only in `full` or `redacted` capture modes |
+| [`PricingAssessment.schema.json`](./PricingAssessment.schema.json) | Exact modeled usage assessment with explicit pricing status, currency, requested and resolved model, rate-card digest and provenance, effective window, component rates, and cache-token breakdown |
+| [`CostReconciliationReport.schema.json`](./CostReconciliationReport.schema.json) | Task-scoped attempt totals over a supplied event window, with per-attempt model/rate-card evidence and explicit modeled-cost limitations |
 | [`PiiMatch.schema.json`](./PiiMatch.schema.json) | A single detected PII entity |
 | [`InterceptorResult.schema.json`](./InterceptorResult.schema.json) | One interceptor's observable outcome |
 
@@ -135,21 +137,32 @@ audit record (`AuditRecord.loopGuard`, omitted when no guard is installed).
   that fail at the provider still reaches `maxSteps` — and when it finishes the run adds the
   response's cost and one count per tool call in the response (a parallel response asking for
   the same call twice counts twice). A refused (`stop`) call changes nothing. Run state is
-  bounded and idle-expiring like the root-run map (default 10,000 runs, one hour idle).
+  bounded and idle-expiring like the root-run map (default 10,000 runs, one hour idle). The
+  optional `metadata.loopGuardProgressCounter` is a caller-declared non-negative safe integer.
+  The first value establishes a baseline. Only a strictly greater value advances the signal and
+  clears repeated-tool-call counts. Equal or lower values do not clear them. Step and cost totals
+  are preserved.
 - **Evaluation** (pure; vectors in `test-vectors/loop-guard/`). A limit is reached when
   `steps >= maxSteps`, `costUsd >= maxCostUsd`, `elapsedSeconds >= maxWallTimeSeconds`, or any
   counted tool call has `count >= maxRepeatedToolCalls` (cost and elapsed time are compared after
   rounding to 8 decimal places); a null limit is never reached. `breaches`
   lists every limit reached in the order `max_steps`, `max_cost`, `max_wall_time`,
-  `repeated_tool_call`, and `breached` is the first. With no breach the action is `allow`;
+  `repeated_tool_call`, and `breached` is the first. `blocked` is true only when the call will
+  not be dispatched, so a recorded dry-run breach has `blocked: false`. With no breach the action is `allow`;
   otherwise it is the policy's `action` (`stop` refuses the call and raises, `fallback` lets it
   through on `fallbackModel`, `dry_run` records the breach and changes nothing). The decision's
   `costUsd` and `elapsedSeconds` are the rounded values. An invalid policy is a configuration error:
   `maxSteps` below 1, `maxRepeatedToolCalls` below 2, a negative `maxCostUsd`, a
   `maxWallTimeSeconds` that is not positive, an unknown `action`, or `fallback` without a
   `fallbackModel`.
-- **Privacy.** Decisions and the audit entry hold counts, a cost and a time only — never prompts,
-  responses or tool arguments.
+- **Progress evidence.** Optional `metadata.loopGuardPriorAttemptRef` must be a non-empty opaque
+  string and is copied into the decision for correlation. `progressCounter`, `progressAdvanced`,
+  `priorAttemptRef` and `blocked` are recorded with the decision. Gavio does not verify that a
+  caller's counter represents real task progress. A caller that reports progress incorrectly can
+  defer repeated-call intervention. The signal never clears step or cost limits.
+- **Privacy and scope.** Decisions and the audit entry hold counts, a cost, a time and optional
+  opaque references only — never prompts, responses or tool arguments. The loop guard observes
+  provider-proposed tool calls. It does not execute tools or replace tool approval controls.
 
 ## Data residency (F-RES-01)
 

@@ -90,7 +90,8 @@ public final class OpenRouterAdapter extends AbstractProviderAdapter {
 
         return HttpJson.postJson(url(), payload, headers, timeoutSeconds)
                 .thenApply(data -> buildCompletionResponse(
-                        request, fromProviderResponse(data), started));
+                        request, fromProviderResponse(data), started,
+                        ChatCompletionsWire.usageBreakdownFromResponse(data)));
     }
 
     @Override

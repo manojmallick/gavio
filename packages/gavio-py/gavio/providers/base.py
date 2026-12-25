@@ -6,7 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 
-from ..pricing import PricingProvider, estimate_tokens
+from ..pricing import PricingProvider, UsageBreakdown, estimate_tokens
 from ..request import GavioRequest
 from ..residency import EndpointRegion
 from ..response import GavioResponse
@@ -62,7 +62,9 @@ class ProviderAdapter(ABC):
             completion_tokens=estimate_tokens(content),
         )
         model_version = self.reported_model_version or request.model
-        return self._build_response(request, content, usage, model_version, started_at)
+        return self._build_response(
+            request, content, usage, model_version, started_at, usage_basis="estimated-from-text"
+        )
 
     def _build_embed_response(
         self,
@@ -73,7 +75,9 @@ class ProviderAdapter(ABC):
         started_at: float,
     ) -> GavioResponse:
         """Build an embedding response — empty content, one vector per input."""
-        response = self._build_response(request, "", usage, model_version, started_at)
+        response = self._build_response(
+            request, "", usage, model_version, started_at, operation="embedding"
+        )
         response.embeddings = vectors
         return response
 
@@ -90,6 +94,25 @@ class ProviderAdapter(ABC):
             completion.usage,
             completion.model_version or request.model,
             started_at,
+            usage_breakdown=(
+                UsageBreakdown(
+                    input_tokens=int(
+                        completion.usage_breakdown.get(
+                            "inputTokens", completion.usage.prompt_tokens
+                        )
+                    ),
+                    output_tokens=int(
+                        completion.usage_breakdown.get(
+                            "outputTokens", completion.usage.completion_tokens
+                        )
+                    ),
+                    cache_read_tokens=int(completion.usage_breakdown.get("cacheReadTokens", 0)),
+                    cache_write_tokens=int(completion.usage_breakdown.get("cacheWriteTokens", 0)),
+                    input_basis=str(completion.usage_breakdown.get("inputBasis", "exclusive")),
+                )
+                if completion.usage_breakdown is not None
+                else None
+            ),
         )
         response.tool_calls = list(completion.tool_calls)
         response.finish_reason = completion.finish_reason
@@ -102,8 +125,32 @@ class ProviderAdapter(ABC):
         usage: TokenUsage,
         model_version: str,
         started_at: float,
+        *,
+        usage_breakdown: UsageBreakdown | None = None,
+        operation: str = "chat",
+        usage_basis: str = "provider-reported",
     ) -> GavioResponse:
         latency_ms = int((time.monotonic() - started_at) * 1000)
+        assessment = self._pricing.assess(
+            model_version or request.model,
+            usage_breakdown or usage,
+            provider=self.provider_name,
+            operation=operation,
+            requested_model=request.model,
+        )
+        cost_usd = (
+            float(assessment.amount_usd)
+            if assessment.amount_usd is not None and assessment.currency == "USD"
+            else self._pricing.estimate(request.model, usage)
+        )
+        assessment_data = assessment.to_dict()
+        if usage_basis == "estimated-from-text":
+            assessment_data["estimatedAmount"] = assessment_data.get("amount")
+            assessment_data["status"] = "unknown"
+            assessment_data["amount"] = None
+            assessment_data["amountUsd"] = None
+            assessment_data["reason"] = "final-provider-usage-unavailable"
+        metadata = {"gavioCostAssessment": assessment_data, "usageBasis": usage_basis}
         return GavioResponse(
             trace_id=request.trace_id,
             content=content,
@@ -111,6 +158,7 @@ class ProviderAdapter(ABC):
             provider=self.provider_name,
             model_version=model_version or request.model,
             usage=usage,
-            cost_usd=self._pricing.estimate(request.model, usage),
+            cost_usd=cost_usd,
             latency_ms=latency_ms,
+            metadata=metadata,
         )

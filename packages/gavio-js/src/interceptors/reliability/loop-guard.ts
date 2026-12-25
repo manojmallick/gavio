@@ -146,7 +146,21 @@ export class LoopGuardState {
   steps = 0
   costUsd = 0
   startedAt: number | null = null
+  progressCounter: number | null = null
   readonly toolCalls = new Map<string, RepeatedToolCall>()
+
+  /** Advance the caller-declared run signal and clear repeat counts only on progress. */
+  observeProgress(counter: number | null): boolean {
+    if (counter === null) return false
+    if (this.progressCounter === null) {
+      this.progressCounter = counter
+      return false
+    }
+    if (counter <= this.progressCounter) return false
+    this.progressCounter = counter
+    this.toolCalls.clear()
+    return true
+  }
 
   /**
    * Count a call the guard let through, as soon as it starts. Counting at the start means a
@@ -189,12 +203,14 @@ export class LoopGuardState {
 
 // ---- evaluation -----------------------------------------------------------------------
 
-/** The guard's verdict on one provider call. Metadata only: counts, a cost and a time. */
+/** The guard's verdict on one provider call. Metadata only, with optional caller progress fields. */
 export interface LoopGuardDecision {
   policyId: string
   runId: string
   /** False only for action `stop`. */
   allowed: boolean
+  /** Whether this decision prevents the provider call from being dispatched. */
+  blocked: boolean
   action: 'allow' | LoopGuardAction
   breached: LoopGuardBreach | null
   breaches: LoopGuardBreach[]
@@ -205,6 +221,9 @@ export interface LoopGuardDecision {
   repeatedToolCall: RepeatedToolCall | null
   /** The model to use instead; present only when `action` is `fallback`. */
   targetModel?: string
+  progressCounter?: number | null
+  progressAdvanced?: boolean
+  priorAttemptRef?: string | null
 }
 
 export interface EvaluateLoopGuardOptions {
@@ -250,6 +269,7 @@ export function evaluateLoopGuard(options: EvaluateLoopGuardOptions): LoopGuardD
     policyId: policy.id,
     runId,
     allowed: action !== 'stop',
+    blocked: action === 'stop',
     action,
     breached,
     breaches,
@@ -261,6 +281,31 @@ export function evaluateLoopGuard(options: EvaluateLoopGuardOptions): LoopGuardD
   }
   if (action === 'fallback' && policy.fallbackModel) decision.targetModel = policy.fallbackModel
   return decision
+}
+
+function progressMetadata(metadata: Record<string, unknown>): {
+  progressCounter: number | null
+  priorAttemptRef: string | null
+} {
+  const rawCounter = metadata['loopGuardProgressCounter']
+  if (
+    rawCounter !== undefined &&
+    rawCounter !== null &&
+    (typeof rawCounter !== 'number' || !Number.isSafeInteger(rawCounter) || rawCounter < 0)
+  ) {
+    throw new ConfigurationError('loopGuardProgressCounter must be a non-negative safe integer')
+  }
+  const progressCounter = typeof rawCounter === 'number' ? rawCounter : null
+  const rawReference = metadata['loopGuardPriorAttemptRef']
+  if (
+    rawReference !== undefined &&
+    rawReference !== null &&
+    (typeof rawReference !== 'string' || rawReference.trim() === '')
+  ) {
+    throw new ConfigurationError('loopGuardPriorAttemptRef must be a non-empty string')
+  }
+  const priorAttemptRef = typeof rawReference === 'string' ? rawReference : null
+  return { progressCounter, priorAttemptRef }
 }
 
 // ---- store ----------------------------------------------------------------------------
@@ -361,7 +406,7 @@ export interface LoopGuardOptions {
  * policy and acts on the verdict: `stop` throws a {@link LoopGuardError}, `fallback` reroutes
  * the call to `fallbackModel`, `dry_run` only records the breach. After the call it adds the
  * response's cost and tool calls to the run. The verdict is attached to the audit record
- * (counts only), the Inspector, and, on a breach, a governance event.
+ * (counts, flags and optional caller progress metadata), the Inspector and a governance event.
  *
  * An agent loop must pass `metadata.runId` or `parentTraceId` on its calls — calls with neither
  * are separate runs, which no limit can link. In a gateway `dryRun` the guard still evaluates
@@ -379,7 +424,9 @@ export function loopGuard(options: LoopGuardOptions): Interceptor {
     before(request: GavioRequest, ctx: InterceptorContext): GavioRequest {
       ctx.markFired(LOOP_GUARD_NAME)
       const runId = resolver.resolve(request.traceId, request.parentTraceId, request.metadata)
+      const { progressCounter, priorAttemptRef } = progressMetadata(request.metadata)
       const state = store.acquire(runId)
+      const progressAdvanced = state.observeProgress(progressCounter)
       const now = clock()
       let decision = evaluateLoopGuard({
         policy,
@@ -390,9 +437,17 @@ export function loopGuard(options: LoopGuardOptions): Interceptor {
       if (ctx.dryRun && (decision.action === 'stop' || decision.action === 'fallback')) {
         // A gateway dry run observes; it never refuses or reroutes a call.
         const { targetModel: _dropped, ...rest } = decision
-        decision = { ...rest, action: 'dry_run', allowed: true }
+        decision = { ...rest, action: 'dry_run', allowed: true, blocked: false }
       }
       if (decision.allowed) state.startCall()
+
+      const auditedDecision: LoopGuardDecision = {
+        ...decision,
+        progressCounter,
+        progressAdvanced,
+        priorAttemptRef,
+        blocked: !decision.allowed,
+      }
 
       const entry: LoopGuardAuditEntry = {
         policyId: decision.policyId,
@@ -402,14 +457,18 @@ export function loopGuard(options: LoopGuardOptions): Interceptor {
         steps: decision.steps,
         costUsd: decision.costUsd,
         elapsedSeconds: decision.elapsedSeconds,
+        blocked: !decision.allowed,
+        progressCounter,
+        progressAdvanced,
+        priorAttemptRef,
       }
       ctx.loopGuard = entry
-      ctx.inspect('loop_guard', decision)
+      ctx.inspect('loop_guard', auditedDecision)
       if (decision.breached !== null) {
-        ctx.recordGovernanceEvent({ kind: 'loop_guard', decision, policyId: policy.id })
+        ctx.recordGovernanceEvent({ kind: 'loop_guard', decision: auditedDecision, policyId: policy.id })
       }
       if (decision.action === 'stop') {
-        throw new LoopGuardError(stopMessage(decision), { ...decision })
+        throw new LoopGuardError(stopMessage(decision), { ...auditedDecision })
       }
       ctx.state[RUN_KEY] = runId
       if (

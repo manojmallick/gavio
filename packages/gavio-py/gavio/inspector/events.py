@@ -203,8 +203,13 @@ def content_diff(old_content: str, new_content: str, include_from: bool) -> dict
 # ---- provider.call.{start,end} -------------------------------------------------
 
 
-def provider_call_start_data(provider: str, model: str, attempt: int) -> dict[str, Any]:
-    return {"provider": provider, "model": model, "attempt": attempt}
+def provider_call_start_data(
+    provider: str, model: str, attempt: int, attempt_id: str | None = None
+) -> dict[str, Any]:
+    data = {"provider": provider, "model": model, "attempt": attempt}
+    if attempt_id is not None:
+        data["attemptId"] = attempt_id
+    return data
 
 
 def provider_call_end_data(
@@ -215,10 +220,14 @@ def provider_call_end_data(
     model_version: str | None = None,
     usage: TokenUsage | None = None,
     cost_usd: float | None = None,
+    attempt_id: str | None = None,
+    cost_assessment: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     data: dict[str, Any] = {"durationUs": duration_us, "status": status}
     if attempt is not None:
         data["attempt"] = attempt
+    if attempt_id is not None:
+        data["attemptId"] = attempt_id
     if error_type:
         data["errorType"] = error_type
     if model_version:
@@ -231,6 +240,8 @@ def provider_call_end_data(
         }
     if cost_usd is not None:
         data["costUsd"] = cost_usd
+    if cost_assessment is not None:
+        data["gavioCostAssessment"] = dict(cost_assessment)
     return data
 
 
@@ -247,6 +258,7 @@ def trace_end_data(
     cache_hit: bool | None = None,
     cache_type: str | None = None,
     pii_entity_types: list[str] | None = None,
+    cost_assessment: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """trace.end data — metadata shape (no content parameter)."""
     data: dict[str, Any] = {
@@ -256,6 +268,8 @@ def trace_end_data(
     }
     if cost_usd is not None:
         data["costUsd"] = cost_usd
+    if cost_assessment is not None:
+        data["gavioCostAssessment"] = dict(cost_assessment)
     if cache_savings_usd is not None:
         data["cacheSavingsUsd"] = cache_savings_usd
     if cache_hit is not None:
@@ -276,6 +290,7 @@ def trace_end_data_with_content(
     cache_hit: bool | None = None,
     cache_type: str | None = None,
     pii_entity_types: list[str] | None = None,
+    cost_assessment: dict[str, Any] | None = None,
     content: str,
 ) -> dict[str, Any]:
     """trace.end data — full/redacted shape, response content included."""
@@ -288,6 +303,7 @@ def trace_end_data_with_content(
         cache_hit=cache_hit,
         cache_type=cache_type,
         pii_entity_types=pii_entity_types,
+        cost_assessment=cost_assessment,
     )
     data["content"] = mask_secrets(content)
     return data

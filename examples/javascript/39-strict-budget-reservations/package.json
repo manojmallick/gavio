@@ -1,0 +1,8 @@
+{
+  "name": "gavio-example-strict-budget-reservations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node strict-budget-reservations.mjs" },
+  "dependencies": { "gavio": "file:../../../packages/gavio-js" }
+}

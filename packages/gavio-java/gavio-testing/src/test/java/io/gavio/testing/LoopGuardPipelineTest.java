@@ -107,7 +107,8 @@ class LoopGuardPipelineTest {
         agentLoop(gateway, 3);
 
         Map<String, Object> third = sink.records.get(2).loopGuard();
-        assertEquals(List.of("policy_id", "run_id", "action", "breached", "steps", "cost_usd", "elapsed_seconds"),
+        assertEquals(List.of("policy_id", "run_id", "action", "breached", "steps", "cost_usd", "elapsed_seconds",
+                        "blocked", "progress_counter", "progress_advanced", "prior_attempt_ref"),
                 new ArrayList<>(third.keySet()));
         assertEquals("agent", third.get("policy_id"));
         assertEquals(sink.records.get(0).traceId(), third.get("run_id"));
@@ -115,6 +116,10 @@ class LoopGuardPipelineTest {
         assertNull(third.get("breached"));
         assertEquals(2, third.get("steps"));
         assertEquals(0.5, (Double) third.get("cost_usd"), 1e-9);
+        assertEquals(false, third.get("blocked"));
+        assertNull(third.get("progress_counter"));
+        assertEquals(false, third.get("progress_advanced"));
+        assertNull(third.get("prior_attempt_ref"));
         assertTrue(sink.records.get(2).toMap().containsKey("loop_guard"));
         assertFalse(sink.records.get(2).toJson().contains(secret));
     }

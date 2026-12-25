@@ -2,6 +2,10 @@
   "name": "gavio-example-runtime-export",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node runtime-export.mjs" },
-  "dependencies": { "gavio": "^3.3.0" }
+  "scripts": {
+    "start": "node runtime-export.mjs"
+  },
+  "dependencies": {
+    "gavio": "^4.0.0"
+  }
 }

@@ -72,6 +72,35 @@ resp.audit              # AuditRecord
 - **dev mode** → `MockProvider` + stdout audit auto-wired; no network/key.
 - **dry-run** → interceptors log but never modify or block.
 
+### Loop guard (F-REL-09)
+
+`LoopGuard` can stop repeated tool requests with the same hashed arguments. An agent that
+distinguishes real task progress can pass `metadata={"loopGuardProgressCounter": n}` on each
+request and optionally `metadata={"loopGuardPriorAttemptRef": "opaque-attempt-id"}`. Only a
+strictly increasing non-negative safe integer clears repeated-tool-call counts. The first value
+sets a baseline. Step and cost totals remain intact. The signal is caller-declared and Gavio does
+not verify that the task changed. Audit decisions include an explicit `blocked` value and the
+progress fields. This interceptor observes proposed tool calls and does not execute or approve
+them.
+
+```python
+from gavio import Gateway
+from gavio.interceptors.reliability import LoopGuard, LoopGuardPolicy
+from gavio.providers.mock import MockProvider
+
+gw = (Gateway.builder()
+      .adapter(MockProvider(response="working"))
+      .model("mock")
+      .use(LoopGuard(LoopGuardPolicy(id="planner", max_steps=12,
+                                    max_repeated_tool_calls=3)))
+      .build())
+await gw.complete([{"role": "user", "content": "check job status"}], metadata={
+    "runId": "task-17",
+    "loopGuardProgressCounter": 2,
+    "loopGuardPriorAttemptRef": "attempt-17-1",
+})
+```
+
 ---
 
 ## Interceptors
@@ -334,6 +363,136 @@ task_policy = BudgetPolicy(
 gw = Gateway.builder().use(BudgetPolicyControl(task_policy)).build()
 ```
 
+### Structured pricing assessment
+
+Use the typed assessment when zero must mean a configured free rate. Unknown,
+ambiguous, or incomplete cache pricing returns a null amount with a reason.
+Exact amounts are decimal strings rounded to 12 places. Legacy `rates()` and
+`estimate()` remain available for existing numeric callers.
+Each assessment also records the requested model, provider, resolution source,
+valuation time, card validity window, canonical SHA-256 card digest, and the
+token counts and per-unit rates for each component. The digest identifies the
+selected card contents. It does not verify a provider invoice.
+
+```python
+from gavio.pricing import PricingProvider, RateCard, UsageBreakdown
+
+pricing = PricingProvider(rate_cards=[RateCard(
+    card_id="internal-dev-v1",
+    model="internal-chat",
+    input_per_unit="0.002",
+    output_per_unit="0.008",
+    source="finance-approved-catalogue",
+    verification="reviewed",
+)])
+assessment = pricing.assess(
+    "internal-chat", UsageBreakdown(input_tokens=1200, output_tokens=300)
+)
+print(assessment.to_dict())
+```
+
+Inspector emits this object as `gavioCostAssessment`. The task-level
+`/api/cost-reconciliation` contract and its evidence limits are documented in
+the [Inspector guide](../inspector.md#attempt-level-cost-reconciliation).
+
+### Strict budget reservations (v4 work in progress)
+
+`StrictBudgetPolicy` reserves a caller-supplied upper bound immediately around
+each provider attempt. Gateway keeps it inside retry, fallback, and cache
+policies, after they have selected the attempt's final request. Multiple scope
+limits are checked atomically by the supplied store. Exact amounts are USD
+decimal strings with up to 12 fractional places. On the buffered streaming path,
+strict reservation is applied to one stream attempt. Retry, fallback, cache, and
+route policies are excluded from streaming.
+
+```python
+from gavio import Gateway
+from gavio.interceptors.governance import (
+    InMemoryStrictBudgetStore,
+    StrictBudgetAdmission,
+    StrictBudgetLimit,
+    StrictBudgetPolicy,
+)
+from gavio.pricing import PricingProvider, RateCard, UsageBreakdown
+from gavio.providers.mock import MockProvider
+
+pricing = PricingProvider(rate_cards=[RateCard(
+    card_id="DEV-STRICT-01", model="bounded-chat",
+    input_per_unit="1", output_per_unit="1", unit_tokens=1_000_000,
+    source="synthetic-test-fixture", verification="synthetic",
+)])
+store = InMemoryStrictBudgetStore()
+
+def resolve_admission(request, context):
+    fixed_prompt = request.messages == [
+        {"role": "user", "content": "bounded offline request"}
+    ]
+    if (
+        request.model != "bounded-chat"
+        or not fixed_prompt
+        or request.images
+        or request.max_tokens > 1024
+        or request.tools
+    ):
+        raise ValueError("request falls outside the bounded demo")
+    return StrictBudgetAdmission(
+        (StrictBudgetLimit("tenant:acme", "1.00"),), "0.01"
+    )
+
+def resolve_actual_usd(request, response):
+    assessment = response.metadata.get("gavioCostAssessment")
+    if not isinstance(assessment, dict):
+        return None
+    if assessment.get("currency") != "USD" or assessment.get("status") not in ("priced", "free"):
+        return None
+    amount = assessment.get("amountUsd")
+    return amount if isinstance(amount, str) else None
+
+strict = StrictBudgetPolicy(
+    "checkout-chat",
+    resolve_admission=resolve_admission,
+    resolve_actual_usd=resolve_actual_usd,
+    store=store,
+)
+gw = Gateway.builder().adapter(MockProvider(pricing=pricing)).model("bounded-chat").use(strict).build()
+```
+
+The sample admits only its fixed prompt, model, text-only request and output
+limit. Its synthetic USD 0.01 bound is specific to that fixture. Adapted
+policies need a proven input bound and must include all billable components,
+including cache or non-token fees. A priced assessment is only as complete as
+the provider usage and rate-card coverage. Return `None` while any chargeable
+usage is missing.
+The admission callback must also reject unbounded tools, fees, and retry paths
+without visible per-attempt bounds. The actual-cost callback returns a priced
+amount only when final usage is known.
+Returning `None` keeps the dispatched attempt's hold open for reconciliation.
+An actual amount above the reservation is stored in full and marked as a
+breach.
+
+`InMemoryStrictBudgetStore` is atomic for one shared instance and loses state at
+process exit. Python and Java threads can share it. JavaScript worker isolates
+cannot share it.
+
+For same-host processes, `FileStrictBudgetStore` uses a shared append-only
+journal. Point each SDK process at the same absolute file path. Each operation
+replays and validates the journal while holding an atomic directory lock, and
+the journal is synced before the operation returns. A committed reservation
+therefore remains held after the process restarts. This implementation targets
+a same-host local POSIX filesystem. It does not claim network-filesystem or
+multi-host safety. A stale lock fails closed and must only be removed after
+confirming its owner exited. The journal has no automatic compaction, so use a
+database-backed store for high-volume or multi-host deployments.
+
+```python
+from gavio.interceptors.governance import FileStrictBudgetStore
+
+store = FileStrictBudgetStore("/var/lib/my-service/strict-budget.journal")
+```
+
+A provider invoice can exceed the caller-supplied bound. This remains an
+admission guarantee for the stated store and bounded operation.
+
 ```bash
 gavio cost report --audit audit.jsonl --group-by tenant --budget-policy budgets.json --pretty
 ```
@@ -479,7 +638,7 @@ from gavio import build_production_trust_bundle, verify_production_trust_bundle
 bundle = build_production_trust_bundle(
     bundle_id="trust-prod-support-2026-07-12",
     generated_at="2026-07-12T12:00:00Z",
-    release={"version": "3.3.0", "tag": "v3.3.0"},
+    release={"version": "4.0.0", "tag": "v4.0.0"},
     runtime={
         "environment": "production",
         "policySource": "project:prod-support",

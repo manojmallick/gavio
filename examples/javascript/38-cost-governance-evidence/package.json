@@ -1,0 +1,8 @@
+{
+  "name": "gavio-example-cost-governance-evidence",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node cost-governance-evidence.mjs" },
+  "dependencies": { "gavio": "file:../../../packages/gavio-js" }
+}

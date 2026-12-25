@@ -63,7 +63,7 @@ def main() -> None:
         period_start="2026-07-12T00:00:00Z",
         period_end="2026-07-13T00:00:00Z",
         generated_at="2026-07-13T01:00:00Z",
-        release={"version": "3.3.0", "tag": "v3.3.0"},
+        release={"version": "4.0.0", "tag": "v4.0.0"},
         runtime={
             "environment": "production",
             "policySource": "project:prod",
