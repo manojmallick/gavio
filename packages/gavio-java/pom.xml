@@ -252,10 +252,9 @@
               <!-- server-id 'central' is configured by setup-java in CI. -->
               <publishingServerId>central</publishingServerId>
               <autoPublish>true</autoPublish>
-              <!-- Wait only for validation (bounded), not full publish. Central
-                   auto-publishes after; 'published' can hang for a long time on
-                   a first-time namespace and stall the CI job. -->
-              <waitUntil>validated</waitUntil>
+              <!-- Do not let the GitHub Release job finish before Central has
+                   made the artifacts available to consumers. -->
+              <waitUntil>published</waitUntil>
             </configuration>
           </plugin>
         </plugins>

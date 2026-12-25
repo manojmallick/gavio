@@ -52,10 +52,10 @@ interceptors, with **identical behaviour across three languages** — enforced b
 - **Inspector** — opt-in dev-time visualizer: live traces, per-interceptor waterfall, PII redaction diffs, and pipeline lints at `http://127.0.0.1:7411` (`inspect(true)` or `GAVIO_INSPECT=1`).
 - **Inspector agentic & production mode** — multi-agent call graphs and session views, trace replay & edit-resend (full mode only), RED stats, hash-chain verification, PII-sanitized export of any trace as a test case, and a read-only dashboard over a persisted audit store: `gavio inspect --store audit.jsonl`.
 
-> **Status:** v4.0.0 release candidate metadata and install examples are
-> prepared. Registry publication is pending the release PR and tag workflow.
-> Gavio has an API stability guarantee, a 24-month 1.x LTS policy, and release
-> automation that checks lockstep SDK versions before publishing. See
+> **Status:** v4.0.0 is the current stable package line, published to PyPI,
+> npm, and Maven Central on 2026-12-25. Gavio has an API stability guarantee,
+> a 24-month 1.x LTS policy and release automation that checks lockstep SDK
+> versions before publishing. See
 > [STABILITY.md](./STABILITY.md) and the [CHANGELOG](./CHANGELOG.md).
 
 ---
@@ -153,7 +153,7 @@ pipeline in reverse order:
 - **Ecosystem Integrations** — compatibility matrix, metadata helpers, adapter payload helpers, conformance-generated trust evidence, and offline recipes for common gateways, observability tools, eval tools, frameworks, and provider SDKs.
 - **Prompt Registry + Evals** — file-backed semver prompt manifests, approval metadata, metadata-safe diffs, prompt lineage, deterministic eval reports, `gavio eval run` CI gates, prompt-to-eval links, triage metadata, and prompt release bundles.
 - **Cost Intelligence** — tenant/feature/user attribution, `/api/cost-report`, retry overhead, cache savings, and scoped budget fallback.
-- **v4.0.0 release candidate** — structured cost evidence, strict per-attempt budget reservations, progress-aware loop governance, and regulatory evidence artifacts. External evidence goals remain open and are listed in the [release plan](./docs/release-v4.0.md).
+- **v4.0.0** — released with structured cost evidence, strict per-attempt budget reservations, progress-aware loop governance, and regulatory evidence artifacts. External evidence goals remain open and are listed in the [release plan](./docs/release-v4.0.md).
 - **Cost Governance v2** — budget policy/decision contracts, projected-spend controls, fallback/downgrade/dry-run actions, budget-aware reports, and `gavio cost report`.
 - **Domain-aware Policy Packs** — signed catalog manifests for core, finance, healthcare, legal, HR, support, code security, and regional identifiers, plus custom regex-rule packs with overrides and false-positive suppression.
 - **Tool Runtime** — validate tool inputs/outputs, freshness, conflicts, permissions, approvals, replay records, and MCP provenance before tool results re-enter model context.
