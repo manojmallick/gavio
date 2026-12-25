@@ -1,8 +1,8 @@
 # Gavio v4.0.0 release plan
 
 **Status — release candidate prepared.** SDK manifests and current install
-examples now target 4.0.0. Local release checks pass. The release PR, supported
-runtime CI, tag, and registry publication are still pending.
+examples now target 4.0.0. Local release checks pass. Release PR #170 is open.
+Supported-runtime CI, the tag, and registry publication are still pending.
 
 **Release decision.** v4.0.0 is proceeding under direct user direction with
 the evidence gates below still open. This is a documented exception to the
@@ -141,7 +141,7 @@ The software tests establish local behavior for the tested cases. They do not es
 
 ## Remaining release operations
 
-1. Push the release-preparation branch and open a PR to `main`.
+1. Keep release PR [#170](https://github.com/manojmallick/gavio/pull/170) open and ready for review.
 2. Wait for the required GitHub CI matrix and documentation checks. Fix any failures before merging.
 3. Merge the release PR, then create and push the annotated `v4.0.0` tag from the merged `main` commit.
 4. Monitor the release workflow and verify PyPI, npm, Maven Central, the GitHub Release, and install smoke tests for all three SDKs.

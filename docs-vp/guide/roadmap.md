@@ -22,7 +22,7 @@ extension path.
 | `3.2` | Proof and polish | Released as `3.2.2`, adopter and outside-rerun evidence still open | Real integrations, loop guard, normalised tool calls, full SDK example parity |
 | `3.3` | Semantic eval | Released as `3.3.0` on 2026-12-20 | Tiered LLM-judge eval inside the eval runner |
 | `3.4` | Agents | Implementation merged, case study gate open, work carried into the direct v4.0 target | Task-level cost and success across multi-agent runs |
-| `4.0` | EU Compliance Edition | Release candidate prepared under the user's direction; local checks pass, supported-runtime CI and external evidence remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
+| `4.0` | EU Compliance Edition | Release PR #170 is open; local checks pass, supported-runtime CI and external evidence remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
 | `4.1` | Provider coverage and routing | Planned after `4.0` | At least eight maintained provider paths, policy routing, and failover |
 | `4.2` | Ecosystem and shared governance | Planned after `4.1` | Supported framework integrations, shared budget storage, and resilient MCP |
 | `4.3` | Assurance and hardening | Planned after `4.2` | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
