@@ -79,8 +79,21 @@ test('a stale README status line fails', () => {
   assertError(errors, 'status line says v1.2.2, package is 1.2.3')
 })
 
+test('a matching release-candidate status passes', () => {
+  const errors = errorsOf((f) => {
+    f['README.md'] = f['README.md'].replace(
+      'v1.2.3 is the current stable package line.',
+      'v1.2.3 release candidate metadata and install examples are prepared.',
+    )
+  })
+  assert.deepEqual(errors, [])
+})
+
 test('a missing status line fails', () => {
-  assertError(errorsOf((f) => (f['README.md'] = f['README.md'].replace('Status', 'Note'))), 'status line')
+  assertError(
+    errorsOf((f) => (f['README.md'] = f['README.md'].replace('Status', 'Note'))),
+    'status must identify',
+  )
 })
 
 test('a version map that stops before the package version fails', () => {

@@ -61,8 +61,18 @@ class Gateway:
             # /api/replay re-fires through this gateway — full chain, never bypassed.
             inspector.replay_handler = self.complete
         # Separate plain pre/post interceptors from executor-wrapping policies.
-        self._policies: list[ExecutorPolicy] = [
+        registered_policies: list[ExecutorPolicy] = [
             i for i in interceptors if isinstance(i, ExecutorPolicy)
+        ]
+        # A strict reservation observes the request after outer retry/fallback
+        # policies have made their final model choice, once per actual attempt.
+        self._policies = [
+            *[
+                p
+                for p in registered_policies
+                if not getattr(p, "strict_reservation_innermost", False)
+            ],
+            *[p for p in registered_policies if getattr(p, "strict_reservation_innermost", False)],
         ]
         regular = [i for i in interceptors if not isinstance(i, ExecutorPolicy)]
         self._chain = InterceptorChain(regular)
@@ -151,9 +161,10 @@ class Gateway:
 
         The provider stream is buffered in full so the post-interceptor pipeline
         (guardrails, PII restore, audit) runs on the complete response before any
-        chunk reaches the caller. Pre/post interceptors run via the chain;
-        executor policies (retry, circuit breaker, cache) are not applied to the
-        streaming path.
+        chunk reaches the caller. Pre/post interceptors run via the chain. Strict
+        reservations wrap the single stream attempt. Other executor policies
+        (retry, circuit breaker, cache, routing) are not applied to the streaming
+        path.
         """
         request = GavioRequest(
             messages=messages,
@@ -184,12 +195,23 @@ class Gateway:
 
         async def buffering_executor(req: GavioRequest) -> GavioResponse:
             enforce_residency(req.residency, self._adapter.endpoint_regions, ctx)
+            ctx.state["gavio:provider-dispatch-count"] = (
+                int(ctx.state.get("gavio:provider-dispatch-count", 0)) + 1
+            )
             return await provider_executor(req)
 
+        strict_policies = [
+            policy
+            for policy in self._policies
+            if getattr(policy, "strict_reservation_innermost", False)
+        ]
+        stream_executor: Executor = buffering_executor
+        for policy in reversed(strict_policies):
+            stream_executor = self._wrap_policy(policy, stream_executor, ctx)
         if emitter is None:
-            response = await self._chain.execute(request, ctx, buffering_executor)
+            response = await self._chain.execute(request, ctx, stream_executor)
         else:
-            response = await self._execute_traced(request, ctx, buffering_executor, emitter)
+            response = await self._execute_traced(request, ctx, stream_executor, emitter)
         # Post-interceptors have run on the fully buffered response; emit it now.
         yield response.content
 
@@ -259,6 +281,9 @@ class Gateway:
 
         async def base(request: GavioRequest) -> GavioResponse:
             enforce_residency(request.residency, self._adapter.endpoint_regions, ctx)
+            ctx.state["gavio:provider-dispatch-count"] = (
+                int(ctx.state.get("gavio:provider-dispatch-count", 0)) + 1
+            )
             return await provider_executor(request)
 
         executor: Executor = base

@@ -1,6 +1,7 @@
 /** ProviderAdapter interface and shared response-building helpers. */
 
 import { PricingProvider, estimateTokens } from '../pricing.js'
+import type { UsageBreakdown } from '../pricing.js'
 import { GavioRequest } from '../request.js'
 import { GavioResponse } from '../response.js'
 import type { ProviderCompletion } from '../tool-calling.js'
@@ -54,6 +55,9 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
       usage,
       this.reportedModelVersion ?? request.model,
       startedAt,
+      undefined,
+      'chat',
+      'estimated-from-text',
     )
   }
 
@@ -65,7 +69,7 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
     modelVersion: string,
     startedAt: number,
   ): GavioResponse {
-    const response = this.buildResponse(request, '', usage, modelVersion, startedAt)
+    const response = this.buildResponse(request, '', usage, modelVersion, startedAt, undefined, 'embedding')
     response.embeddings = vectors
     return response
   }
@@ -82,6 +86,7 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
       completion.usage,
       completion.modelVersion ?? request.model,
       startedAt,
+      completion.usageBreakdown ?? undefined,
     )
     response.toolCalls = [...completion.toolCalls]
     response.finishReason = completion.finishReason
@@ -94,8 +99,27 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
     usage: TokenUsage,
     modelVersion: string,
     startedAt: number,
+    usageBreakdown?: UsageBreakdown,
+    operation = 'chat',
+    usageBasis = 'provider-reported',
   ): GavioResponse {
     const latencyMs = Math.floor(performance.now() - startedAt)
+    const assessment = this.pricing.assess(
+      modelVersion || request.model,
+      usageBreakdown ?? usage,
+      { provider: this.providerName, operation, requestedModel: request.model },
+    )
+    const costUsd = assessment.amountUsd !== null && assessment.currency === 'USD'
+      ? Number(assessment.amountUsd)
+      : this.pricing.estimate(request.model, usage)
+    const costAssessment: Record<string, unknown> = { ...assessment }
+    if (usageBasis === 'estimated-from-text') {
+      costAssessment['estimatedAmount'] = assessment.amount
+      costAssessment['status'] = 'unknown'
+      costAssessment['amount'] = null
+      costAssessment['amountUsd'] = null
+      costAssessment['reason'] = 'final-provider-usage-unavailable'
+    }
     return new GavioResponse({
       traceId: request.traceId,
       content,
@@ -103,8 +127,9 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
       provider: this.providerName,
       modelVersion: modelVersion || request.model,
       usage,
-      costUsd: this.pricing.estimate(request.model, usage),
+      costUsd,
       latencyMs,
+      metadata: { gavioCostAssessment: costAssessment, usageBasis },
     })
   }
 }

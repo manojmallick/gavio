@@ -21,7 +21,9 @@ const PRICES = { [MODEL]: [6.0, 6.0] }
 
 async function runAgent(title, policy, expectCalls, expectBreach) {
   const gateway = new Gateway({ model: MODEL })
-    .withAdapter(mockProvider({ response: REPLY, pricing: new PricingProvider(PRICES) }))
+    .withAdapter(
+      mockProvider({ response: REPLY, modelVersion: MODEL, pricing: new PricingProvider(PRICES) }),
+    )
     .use(loopGuard({ policy }))
   const messages = [{ role: 'user', content: PROMPT }]
 

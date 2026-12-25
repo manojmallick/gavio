@@ -124,7 +124,8 @@
       "properties": {
         "provider": { "type": "string" },
         "model": { "type": "string" },
-        "attempt": { "type": "integer", "minimum": 1 }
+        "attempt": { "type": "integer", "minimum": 1 },
+        "attemptId": { "type": "string", "minLength": 1, "description": "Stable provider-dispatch identity within a trace." }
       }
     },
     "providerCallEndData": {
@@ -134,9 +135,11 @@
         "durationUs": { "type": "integer", "minimum": 0 },
         "status": { "type": "string", "enum": ["ok", "error"] },
         "attempt": { "type": "integer", "minimum": 1 },
+        "attemptId": { "type": "string", "minLength": 1 },
         "errorType": { "type": "string" },
         "modelVersion": { "type": "string" },
         "costUsd": { "type": "number", "minimum": 0 },
+        "gavioCostAssessment": { "$ref": "https://gavio.dev/spec/PricingAssessment.schema.json" },
         "usage": {
           "type": "object",
           "properties": {
@@ -169,6 +172,7 @@
         },
         "latencyMs": { "type": "integer", "minimum": 0 },
         "costUsd": { "type": "number", "minimum": 0 },
+        "gavioCostAssessment": { "$ref": "https://gavio.dev/spec/PricingAssessment.schema.json" },
         "cacheSavingsUsd": { "type": "number", "minimum": 0 },
         "cacheHit": { "type": "boolean" },
         "cacheType": { "type": ["string", "null"] },

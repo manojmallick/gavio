@@ -98,7 +98,7 @@ gavio events convert --from runtime-events.jsonl --to otel-json --service-name c
 | `interceptor.before.*` | Pre-call interceptor lifecycle |
 | `provider.call.*` | Provider attempt lifecycle |
 | `interceptor.after.*` | Post-call interceptor lifecycle |
-| `governance.event` | Budget, drift, or policy signal |
+| `governance.event` | Budget, strict reservation, drift, loop-guard, or policy signal |
 | `trace.error` | Request failed |
 | `trace.end` | Request completed |
 

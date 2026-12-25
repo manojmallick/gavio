@@ -376,6 +376,27 @@ assert verify_platform_runtime_profile(profile).valid
 See [Platform Runtime Profile](./platform-runtime.md) for the schema, readiness
 scoring contract, and cross-SDK test vector.
 
+## Strict budget reservations (v4 work in progress)
+
+`StrictBudgetPolicy` reserves an application-supplied USD upper bound around
+each final provider attempt. It checks all configured scopes atomically and
+settles exact usage after dispatch. Keep the reservation open when usage is
+unknown. The amount is recorded in full if actual usage exceeds the bound.
+
+```python
+from gavio.interceptors.governance import FileStrictBudgetStore
+
+store = FileStrictBudgetStore("/var/lib/my-service/strict-budget.journal")
+# Pass store=store to StrictBudgetPolicy with bounded admission and usage resolvers.
+```
+
+`InMemoryStrictBudgetStore` is process-local. `FileStrictBudgetStore` shares a
+journal across Python, JavaScript, and Java processes on one host with a local
+POSIX filesystem. Every file operation replays and validates the journal, so
+latency grows with journal size. It has no automatic compaction or multi-host
+guarantee. See [example 39](https://github.com/manojmallick/gavio/tree/main/examples/python/39-strict-budget-reservations)
+and [example 40](https://github.com/manojmallick/gavio/tree/main/examples/python/40-shared-budget-journal).
+
 ## Self-hosted Control Plane
 
 Control Plane support (v1.7.0) loads runtime config from an optional
@@ -415,7 +436,7 @@ from gavio import build_production_trust_bundle, verify_production_trust_bundle
 bundle = build_production_trust_bundle(
     bundle_id="trust-prod-support-2026-07-12",
     generated_at="2026-07-12T12:00:00Z",
-    release={"version": "3.3.0", "tag": "v3.3.0"},
+    release={"version": "4.0.0", "tag": "v4.0.0"},
     runtime={
         "environment": "production",
         "policySource": "project:prod-support",

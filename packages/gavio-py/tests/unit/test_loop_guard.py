@@ -123,6 +123,81 @@ async def test_repeated_tool_calls_are_stopped_without_leaking_the_arguments() -
     assert secret not in str(stopped.value.decision)
 
 
+async def test_progress_signal_allows_polling_and_stops_stalled_repeats() -> None:
+    tool_call = ToolCall(id="poll", name="check_status", arguments={"job": "synthetic"})
+    provider = Scripted(tool_calls=[tool_call])
+    sink = CollectingSink()
+    gateway = _gateway(
+        provider,
+        LoopGuard(LoopGuardPolicy(id="agent", max_steps=12, max_repeated_tool_calls=3)),
+        sink=sink,
+    )
+
+    for sequence in range(40):
+        run_id = f"progress-{sequence}"
+        for counter in range(8):
+            await gateway.complete(
+                MESSAGES,
+                metadata={
+                    "runId": run_id,
+                    "loopGuardProgressCounter": counter,
+                    "loopGuardPriorAttemptRef": f"{run_id}-attempt-{counter}",
+                },
+            )
+    assert sink.records[0].loop_guard["progress_advanced"] is False
+    assert sink.records[1].loop_guard["progress_advanced"] is True
+
+    for sequence in range(40):
+        run_id = f"stalled-{sequence}"
+        for _ in range(3):
+            await gateway.complete(
+                MESSAGES,
+                metadata={
+                    "runId": run_id,
+                    "loopGuardProgressCounter": 0,
+                    "loopGuardPriorAttemptRef": f"{run_id}-prior",
+                },
+            )
+        with pytest.raises(LoopGuardError) as stopped:
+            await gateway.complete(
+                MESSAGES,
+                metadata={
+                    "runId": run_id,
+                    "loopGuardProgressCounter": 0,
+                    "loopGuardPriorAttemptRef": f"{run_id}-attempt-3",
+                },
+            )
+        assert stopped.value.decision["blocked"] is True
+        assert stopped.value.decision["progressCounter"] == 0
+        assert stopped.value.decision["progressAdvanced"] is False
+        assert stopped.value.decision["priorAttemptRef"] == f"{run_id}-attempt-3"
+        assert stopped.value.decision["breached"] == "repeated_tool_call"
+
+        # A caller-declared state change can recover the run without erasing step or cost totals.
+        await gateway.complete(
+            MESSAGES,
+            metadata={
+                "runId": run_id,
+                "loopGuardProgressCounter": 1,
+                "loopGuardPriorAttemptRef": f"{run_id}-recovered-from-3",
+            },
+        )
+
+    assert len(provider.models) == 40 * 8 + 40 * 4
+
+
+async def test_progress_metadata_is_validated_before_dispatch() -> None:
+    provider = Scripted()
+    gateway = _gateway(provider, LoopGuard(LoopGuardPolicy(id="agent")))
+    for counter in (True, -1, 1.5, 9_007_199_254_740_992):
+        with pytest.raises(ConfigurationError, match="loopGuardProgressCounter"):
+            await gateway.complete(MESSAGES, metadata={"loopGuardProgressCounter": counter})
+    for reference in ("  ", 3):
+        with pytest.raises(ConfigurationError, match="loopGuardPriorAttemptRef"):
+            await gateway.complete(MESSAGES, metadata={"loopGuardPriorAttemptRef": reference})
+    assert provider.models == []
+
+
 async def test_wall_time_is_measured_from_the_runs_first_call() -> None:
     clock = FakeClock()
     guard = LoopGuard(LoopGuardPolicy(id="agent", max_wall_time_seconds=30), clock=clock)
@@ -208,6 +283,7 @@ async def test_dry_run_action_records_the_breach_and_lets_every_call_through() -
     verdicts = [r.loop_guard for r in sink.records]
     assert [v["action"] for v in verdicts] == ["allow", "allow", "dry_run", "dry_run"]
     assert [v["breached"] for v in verdicts] == [None, None, "max_steps", "max_steps"]
+    assert all(v["blocked"] is False for v in verdicts)
 
 
 async def test_a_gateway_dry_run_never_stops_or_reroutes() -> None:
@@ -252,6 +328,10 @@ async def test_the_audit_record_carries_counts_only() -> None:
         "steps": 2,
         "cost_usd": 0.5,
         "elapsed_seconds": third["elapsed_seconds"],
+        "blocked": False,
+        "progress_counter": None,
+        "progress_advanced": False,
+        "prior_attempt_ref": None,
     }
     assert "loop_guard" in sink.records[2].to_dict()
     assert secret not in sink.records[2].to_json()

@@ -98,6 +98,7 @@ is set, all requests require `Authorization: Bearer <token>`.
 | `GET /api/sessions` | sessions with trace counts, errors, agents, cost, duration <Badge type="tip" text="v0.7.0" /> |
 | `GET /api/stats?group_by=&since=` | RED aggregates: rate, error %, latency p50/p95/p99, tokens, cost, average cost/request, retry count, retry overhead, cache savings, cache hit-rate, PII counts <Badge type="tip" text="v0.11.0" /> |
 | `GET /api/cost-report?group_by=&since=` | Cost Intelligence report with totals, grouped spend, and top spend dimensions <Badge type="tip" text="v0.11.0" /> |
+| `GET /api/cost-reconciliation?taskId=` | Attempt-level modeled cost report for the supplied Inspector event window <Badge type="tip" text="v4 work" /> |
 | `POST /api/replay` | re-fires a captured trace through the live gateway (`full` mode only) <Badge type="tip" text="v0.7.0" /> |
 | `GET /api/simulate-cost?trace_id=&model=` | recosts a trace under a different model <Badge type="tip" text="v0.7.0" /> |
 | `GET /api/traces/{id}/export?format=` | trace as a test case (see below) <Badge type="tip" text="v0.7.0" /> |
@@ -170,6 +171,21 @@ metadata mode.
 `/api/stats?group_by=tenant` and `/api/cost-report?group_by=feature` can group
 by `provider`, `model`, `agent_id`, `session_id`, `feature`, `tenant`, `user`,
 `endpoint`, `environment`, `workflow`, `tool`, or `middleware_chain`.
+
+## Attempt-level cost reconciliation (v4 work in progress)
+
+`GET /api/cost-reconciliation?taskId=<root-run-id>` groups provider start and
+end events by stable attempt ID, deduplicates replayed event IDs, keeps missing
+usage visible, and applies later pricing assessments to the same attempt. Each
+amount is an exact decimal string grouped by currency. `coverage` describes
+only the supplied Inspector event window. A `complete` result means every
+dispatched attempt in that window has a priced or explicitly free assessment.
+It does not prove that the window contains the task's full lifetime or that a
+provider invoice agrees. Task correctness remains ungraded.
+
+[Example 38](https://github.com/manojmallick/gavio/tree/main/examples/python/38-cost-governance-evidence)
+uses synthetic rates and events across all three SDKs. It includes a late usage
+correction and makes no provider request.
 
 ## Production mode: the read-only dashboard <Badge type="tip" text="v0.7.0" />
 

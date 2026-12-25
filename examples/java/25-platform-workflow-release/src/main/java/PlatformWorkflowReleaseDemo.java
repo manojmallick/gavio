@@ -15,7 +15,7 @@ public final class PlatformWorkflowReleaseDemo {
     public static void main(String[] args) throws Exception {
         Map<String, Object> trust = ProductionTrust.builder("trust-platform-workflow")
                 .generatedAt(GENERATED_AT)
-                .release("3.3.0", "v3.3.0", "local-example")
+                .release("4.0.0", "v4.0.0", "local-example")
                 .runtime("production", "project:prod-support", true, "metadata_only")
                 .auditChain(1, true, "release-head", "release-head")
                 .runtimeEvents(2, true, List.of("provider.call.end", "trace.end"))
@@ -25,7 +25,7 @@ public final class PlatformWorkflowReleaseDemo {
 
         Map<String, Object> profile = PlatformRuntime.builder("platform-prod-support")
                 .generatedAt(GENERATED_AT)
-                .sdk("gavio", "3.3.0")
+                .sdk("gavio", "4.0.0")
                 .runtime(Map.of(
                         "environment", "production",
                         "eventExportMode", "metadata_only",

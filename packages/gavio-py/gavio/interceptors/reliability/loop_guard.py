@@ -13,6 +13,7 @@ are snake_case.
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from collections import OrderedDict
@@ -147,7 +148,7 @@ class RepeatedToolCall:
 
 @dataclass(frozen=True)
 class LoopGuardDecision:
-    """The guard's verdict on one provider call. Metadata only: counts, a cost and a time."""
+    """The guard's metadata-only verdict, including blocked status and optional progress fields."""
 
     policy_id: str
     run_id: str
@@ -162,11 +163,17 @@ class LoopGuardDecision:
     repeated_tool_call: RepeatedToolCall | None = None
     target_model: str | None = None
 
+    @property
+    def blocked(self) -> bool:
+        """Whether this decision prevents the provider call from being dispatched."""
+        return not self.allowed
+
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
             "policyId": self.policy_id,
             "runId": self.run_id,
             "allowed": self.allowed,
+            "blocked": self.blocked,
             "action": self.action,
             "breached": self.breached,
             "breaches": list(self.breaches),
@@ -196,6 +203,20 @@ class LoopGuardState:
     cost_usd: float = 0.0
     tool_calls: dict[tuple[str, str], int] = field(default_factory=dict)
     started_at: float | None = None
+    progress_counter: int | None = None
+
+    def observe_progress(self, counter: int | None) -> bool:
+        """Advance the caller-declared run signal and clear repeat counts only on progress."""
+        if counter is None:
+            return False
+        if self.progress_counter is None:
+            self.progress_counter = counter
+            return False
+        if counter <= self.progress_counter:
+            return False
+        self.progress_counter = counter
+        self.tool_calls.clear()
+        return True
 
     def start_call(self) -> None:
         """Count a call the guard let through, as soon as it starts.
@@ -350,6 +371,31 @@ class LoopGuardStore:
 _RUN_KEY = "loop_guard:run_id"
 
 
+def _progress_metadata(metadata: Mapping[str, Any]) -> tuple[int | None, str | None]:
+    raw_counter = metadata.get("loopGuardProgressCounter")
+    counter: int | None = None
+    if raw_counter is not None:
+        if isinstance(raw_counter, bool):
+            raise ConfigurationError("loopGuardProgressCounter must be a non-negative safe integer")
+        if isinstance(raw_counter, int):
+            counter = raw_counter
+        elif (
+            isinstance(raw_counter, float)
+            and math.isfinite(raw_counter)
+            and raw_counter.is_integer()
+        ):
+            counter = int(raw_counter)
+        if counter is None or not 0 <= counter <= 9_007_199_254_740_991:
+            raise ConfigurationError("loopGuardProgressCounter must be a non-negative safe integer")
+
+    raw_reference = metadata.get("loopGuardPriorAttemptRef")
+    if raw_reference is not None and (
+        not isinstance(raw_reference, str) or not raw_reference.strip()
+    ):
+        raise ConfigurationError("loopGuardPriorAttemptRef must be a non-empty string")
+    return counter, raw_reference
+
+
 class LoopGuard(Interceptor):
     """Stop a runaway agent loop (F-REL-09).
 
@@ -359,7 +405,8 @@ class LoopGuard(Interceptor):
     acts on the verdict: ``stop`` raises :class:`~gavio.exceptions.LoopGuardError`, ``fallback``
     reroutes the call to ``policy.fallback_model``, ``dry_run`` only records the breach. After the
     call it adds the response's cost and tool calls to the run. The verdict is attached to the
-    audit record (counts only), the Inspector, and, on a breach, a governance event.
+    audit record (counts, flags and optional caller progress metadata), the Inspector, and a
+    governance event on a breach.
 
     An agent loop must pass one of ``metadata["runId"]`` or ``parent_trace_id`` on its calls —
     calls with neither are separate runs, which no limit can link. In a gateway ``dry_run`` the
@@ -392,8 +439,10 @@ class LoopGuard(Interceptor):
     async def before(self, request: GavioRequest, ctx: InterceptorContext) -> GavioRequest:
         ctx.mark_fired(self.name)
         run_id = self.resolver.resolve(request.trace_id, request.parent_trace_id, request.metadata)
+        progress_counter, prior_attempt_ref = _progress_metadata(request.metadata)
         with self._lock:  # evaluate and count atomically, also across threads
             state = self.store.acquire(run_id)
+            progress_advanced = state.observe_progress(progress_counter)
             started_at = state.started_at if state.started_at is not None else self._clock()
             decision = evaluate_loop_guard(
                 self.policy,
@@ -407,6 +456,9 @@ class LoopGuard(Interceptor):
             if decision.allowed:
                 state.start_call()
         wire = decision.to_dict()
+        wire["progressCounter"] = progress_counter
+        wire["progressAdvanced"] = progress_advanced
+        wire["priorAttemptRef"] = prior_attempt_ref
         ctx.loop_guard = {
             "policy_id": decision.policy_id,
             "run_id": decision.run_id,
@@ -415,6 +467,10 @@ class LoopGuard(Interceptor):
             "steps": decision.steps,
             "cost_usd": decision.cost_usd,
             "elapsed_seconds": decision.elapsed_seconds,
+            "blocked": decision.blocked,
+            "progress_counter": progress_counter,
+            "progress_advanced": progress_advanced,
+            "prior_attempt_ref": prior_attempt_ref,
         }
         ctx.inspect("loop_guard", wire)
         if decision.breached is not None:

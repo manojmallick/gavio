@@ -30,19 +30,19 @@ pull only what you need.
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-core</artifactId>
-  <version>3.3.0</version>
+  <version>4.0.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-pii</artifactId>
-  <version>3.3.0</version>
+  <version>4.0.0</version>
 </dependency>
 ```
 
 **Gradle (Kotlin DSL)**
 ```kotlin
-implementation("io.github.manojmallick:gavio-core:3.3.0")
-implementation("io.github.manojmallick:gavio-interceptor-pii:3.3.0")
+implementation("io.github.manojmallick:gavio-core:4.0.0")
+implementation("io.github.manojmallick:gavio-interceptor-pii:4.0.0")
 ```
 
 > The Maven **groupId** is `io.github.manojmallick`; the Java **package** in
@@ -183,6 +183,112 @@ var taskGateway = Gateway.builder()
     .build();
 ```
 
+### Structured pricing assessment
+
+Use `assess()` when zero must mean a configured free rate. Unknown, ambiguous,
+or incomplete cache pricing returns a null amount with a reason. Exact amounts
+are decimal strings rounded to 12 places. Legacy `rates()` and `estimate()`
+remain available for existing numeric callers.
+Each assessment also records the requested model, provider, resolution source,
+valuation time, card validity window, canonical SHA-256 card digest, and the
+token counts and per-unit rates for each component. The digest identifies the
+selected card contents. It does not verify a provider invoice.
+
+```java
+var card = new PricingProvider.RateCard(
+    "internal-dev-v1", "internal-chat", "0.002", "0.008");
+var pricing = new PricingProvider(null, List.of(card));
+var assessment = pricing.assess(
+    "internal-chat", new PricingProvider.UsageBreakdown(1200, 300));
+System.out.println(assessment.toMap());
+```
+
+Inspector emits this object as `gavioCostAssessment`. The task-level
+`/api/cost-reconciliation` contract and its evidence limits are documented in
+the [Inspector guide](../inspector.md#attempt-level-cost-reconciliation).
+
+### Strict budget reservations (v4 work in progress)
+
+`StrictBudgetPolicy` reserves a caller-supplied upper bound immediately around
+each provider attempt. Gateway keeps it inside retry, fallback, and cache
+policies, after they have selected the attempt's final request. Multiple scope
+limits are checked atomically by the supplied store. Exact amounts are USD
+decimal strings with up to 12 fractional places. On the buffered streaming path,
+strict reservation is applied to one stream attempt. Retry, fallback, cache, and
+route policies are excluded from streaming.
+
+```java
+var pricing = new PricingProvider(null, List.of(new PricingProvider.RateCard(
+    "DEV-STRICT-01", "bounded-chat", "1", "1", 1_000_000,
+    "USD", null, null, null, null, null,
+    "synthetic-test-fixture", "synthetic", false, List.of(), List.of("chat"))));
+var store = new InMemoryStrictBudgetStore();
+var strict = StrictBudgetPolicy.builder("checkout-chat")
+    .resolveAdmission((request, context) -> {
+        boolean fixedPrompt = request.messages().size() == 1
+            && "user".equals(request.messages().get(0).role())
+            && "bounded offline request".equals(request.messages().get(0).content());
+        if (!"bounded-chat".equals(request.model()) || !fixedPrompt || !request.images().isEmpty()
+                || request.maxTokens() > 1024 || request.hasTools()) {
+            throw new IllegalArgumentException("request falls outside the bounded demo");
+        }
+        return new StrictBudgetPolicy.Admission(
+            List.of(new StrictBudgetStore.Limit("tenant:acme", "1.00")), "0.01");
+    })
+    .resolveActualUsd((request, response) -> {
+        Object raw = response.metadata().get("gavioCostAssessment");
+        if (!(raw instanceof Map<?, ?> assessment)
+                || !"USD".equals(assessment.get("currency"))
+                || !("priced".equals(assessment.get("status")) || "free".equals(assessment.get("status")))) {
+            return null;
+        }
+        Object amount = assessment.get("amountUsd");
+        return amount instanceof String value ? value : null;
+    })
+    .store(store)
+    .build();
+var gw = Gateway.builder()
+    .adapter(new MockProvider("bounded mock", "mock-1", pricing))
+    .model("bounded-chat")
+    .use(strict)
+    .build();
+```
+
+The sample admits only its fixed prompt, model, text-only request and output
+limit. Its synthetic USD 0.01 bound is specific to that fixture. Adapted
+policies need a proven input bound and must include all billable components,
+including cache or non-token fees. A priced assessment is only as complete as
+the provider usage and rate-card coverage. Return `null` while any chargeable
+usage is missing.
+The admission callback must also reject unbounded tools, fees, and retry paths
+without visible per-attempt bounds. The actual-cost callback returns a priced
+amount only when final usage is known.
+Returning `null` keeps the dispatched attempt's hold open for reconciliation.
+An actual amount above the reservation is stored in full and marked as a
+breach.
+
+`InMemoryStrictBudgetStore` is atomic for one shared store instance and loses
+state at process exit. Java threads can share that instance.
+
+For same-host processes, `FileStrictBudgetStore` uses a shared append-only
+journal. Point each SDK process at the same absolute file path. Each operation
+replays and validates the journal while holding an atomic directory lock, and
+the journal is synced before the operation returns. A committed reservation
+therefore remains held after the process restarts. This implementation targets
+a same-host local POSIX filesystem. It does not claim network-filesystem or
+multi-host safety. A stale lock fails closed and must only be removed after
+confirming its owner exited. The journal has no automatic compaction, so use a
+database-backed store for high-volume or multi-host deployments.
+
+```java
+import io.gavio.interceptors.governance.FileStrictBudgetStore;
+
+var store = new FileStrictBudgetStore(Path.of("/var/lib/my-service/strict-budget.journal"));
+```
+
+A provider invoice can exceed the caller-supplied bound. This remains an
+admission guarantee for the stated store and bounded operation.
+
 ### Loop guard (F-REL-09)
 
 `LoopGuard` stops a runaway agent. It counts the provider calls of one **root run** and, before
@@ -228,9 +334,18 @@ run. A call that fails at the provider still counts as a step. `STOP` fails the 
 never prompts or tool arguments); `FALLBACK` lets the call through on `fallbackModel`; `DRY_RUN`
 only records, and a gateway `dryRun(true)` never stops or reroutes either.
 
+For legitimate repeated polling, callers can include metadata key
+`loopGuardProgressCounter` as a non-negative safe integer and optionally include
+`loopGuardPriorAttemptRef` as an opaque attempt reference. Only a strictly increasing counter
+clears repeated-tool-call counts. The first value establishes a baseline. Step and cost totals
+stay intact. The signal is caller-declared and Gavio cannot confirm that it represents real
+progress. Decisions and audit entries include `blocked`, `progressCounter`, `progressAdvanced`
+and `priorAttemptRef`. LoopGuard observes proposed tool calls. Tool execution and approval remain
+in the caller's tool runtime.
+
 Each guarded call's `AuditRecord` gets a `loopGuard()` entry (written as `loop_guard`: policy id,
-run id, action, the limit reached, steps, cost, elapsed seconds — counts only), omitted when no
-guard is installed so hash chains written before it still verify; breaches also show in the
+run id, action, blocked status, the limit reached, steps, cost, elapsed seconds and optional
+progress fields). It stays omitted when no guard is installed so hash chains written before it still verify. Breaches also show in the
 Inspector. State is in memory per guard and bounded
 (`new LoopGuardStore(10_000, 3600, clock)`: least recently used runs are evicted, idle runs
 forgotten). `LoopGuard.evaluate(...)`, `LoopGuardState` and `io.gavio.RootRunResolver` are the
@@ -555,7 +670,7 @@ import io.gavio.trust.ProductionTrustVerification;
 
 Map<String, Object> bundle = ProductionTrust.builder("trust-prod-support-2026-07-12")
     .generatedAt("2026-07-12T12:00:00Z")
-    .release("3.3.0", "v3.3.0", commit)
+    .release("4.0.0", "v4.0.0", commit)
     .runtime("production", "project:prod-support", true, "metadata_only")
     .auditChain(recordCount, chainOk, headHash, tailHash)
     .build();

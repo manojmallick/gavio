@@ -23,7 +23,7 @@ public class ResidencyEvidenceDemo {
         Map<String, Object> report = ResidencyEvidenceReport.build(
                 ProductionTrust.builder("residency-prod-2026-07-12")
                         .generatedAt("2026-07-13T01:00:00Z")
-                        .release("3.3.0", "v3.3.0", "c7717b2")
+                        .release("4.0.0", "v4.0.0", "local-example")
                         .runtime("production", "project:prod", true, "metadata_only"),
                 records,
                 "2026-07-12T00:00:00Z",

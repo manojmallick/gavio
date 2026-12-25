@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, urlparse
 
 from ..types import TokenUsage
 from .analytics import build_cost_report, build_dag, build_sessions, build_stats, build_task_records
+from .cost_reconciliation import build_cost_reconciliation_report
 from .export import EXPORT_FORMATS, export_trace
 
 if TYPE_CHECKING:
@@ -100,6 +101,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self._handle_stats(params)
             elif path == "/api/cost-report":
                 self._handle_cost_report(params)
+            elif path == "/api/cost-reconciliation":
+                self._handle_cost_reconciliation(params)
             elif path == "/api/simulate-cost":
                 self._handle_simulate_cost(params)
             elif path == "/api/chain/verify":
@@ -212,6 +215,19 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": str(error)})
             return
         self._send_json(200, report)
+
+    def _handle_cost_reconciliation(self, params: dict[str, list[str]]) -> None:
+        task_id = self._param(params, "taskId") or self._param(params, "task_id")
+        if not task_id:
+            self._send_json(400, {"error": "pass ?taskId=<root-task-id>"})
+            return
+        events: list[dict[str, Any]] = []
+        for summary in self.inspector.buffer.summaries():
+            trace_id = summary.get("traceId")
+            record = self.inspector.buffer.get(str(trace_id)) if trace_id else None
+            if record:
+                events.extend(record.get("events", []))
+        self._send_json(200, build_cost_reconciliation_report(events, task_id))
 
     def _handle_simulate_cost(self, params: dict[str, list[str]]) -> None:
         trace_id = self._param(params, "trace_id")

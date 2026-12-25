@@ -111,7 +111,9 @@ export class TraceEmitter {
 
   providerCallStart(provider: string, model: string): void {
     this.providerAttempt += 1
-    this.emit('provider.call.start', providerCallStartData(provider, model, this.providerAttempt))
+    this.emit('provider.call.start', providerCallStartData(
+      provider, model, this.providerAttempt, `${this.traceId}:${this.providerAttempt}`,
+    ))
   }
 
   providerCallEndOk(startedAt: bigint, response: GavioResponse): void {
@@ -119,11 +121,13 @@ export class TraceEmitter {
       'provider.call.end',
       providerCallEndData({
         attempt: this.providerAttempt,
+        attemptId: `${this.traceId}:${this.providerAttempt}`,
         durationUs: this.usSince(startedAt),
         status: 'ok',
         modelVersion: response.modelVersion,
         usage: response.usage.toJSON(),
         costUsd: response.costUsd,
+        gavioCostAssessment: assessmentFromMetadata(response.metadata),
       }),
     )
   }
@@ -133,6 +137,7 @@ export class TraceEmitter {
       'provider.call.end',
       providerCallEndData({
         attempt: this.providerAttempt,
+        attemptId: `${this.traceId}:${this.providerAttempt}`,
         durationUs: this.usSince(startedAt),
         status: 'error',
         errorType: errorTypeName(error),
@@ -161,6 +166,7 @@ export class TraceEmitter {
       status: 'ok',
       latencyMs,
       costUsd: response.costUsd,
+      gavioCostAssessment: assessmentFromMetadata(response.metadata),
       cacheSavingsUsd: numberFromMetadata(response.metadata, 'cacheSavingsUsd', 'cache_savings_usd'),
       cacheHit: response.cacheHit || ctx.cacheHit,
       cacheType: response.cacheType ?? ctx.cacheType,
@@ -221,6 +227,13 @@ export function numberFromMetadata(
 function errorTypeName(error: unknown): string {
   if (error instanceof Error) return error.constructor.name
   return typeof error
+}
+
+function assessmentFromMetadata(metadata: Record<string, unknown>): Record<string, unknown> | undefined {
+  const value = metadata['gavioCostAssessment']
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
 }
 
 /** Changed messages/model between the request entering and leaving a `before` hook. */

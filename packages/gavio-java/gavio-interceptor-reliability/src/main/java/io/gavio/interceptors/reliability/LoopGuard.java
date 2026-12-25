@@ -1,5 +1,6 @@
 package io.gavio.interceptors.reliability;
 
+import io.gavio.GavioException.ConfigurationException;
 import io.gavio.GavioException.LoopGuardException;
 import io.gavio.GavioRequest;
 import io.gavio.GavioResponse;
@@ -8,6 +9,7 @@ import io.gavio.interceptors.Interceptor;
 import io.gavio.interceptors.InterceptorContext;
 import io.gavio.interceptors.reliability.LoopGuardDecision.RepeatedToolCall;
 import io.gavio.interceptors.reliability.LoopGuardPolicy.Action;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,7 +27,7 @@ import java.util.function.DoubleSupplier;
  * the verdict: {@code stop} fails the call with a {@link LoopGuardException}, {@code fallback}
  * reroutes it to {@code fallbackModel}, {@code dry_run} only records the breach. After the call it
  * adds the response's cost and tool calls to the run. The verdict is attached to the audit record
- * (counts only), the Inspector, and, on a breach, a governance event.
+ * (counts, flags and optional caller progress metadata), the Inspector and a governance event on a breach.
  *
  * <p>An agent loop must pass {@code metadata.runId} or {@code parentTraceId} on its calls — calls
  * with neither are separate runs, which no limit can link. In a gateway {@code dryRun} the guard
@@ -36,6 +38,40 @@ import java.util.function.DoubleSupplier;
 public final class LoopGuard implements Interceptor {
 
     private static final String RUN_KEY = "loop_guard:run_id";
+
+    private record ProgressMetadata(Long counter, String priorAttemptRef) {
+    }
+
+    private static ProgressMetadata progressMetadata(Map<String, Object> metadata) {
+        Long counter = null;
+        Object rawCounter = metadata.get("loopGuardProgressCounter");
+        if (rawCounter != null) {
+            if (!(rawCounter instanceof Number number)) {
+                throw new ConfigurationException(
+                        "loopGuardProgressCounter must be a non-negative safe integer");
+            }
+            try {
+                counter = new BigDecimal(number.toString()).longValueExact();
+            } catch (NumberFormatException | ArithmeticException exception) {
+                throw new ConfigurationException(
+                        "loopGuardProgressCounter must be a non-negative safe integer");
+            }
+            if (counter < 0 || counter > 9_007_199_254_740_991L) {
+                throw new ConfigurationException(
+                        "loopGuardProgressCounter must be a non-negative safe integer");
+            }
+        }
+
+        String priorAttemptRef = null;
+        Object rawReference = metadata.get("loopGuardPriorAttemptRef");
+        if (rawReference != null) {
+            if (!(rawReference instanceof String reference) || reference.isBlank()) {
+                throw new ConfigurationException("loopGuardPriorAttemptRef must be a non-empty string");
+            }
+            priorAttemptRef = reference;
+        }
+        return new ProgressMetadata(counter, priorAttemptRef);
+    }
 
     private final LoopGuardPolicy policy;
     private final RootRunResolver resolver;
@@ -76,9 +112,12 @@ public final class LoopGuard implements Interceptor {
     public CompletableFuture<GavioRequest> before(GavioRequest request, InterceptorContext ctx) {
         ctx.markFired(name());
         String runId = resolver.resolve(request.traceId(), request.parentTraceId(), request.metadata());
+        ProgressMetadata progress = progressMetadata(request.metadata());
         LoopGuardDecision decision;
+        boolean progressAdvanced;
         synchronized (lock) { // evaluate and count atomically
             LoopGuardState state = store.acquire(runId);
+            progressAdvanced = state.observeProgress(progress.counter());
             double now = clock.getAsDouble();
             Double startedAt = state.startedAt();
             decision = evaluate(policy, state, runId, now - (startedAt != null ? startedAt : now));
@@ -92,6 +131,9 @@ public final class LoopGuard implements Interceptor {
         }
 
         Map<String, Object> wire = decision.toMap();
+        wire.put("progressCounter", progress.counter());
+        wire.put("progressAdvanced", progressAdvanced);
+        wire.put("priorAttemptRef", progress.priorAttemptRef());
         Map<String, Object> audit = new LinkedHashMap<>();
         audit.put("policy_id", decision.policyId());
         audit.put("run_id", decision.runId());
@@ -100,6 +142,10 @@ public final class LoopGuard implements Interceptor {
         audit.put("steps", decision.steps());
         audit.put("cost_usd", decision.costUsd());
         audit.put("elapsed_seconds", decision.elapsedSeconds());
+        audit.put("blocked", decision.blocked());
+        audit.put("progress_counter", progress.counter());
+        audit.put("progress_advanced", progressAdvanced);
+        audit.put("prior_attempt_ref", progress.priorAttemptRef());
         ctx.loopGuard(audit);
         ctx.inspect("loop_guard", wire);
         if (decision.breached() != null) {

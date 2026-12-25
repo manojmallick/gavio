@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node custom-scanner.mjs" },
-  "dependencies": { "gavio": "^3.3.0" }
+  "scripts": {
+    "start": "node custom-scanner.mjs"
+  },
+  "dependencies": {
+    "gavio": "^4.0.0"
+  }
 }

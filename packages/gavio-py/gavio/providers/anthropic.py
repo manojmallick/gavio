@@ -84,6 +84,17 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
             completion_tokens=usage.get("output_tokens", 0),
         ),
         model_version=payload.get("model"),
+        usage_breakdown=(
+            {
+                "inputTokens": int(usage.get("input_tokens", 0)),
+                "outputTokens": int(usage.get("output_tokens", 0)),
+                "cacheReadTokens": int(usage.get("cache_read_input_tokens", 0)),
+                "cacheWriteTokens": int(usage.get("cache_creation_input_tokens", 0)),
+                "inputBasis": "exclusive",
+            }
+            if "cache_read_input_tokens" in usage or "cache_creation_input_tokens" in usage
+            else None
+        ),
     )
 
 

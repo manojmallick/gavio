@@ -41,7 +41,7 @@ public class RunawayAgentDemo {
             String title, LoopGuardPolicy policy, int expectCalls, String expectBreach) {
         PricingProvider pricing = new PricingProvider(Map.of(MODEL, new double[] {6.0, 6.0}));
         Gateway gateway = Gateway.builder()
-                .adapter(new MockProvider(REPLY, "mock-1", pricing))
+                .adapter(new MockProvider(REPLY, MODEL, pricing))
                 .model(MODEL)
                 .use(LoopGuard.of(policy))
                 .build();

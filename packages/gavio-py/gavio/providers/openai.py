@@ -70,6 +70,20 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
         _from_native_call(index, raw) for index, raw in enumerate(message.get("tool_calls") or [])
     ]
     usage = payload.get("usage") or {}
+    prompt_tokens = usage.get("prompt_tokens", 0)
+    completion_tokens = usage.get("completion_tokens", 0)
+    prompt_details = usage.get("prompt_tokens_details") or {}
+    usage_breakdown = (
+        {
+            "inputTokens": prompt_tokens,
+            "outputTokens": completion_tokens,
+            "cacheReadTokens": prompt_details["cached_tokens"],
+            "cacheWriteTokens": 0,
+            "inputBasis": "inclusive",
+        }
+        if "cached_tokens" in prompt_details
+        else None
+    )
     return ProviderCompletion(
         content=message.get("content") or "",
         tool_calls=tool_calls,
@@ -77,10 +91,11 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
             choice.get("finish_reason"), _FINISH_REASONS, tool_calls
         ),
         usage=TokenUsage(
-            prompt_tokens=usage.get("prompt_tokens", 0),
-            completion_tokens=usage.get("completion_tokens", 0),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
         ),
         model_version=payload.get("model"),
+        usage_breakdown=usage_breakdown,
     )
 
 

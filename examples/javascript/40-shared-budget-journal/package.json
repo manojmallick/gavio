@@ -1,0 +1,12 @@
+{
+  "name": "gavio-example-shared-budget-journal",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node shared-budget-journal.mjs"
+  },
+  "dependencies": {
+    "gavio": "file:../../../packages/gavio-js"
+  }
+}

@@ -3,6 +3,7 @@
 export { Inspector } from './inspector.js'
 export type { InspectorOptions } from './inspector.js'
 export { buildDag, buildSessions, buildStats, buildTaskRecords } from './analytics.js'
+export { buildCostReconciliationReport } from './cost-reconciliation.js'
 export type {
   Dag,
   DagNode,

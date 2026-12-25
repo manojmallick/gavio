@@ -94,6 +94,32 @@ parity enforced by [`test-vectors/inspector/`](../test-vectors/inspector/).
   the same task array. New audit JSONL records include root run id, outcome, and
   retry count; the fields are optional so older records remain readable and
   older hash-chain inputs are unchanged.
+- **Attempt-level cost reconciliation (v4 work in progress)** — `GET /api/cost-reconciliation?taskId=<root-run-id>`
+  combines `provider.call.start` and `provider.call.end` by stable attempt ID,
+  deduplicates replayed event IDs, keeps unresolved usage visible, and reconciles
+  a later assessment against the same attempt. Amounts are decimal strings
+  partitioned by currency. `coverage` describes only the supplied Inspector
+  event window, identified by `evidenceScope: supplied-event-window`. A
+  `complete` result means that every dispatched attempt in that window has a
+  priced or explicitly free assessment. It does not show that the full task
+  lifetime was retained or that the provider invoice matches. The response keeps
+  each attempt's card digest, requested model, resolution source, usage and rate
+  components when those fields exist. It keeps `independentBillStatus:
+  unavailable` and `taskCorrectness: ungraded` unless a separate source supplies
+  those facts.
+- **Structured cost assessment** — successful provider responses attach a
+  `gavioCostAssessment` to the provider-call and trace-end event. The assessment
+  includes status, currency, exact modeled amount, selected rate-card identity,
+  canonical card digest, resolution provenance, requested and resolved model,
+  valuation window, per-component token counts and rates, source, verification
+  label, and normalized token/cache breakdown. Unknown model prices and cache
+  prices remain unknown instead of being treated as zero.
+  Legacy numeric pricing methods remain available for compatibility.
+- **Cost evidence demo** — [example 38](../examples/README.md#38-cost-governance-evidence)
+  runs the same shared synthetic event fixture in Python, JavaScript, and Java.
+  It shows a guardrail stop before provider dispatch, a failed call followed by
+  provider fallback, a local cache hit, and a late usage assessment. It needs no
+  provider key and is not an external billing or compliance validation.
 - **Export as test case** (`F-DX-12`) —
   `GET /api/traces/{id}/export?format=test-vector|testkit-py|testkit-java|testkit-js`;
   PII values replaced with synthetic fixtures before export.

@@ -95,11 +95,22 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
     }
   }
   const usage: Wire = payload['usageMetadata'] ?? {}
+  const promptTokens = usage['promptTokenCount'] ?? 0
+  const completionTokens = usage['candidatesTokenCount'] ?? 0
   return new ProviderCompletion({
     content,
     toolCalls,
     finishReason: normaliseFinishReason(candidate['finishReason'], FINISH_REASONS, toolCalls),
-    usage: new TokenUsage(usage['promptTokenCount'] ?? 0, usage['candidatesTokenCount'] ?? 0),
+    usage: new TokenUsage(promptTokens, completionTokens),
+    usageBreakdown: Object.hasOwn(usage, 'cachedContentTokenCount')
+      ? {
+          inputTokens: promptTokens,
+          outputTokens: completionTokens,
+          cacheReadTokens: usage['cachedContentTokenCount'] ?? 0,
+          cacheWriteTokens: 0,
+          inputBasis: 'inclusive',
+        }
+      : undefined,
   })
 }
 

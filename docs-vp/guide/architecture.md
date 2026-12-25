@@ -79,6 +79,22 @@ provider executor, **first-registered = outermost**:
 
 They still appear in `interceptors_fired` and the audit trail.
 
+## Strict budget reservations (v4 work in progress)
+
+`StrictBudgetPolicy` is an executor policy placed around each final provider
+attempt. The application supplies a request-bound USD upper limit and a
+resolver for actual usage. The policy reserves that amount before dispatch,
+checks all configured scopes atomically, and settles after usage is known.
+Unknown usage keeps the reservation open for later reconciliation. Amounts use
+decimal strings with up to 12 fractional places.
+
+The in-memory store coordinates one shared instance. The optional file journal
+supports restart recovery and cross-SDK sharing on one host with a local POSIX
+filesystem. Every operation replays and validates the journal under a lock, so
+latency grows with journal size. It has no automatic compaction and is not a
+multi-host store. See examples [39](https://github.com/manojmallick/gavio/tree/main/examples/python/39-strict-budget-reservations)
+and [40](https://github.com/manojmallick/gavio/tree/main/examples/python/40-shared-budget-journal).
+
 ---
 
 ## InterceptorContext

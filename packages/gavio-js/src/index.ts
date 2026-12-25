@@ -26,6 +26,7 @@ export { Gateway } from './gateway.js'
 export type { GatewayOptions, CompleteOptions, EmbedOptions } from './gateway.js'
 
 export { Inspector } from './inspector/inspector.js'
+export { buildCostReconciliationReport } from './inspector/cost-reconciliation.js'
 export { InspectorBus } from './inspector/bus.js'
 export type { InspectorConfig, InspectorMode } from './inspector/config.js'
 export type { InspectorEvent } from './inspector/events.js'
@@ -40,6 +41,7 @@ export type { InterceptorContextInit } from './context.js'
 
 export { uuid7, newTraceId } from './ids.js'
 export { PricingProvider, estimateTokens } from './pricing.js'
+export type { PricingAssessment, PricingStatus, RateCard, UsageBreakdown } from './pricing.js'
 
 export {
   ADAPTER_SCHEMA_VERSION,

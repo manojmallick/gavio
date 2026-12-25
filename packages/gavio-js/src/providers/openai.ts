@@ -68,11 +68,23 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
     fromNativeCall(index, raw),
   )
   const usage: Wire = payload['usage'] ?? {}
+  const promptTokens = usage['prompt_tokens'] ?? 0
+  const completionTokens = usage['completion_tokens'] ?? 0
+  const promptDetails: Wire = usage['prompt_tokens_details'] ?? {}
   return new ProviderCompletion({
     content: message['content'] || '',
     toolCalls,
     finishReason: normaliseFinishReason(choice['finish_reason'], FINISH_REASONS, toolCalls),
-    usage: new TokenUsage(usage['prompt_tokens'] ?? 0, usage['completion_tokens'] ?? 0),
+    usage: new TokenUsage(promptTokens, completionTokens),
+    usageBreakdown: Object.hasOwn(promptDetails, 'cached_tokens')
+      ? {
+          inputTokens: promptTokens,
+          outputTokens: completionTokens,
+          cacheReadTokens: promptDetails['cached_tokens'] ?? 0,
+          cacheWriteTokens: 0,
+          inputBasis: 'inclusive',
+        }
+      : undefined,
     modelVersion: payload['model'] ?? null,
   })
 }

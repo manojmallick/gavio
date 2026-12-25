@@ -143,6 +143,24 @@ async def test_sessions_endpoint_aggregates_by_session() -> None:
         gw.inspector.stop()
 
 
+async def test_cost_reconciliation_endpoint_includes_attempt_assessment() -> None:
+    gw = _gateway("metadata")
+    try:
+        response = await gw.complete(messages=[{"role": "user", "content": "offline"}])
+        base = f"http://127.0.0.1:{gw.inspector.server.port}"
+        report = _get(base, f"/api/cost-reconciliation?taskId={response.trace_id}")
+        assert report["schemaVersion"] == "gavio.cost-reconciliation.v1"
+        assert report["coverage"] == "complete"
+        assert report["providerAttempts"] == 1
+        assert report["knownModeledSubtotalUsd"] == "0.000000000000"
+        assert report["independentBillStatus"] == "unavailable"
+        with pytest.raises(urllib.error.HTTPError) as excinfo:
+            _get(base, "/api/cost-reconciliation")
+        assert _http_status(excinfo) == 400
+    finally:
+        gw.inspector.stop()
+
+
 async def test_tasks_endpoint_aggregates_root_run_totals() -> None:
     gw = _gateway()
     try:

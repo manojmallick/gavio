@@ -18,6 +18,18 @@ from .cost_router import ComplexityScorer, CostRouter, HeuristicComplexityScorer
 from .drift import DriftAlert, DriftDetector, DriftMonitor, StatisticalDriftDetector
 from .model_policy import ModelPolicy
 from .rate_limit import RateLimiter
+from .strict_budget import (
+    FileStrictBudgetStore,
+    InMemoryStrictBudgetStore,
+    StrictBudgetAdmission,
+    StrictBudgetLimit,
+    StrictBudgetPolicy,
+    StrictBudgetReservationRecord,
+    StrictBudgetReserveResult,
+    StrictBudgetSettlementResult,
+    StrictBudgetStore,
+    StrictBudgetTotals,
+)
 
 __all__ = [
     "CostControl",
@@ -28,6 +40,16 @@ __all__ = [
     "BudgetPolicyControl",
     "evaluate_budget",
     "resolve_policy_scope",
+    "StrictBudgetLimit",
+    "StrictBudgetAdmission",
+    "StrictBudgetStore",
+    "InMemoryStrictBudgetStore",
+    "FileStrictBudgetStore",
+    "StrictBudgetReservationRecord",
+    "StrictBudgetReserveResult",
+    "StrictBudgetSettlementResult",
+    "StrictBudgetTotals",
+    "StrictBudgetPolicy",
     "build_cost_governance_report",
     "RateLimiter",
     "ModelPolicy",

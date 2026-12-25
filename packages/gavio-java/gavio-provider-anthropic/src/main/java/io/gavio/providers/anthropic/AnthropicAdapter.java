@@ -144,6 +144,23 @@ public final class AnthropicAdapter extends AbstractProviderAdapter {
                 model == null ? null : model.toString());
     }
 
+    /** Return a cache-aware usage breakdown when the provider supplied cache fields. */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> usageBreakdownFromResponse(Map<String, Object> payload) {
+        Map<String, Object> usage = payload.get("usage") instanceof Map<?, ?> map
+                ? (Map<String, Object>) map : Map.of();
+        if (!usage.containsKey("cache_read_input_tokens") && !usage.containsKey("cache_creation_input_tokens")) {
+            return null;
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("inputTokens", asInt(usage.get("input_tokens")));
+        out.put("outputTokens", asInt(usage.get("output_tokens")));
+        out.put("cacheReadTokens", asInt(usage.get("cache_read_input_tokens")));
+        out.put("cacheWriteTokens", asInt(usage.get("cache_creation_input_tokens")));
+        out.put("inputBasis", "exclusive");
+        return out;
+    }
+
     @Override
     public CompletableFuture<GavioResponse> complete(GavioRequest request) {
         long started = System.nanoTime();
@@ -152,7 +169,7 @@ public final class AnthropicAdapter extends AbstractProviderAdapter {
 
         return HttpJson.postJson(baseUrl + "/messages", payload, headers, timeoutSeconds)
                 .thenApply(data -> buildCompletionResponse(
-                        request, fromProviderResponse(data), started));
+                        request, fromProviderResponse(data), started, usageBreakdownFromResponse(data)));
     }
 
     @SuppressWarnings("unchecked")

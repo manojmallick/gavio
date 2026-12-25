@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.dev/spec/PricingAssessment.schema.json",
+  "title": "Gavio Pricing Assessment",
+  "description": "Typed modeled-usage valuation. A priced assessment is a catalog estimate, not an independent provider bill.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "status",
+    "model",
+    "currency",
+    "amount",
+    "amountUsd",
+    "matchedModel",
+    "rateCardId",
+    "source",
+    "verification",
+    "operation"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "status": { "enum": ["priced", "free", "unknown", "ambiguous", "invalid"] },
+    "model": { "type": "string" },
+    "currency": { "type": "string", "minLength": 1 },
+    "amount": { "oneOf": [{ "$ref": "#/$defs/amount" }, { "type": "null" }] },
+    "amountUsd": { "oneOf": [{ "$ref": "#/$defs/amount" }, { "type": "null" }] },
+    "matchedModel": { "type": ["string", "null"] },
+    "rateCardId": { "type": ["string", "null"] },
+    "rateCardDigest": {
+      "oneOf": [
+        { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        { "type": "null" }
+      ]
+    },
+    "source": { "type": ["string", "null"] },
+    "verification": { "type": ["string", "null"] },
+    "operation": { "type": "string", "minLength": 1 },
+    "provider": { "type": ["string", "null"] },
+    "requestedModel": { "type": "string" },
+    "valuationTime": { "type": ["string", "null"] },
+    "effectiveFrom": { "type": ["string", "null"], "format": "date" },
+    "effectiveTo": { "type": ["string", "null"], "format": "date" },
+    "resolutionSource": {
+      "oneOf": [
+        { "enum": ["caller-override", "rate-card", "bundled-catalog"] },
+        { "type": "null" }
+      ]
+    },
+    "rateComponents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["component", "tokens", "ratePerUnit", "unitTokens"],
+        "properties": {
+          "component": { "enum": ["uncached-input", "cache-read", "cache-write", "output"] },
+          "tokens": { "type": "integer", "minimum": 0 },
+          "ratePerUnit": { "oneOf": [{ "type": "string", "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$" }, { "type": "null" }] },
+          "unitTokens": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "usage": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "inputTokens": { "type": "integer", "minimum": 0 },
+        "uncachedInputTokens": { "type": "integer", "minimum": 0 },
+        "cacheReadTokens": { "type": "integer", "minimum": 0 },
+        "cacheWriteTokens": { "type": "integer", "minimum": 0 },
+        "outputTokens": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "reason": { "type": ["string", "null"] }
+  },
+  "$defs": {
+    "amount": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{12}$"
+    }
+  }
+}

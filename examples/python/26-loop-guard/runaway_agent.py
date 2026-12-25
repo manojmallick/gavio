@@ -29,7 +29,9 @@ async def run_agent(
 ) -> None:
     gateway = (
         Gateway.builder()
-        .adapter(MockProvider(response=REPLY, pricing=PricingProvider(PRICES)))
+        .adapter(
+            MockProvider(response=REPLY, model_version=MODEL, pricing=PricingProvider(PRICES))
+        )
         .model(MODEL)
         .use(LoopGuard(policy))
         .build()

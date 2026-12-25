@@ -32,4 +32,15 @@ class GeminiAdapterTest {
         assertTrue(GeminiAdapter.builder().apiKey("k").build().healthCheck().join());
         assertFalse(new GeminiAdapter(null, null, 30, null).healthCheck().join());
     }
+
+    @Test
+    void cachedContentUsageIsKeptAsInclusiveBreakdown() {
+        Map<String, Object> payload = Map.of("usageMetadata", Map.of(
+                "promptTokenCount", 100,
+                "candidatesTokenCount", 10,
+                "cachedContentTokenCount", 70));
+        assertEquals(Map.of("inputTokens", 100, "outputTokens", 10, "cacheReadTokens", 70,
+                "cacheWriteTokens", 0, "inputBasis", "inclusive"),
+                GeminiAdapter.usageBreakdownFromResponse(payload));
+    }
 }

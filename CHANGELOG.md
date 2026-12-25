@@ -11,7 +11,14 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ## [Unreleased]
 
+## [4.0.0] — 2026-12-25
+
 ### Added
+- **Request-level data residency (F-RES-01).** Adds request selectors for the EU or explicit regions, declared adapter endpoint regions, fail-closed routing, and metadata-only audit decisions across Python, JavaScript, and Java.
+- **Residency evidence report (F-RES-02).** Adds a UTC-period summary from a complete audit chain to the Production Trust Bundle and verifies the report. The bundle hash detects edits and is not a private-key signature.
+- **Structured pricing and attempt-level cost evidence (F-COST-03/06).** Adds exact typed pricing assessments with explicit unknown and ambiguous states, canonical rate-card digests and resolution provenance, provider/cache usage normalization, stable provider attempt identities, cross-SDK task reconciliation, and `/api/cost-reconciliation`. Reports declare the supplied-event-window scope and keep modeled totals separate from provider bills and task correctness. The shared vectors and example 38 use synthetic rates and evidence.
+- **Opt-in strict budget reservations (F-COST-07).** Adds exact USD upper-bound holds around final provider attempts, atomic multi-scope admission, idempotent settlement, visible unresolved holds, and full overage recording across Python, JavaScript, and Java. Gateway places the reservation inside retry and route-changing executor policies. Buffered streams reserve and settle one attempt while excluding other executor policies. An optional append-only file store supports restart recovery and same-host cross-SDK sharing on a local POSIX filesystem. The offline interop check runs 100 independent schedules with eight persistent mixed-SDK workers and checks tenant, feature, and task totals on each schedule. The store fails closed on stale locks. It has no automatic compaction, multi-host safety, or provider-invoice validation.
+- **Progress-aware loop governance (F-REL-09).** LoopGuard distinguishes repeated calls made while a caller-declared monotonic progress counter advances from repeated calls with no signal change. Decisions state whether dispatch was blocked and can carry an opaque prior-attempt reference. The signal is not independently verified, and it never clears step or cost totals. Example `41-loop-progress-governance` covers polling, a stalled repeat and recovery.
 - **DORA provider register (F-COMP-04).** Adds integrity-checked provider metadata and a B_05.01 export limited to providers observed in actual `provider.call.start` runtime events. Python, JavaScript and Java share per-call route evidence and vectors; the Python CLI builds and verifies the export. The result is a B_05.01 input, not a complete DORA register of information or a compliance determination.
 - **Compliance gap report (F-COMP-03).** Adds per-article evidence statuses and gaps from a verified catalogue and Platform Runtime Profile, with matching builders and verifiers in Python, JavaScript, and Java, a Python CLI, and a shared cross-SDK vector. Reports preserve source documents, contain no aggregate compliance score, and describe evidence only rather than making a compliance determination.
 - **Compliance evidence export (F-COMP-02).** Adds a per-framework, per-period evidence index with Python export/verify CLI, matching builders and verifiers in Python, JavaScript and Java, and a shared cross-SDK vector. Each export embeds and re-verifies the full catalogue and metadata-only Trust Bundle; its SHA-256 digest is tamper evidence, not a publisher signature or compliance determination.
@@ -20,6 +27,12 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
   evidence references, limitations, and shared integrity verification across
   Python, JavaScript, and Java. The canonical SHA-256 digest detects changes;
   it is not a private-key signature or a legal compliance determination.
+- **Open evidence gates.** The v3.2 adopter and benchmark rerun, v3.4
+  TaskRecord case study, independent evaluation, provider-bill reconciliation,
+  full G5d benchmark, participant studies, independent savings study, external
+  compliance review, and regulated-industry pilot remain open. The release
+  plan records the current evidence and limitations. These SDK features and
+  artifacts do not establish legal compliance or validate provider invoices.
 - **MCP governance (F-TOOL-09).** Adds per-server allow-lists, PII and secret
   redaction for MCP tool arguments/results, and metadata-only MCP outcomes in
   the audit chain across Python, JavaScript, and Java.
@@ -1802,7 +1815,8 @@ Advanced features. Multimodal, cost optimisation, right to erasure, dashboard.
 
 ---
 
-[Unreleased]: https://github.com/manojmallick/gavio/compare/v3.2.1...HEAD
+[Unreleased]: https://github.com/manojmallick/gavio/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/manojmallick/gavio/compare/v3.3.0...v4.0.0
 [3.2.1]: https://github.com/manojmallick/gavio/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/manojmallick/gavio/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/manojmallick/gavio/compare/v3.0.0...v3.1.0

@@ -75,6 +75,23 @@ provider executor, **first-registered = outermost**:
 
 They still appear in `interceptors_fired` and the audit trail.
 
+## Strict budget reservation stores
+
+Strict budget admission wraps each selected provider attempt. An application
+supplies the operation's upper USD bound and a resolver for final usage. The
+in-memory store provides atomic holds within one shared instance. The optional
+file store shares a synced append-only journal across SDK processes on one
+host, using a local POSIX filesystem and an atomic directory lock. A stale lock
+fails closed for manual recovery. The file store is not a multi-host database,
+does not compact its journal, and does not validate provider invoices. See the
+[package guides](./packages/) for store setup and limits.
+
+Every file-store operation replays and validates the journal while holding the
+lock. Its work grows with the record count, so this backend fits local,
+low-volume deployments and cross-SDK demonstrations. The governance-store
+benchmark records this separately from complete Gateway latency. Use a
+database-backed implementation for high-volume or latency-sensitive workloads.
+
 ---
 
 ## InterceptorContext
@@ -120,7 +137,11 @@ A `ProviderAdapter` implements `complete(request) → response`, optional
 **Mock** (v0.1.0), plus **Gemini**, **Azure OpenAI**, and **Ollama** (v0.2.0),
 **OpenRouter** (v0.13.0), and **Google Vertex AI Search / Discovery Engine**
 (`F-ADP-05`) — all over stdlib HTTP or native fetch, with no vendor SDK.
-Most provider costs are computed from token usage via a shared pricing table;
-Discovery Engine's Google Cloud charges are not captured by that estimate.
+The legacy numeric cost estimate uses the bundled pricing table. The structured
+pricing assessment API resolves explicit rate cards and preserves unknown or
+ambiguous prices, cache token classes, currencies, and source labels. Inspector
+attempt reconciliation builds a modeled subtotal from those assessments. It
+does not validate a provider invoice. Discovery Engine's Google Cloud charges
+are not captured by the token-based estimate.
 Adding a provider is a single class; see [interceptors.md](./interceptors.md)
 and each package guide.

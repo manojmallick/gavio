@@ -46,6 +46,8 @@ export type Executor = (request: GavioRequest) => Promise<GavioResponse>
  */
 export interface ExecutorPolicy extends Interceptor {
   readonly isExecutorPolicy: true
+  /** Gateway keeps reservation gates inside retries and route-changing policies. */
+  readonly strictReservationInnermost?: boolean
   around(
     request: GavioRequest,
     ctx: InterceptorContext,

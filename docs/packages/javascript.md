@@ -151,8 +151,17 @@ run. A call that fails at the provider still counts as a step. `stop` throws `Lo
 arguments); `fallback` lets the call through on `fallbackModel`; `dryRun` on the gateway, or
 `action: 'dry_run'`, only records.
 
-Each guarded call's audit record gets a `loopGuard` entry (policy, run id, action, the limit
-reached, steps, cost, elapsed seconds — counts only), omitted when no guard is installed so hash
+For legitimate repeated polling, callers can include
+`metadata.loopGuardProgressCounter` as a non-negative safe integer and optionally include
+`metadata.loopGuardPriorAttemptRef` as an opaque attempt reference. Only a strictly increasing
+counter clears repeated-tool-call counts. The first value establishes a baseline. Step and cost
+totals stay intact. The signal is caller-declared and Gavio cannot confirm that it represents
+real progress. Decisions and audit entries include `blocked`, `progressCounter`,
+`progressAdvanced` and `priorAttemptRef`. LoopGuard observes proposed tool calls. Tool execution
+and approval remain in the caller's tool runtime.
+
+Each guarded call's audit record gets a `loopGuard` entry (policy, run id, action, blocked status,
+the limit reached, steps, cost, elapsed seconds and optional progress fields), omitted when no guard is installed so hash
 chains written before it still verify; breaches also show in the Inspector. State is in memory per
 guard and bounded (`new LoopGuardStore({ maxRuns: 10_000, ttlSeconds: 3600 })`: least recently
 used runs are evicted, idle runs forgotten). `evaluateLoopGuard`, `LoopGuardState` and
@@ -197,6 +206,8 @@ scanner factories still work, but the built-in core and FinTech packs are now
 first-class:
 
 ```typescript
+import { Gateway, PricingProvider, type GavioRequest, type GavioResponse, type RateCard } from 'gavio'
+import { mockProvider } from 'gavio/providers'
 import {
   piiGuard,
   corePolicyPack,
@@ -392,6 +403,128 @@ const taskGateway = new Gateway({ devMode: true })
   .use(budgetPolicyControl({ policy: taskPolicy }))
 ```
 
+### Structured pricing assessment
+
+Use `assess()` when zero must mean a configured free rate. Unknown, ambiguous,
+or incomplete cache pricing returns a null amount with a reason. Exact amounts
+are decimal strings rounded to 12 places. Legacy `rates()` and `estimate()`
+remain available for existing numeric callers.
+Each assessment also records the requested model, provider, resolution source,
+valuation time, card validity window, canonical SHA-256 card digest, and the
+token counts and per-unit rates for each component. The digest identifies the
+selected card contents. It does not verify a provider invoice.
+
+```typescript
+import { PricingProvider, type RateCard } from 'gavio'
+
+const card: RateCard = {
+  cardId: 'internal-dev-v1',
+  model: 'internal-chat',
+  inputPerUnit: '0.002',
+  outputPerUnit: '0.008',
+  source: 'finance-approved-catalogue',
+  verification: 'reviewed',
+}
+const pricing = new PricingProvider(undefined, [card])
+const assessment = pricing.assess('internal-chat', { inputTokens: 1200, outputTokens: 300 })
+console.log(assessment)
+```
+
+Inspector emits this object as `gavioCostAssessment`. The task-level
+`/api/cost-reconciliation` contract and its evidence limits are documented in
+the [Inspector guide](../inspector.md#attempt-level-cost-reconciliation).
+
+### Strict budget reservations (v4 work in progress)
+
+`StrictBudgetPolicy` reserves a caller-supplied upper bound immediately around
+each provider attempt. Gateway keeps it inside retry, fallback, and cache
+policies, after they have selected the attempt's final request. Multiple scope
+limits are checked atomically by the supplied store. Exact amounts are USD
+decimal strings with up to 12 fractional places. On the buffered streaming path,
+strict reservation is applied to one stream attempt. Retry, fallback, cache, and
+route policies are excluded from streaming.
+
+```typescript
+import {
+  InMemoryStrictBudgetStore,
+  StrictBudgetPolicy,
+  type StrictBudgetAdmission,
+} from 'gavio/interceptors/governance'
+
+const card: RateCard = {
+  cardId: 'DEV-STRICT-01', model: 'bounded-chat',
+  inputPerUnit: '1', outputPerUnit: '1', unitTokens: 1_000_000,
+  source: 'synthetic-test-fixture', verification: 'synthetic',
+}
+const pricing = new PricingProvider(undefined, [card])
+const store = new InMemoryStrictBudgetStore()
+function resolveAdmission(request: GavioRequest): StrictBudgetAdmission {
+  const fixedPrompt = request.messages.length === 1
+    && request.messages[0]?.role === 'user'
+    && request.messages[0]?.content === 'bounded offline request'
+  if (request.model !== 'bounded-chat' || !fixedPrompt || request.images.length > 0
+    || request.maxTokens > 1024 || (request.tools?.length ?? 0) > 0) {
+    throw new Error('request falls outside the bounded demo')
+  }
+  return {
+    limits: [{ scope: 'tenant:acme', capUsd: '1.00' }],
+    requestUpperBoundUsd: '0.01',
+  }
+}
+function resolveActualUsd(request: GavioRequest, response: GavioResponse): string | null {
+  const raw = response.metadata['gavioCostAssessment']
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const assessment = raw as { status?: unknown; currency?: unknown; amountUsd?: unknown }
+  return assessment.currency === 'USD'
+    && (assessment.status === 'priced' || assessment.status === 'free')
+    && typeof assessment.amountUsd === 'string'
+    ? assessment.amountUsd
+    : null
+}
+const strict = new StrictBudgetPolicy({
+  policyId: 'checkout-chat',
+  resolveAdmission,
+  resolveActualUsd,
+  store,
+})
+const gw = new Gateway({ adapter: mockProvider({ pricing }), model: 'bounded-chat' }).use(strict)
+```
+
+The sample admits only its fixed prompt, model, text-only request and output
+limit. Its synthetic USD 0.01 bound is specific to that fixture. Adapted
+policies need a proven input bound and must include all billable components,
+including cache or non-token fees. A priced assessment is only as complete as
+the provider usage and rate-card coverage. Return `null` while any chargeable
+usage is missing.
+The admission callback must also reject unbounded tools, fees, and retry paths
+without visible per-attempt bounds. The actual-cost callback returns a priced
+amount only when final usage is known.
+Returning `null` keeps the dispatched attempt's hold open for reconciliation.
+An actual amount above the reservation is stored in full and marked as a
+breach.
+
+`InMemoryStrictBudgetStore` is atomic for one store instance in one JavaScript
+isolate and loses state at process exit. Node worker isolates cannot share it.
+
+For same-host processes, `FileStrictBudgetStore` uses a shared append-only
+journal. Point each SDK process at the same absolute file path. Each operation
+replays and validates the journal while holding an atomic directory lock, and
+the journal is synced before the operation returns. A committed reservation
+therefore remains held after the process restarts. This implementation targets
+a same-host local POSIX filesystem. It does not claim network-filesystem or
+multi-host safety. A stale lock fails closed and must only be removed after
+confirming its owner exited. The journal has no automatic compaction, so use a
+database-backed store for high-volume or multi-host deployments.
+
+```typescript
+import { FileStrictBudgetStore } from 'gavio/interceptors/governance'
+
+const store = new FileStrictBudgetStore('/var/lib/my-service/strict-budget.journal')
+```
+
+A provider invoice can exceed the caller-supplied bound. This remains an
+admission guarantee for the stated store and bounded operation.
+
 ## Runtime export
 
 Runtime export (v1.1.0, `F-EXP-01`) writes the Inspector event envelope as
@@ -526,7 +659,7 @@ import { buildProductionTrustBundle, verifyProductionTrustBundle } from 'gavio'
 const bundle = buildProductionTrustBundle({
   bundleId: 'trust-prod-support-2026-07-12',
   generatedAt: '2026-07-12T12:00:00Z',
-  release: { version: '3.3.0', tag: 'v3.3.0' },
+  release: { version: '4.0.0', tag: 'v4.0.0' },
   runtime: {
     environment: 'production',
     policySource: 'project:prod-support',

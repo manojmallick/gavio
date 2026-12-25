@@ -40,7 +40,7 @@ const report = buildResidencyEvidenceReport({
   periodStart: '2026-07-12T00:00:00Z',
   periodEnd: '2026-07-13T00:00:00Z',
   generatedAt: '2026-07-13T01:00:00Z',
-  release: { version: '3.3.0', tag: 'v3.3.0' },
+  release: { version: '4.0.0', tag: 'v4.0.0' },
   runtime: {
     environment: 'production',
     policySource: 'project:prod',

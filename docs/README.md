@@ -8,6 +8,10 @@ Start here, then dive into the language you use.
 - [Architecture](./architecture.md) — request lifecycle, interceptor chain, data model
 - [Interceptors](./interceptors.md) — every built-in + writing your own
 - [Inspector](./inspector.md) — dev-time visualizer: live traces, waterfalls, PII diffs; v0.7.0 adds agent DAGs, replay, and the read-only dashboard
+- [Cost reconciliation](./inspector.md#attempt-level-cost-reconciliation) — exact modeled pricing, attempt IDs, event-window coverage, and evidence limits
+- [Strict budget reservations](./architecture.md#strict-budget-reservation-stores) — exact per-attempt upper-bound admission, settlement, and local journal limits
+- [Tool comparison](./tool-comparison.md) — dated, equal-weight comparison across ten runtime, evaluation, cost, and evidence dimensions, with score-profile similarity and uniqueness indexes
+- [v4.0 release plan](./release-v4.0.md) — feature readiness, open evidence gates, package preparation, and the v4.0.0 tag sequence
 - [Runtime events](./runtime-events.md) — metadata-safe runtime event/export contract, JSONL exporter, and OTel span bridge
 - [Prompt Registry + Evals](./prompt-registry-evals.md) — signed prompt manifests, semver templates, metadata-safe eval reports, CI gates, prompt/eval links, and release bundles
 - [Platform Workflow Release](./platform-workflow-release.md) — unified prompt, eval, policy, trust, and runtime-profile release artifacts
@@ -47,8 +51,10 @@ Start here, then dive into the language you use.
 - [Compliance evidence export schema](../spec/ComplianceEvidenceExport.schema.json) — framework/period evidence index with embedded catalogue and Trust Bundle
 - [Compliance gap report schema](../spec/ComplianceGapReport.schema.json) — self-contained per-article evidence statuses and gaps from a Platform Runtime Profile
 - [Platform runtime profile schema](../spec/PlatformRuntimeProfile.schema.json) — metadata-only readiness profile contract
+- [Pricing assessment schema](../spec/PricingAssessment.schema.json) — exact modeled usage valuation and explicit unknown/ambiguous states
+- [Cost reconciliation schema](../spec/CostReconciliationReport.schema.json) — task-scoped, attempt-level modeled cost report
 - [OTel mapping](./otel-mapping.md) — InspectorEvent → OpenTelemetry spans · [Grafana dashboard](./grafana/gavio-dashboard.json)
 - [CHANGELOG](../CHANGELOG.md) — release history + feature IDs
-- [Examples](../examples/) — runnable focused projects, eval CI gates, and the v2.x platform feature tour
+- [Examples](../examples/) — runnable Python, JavaScript, and Java projects, including v4 cost evidence, strict reservations, shared journals, and progress-aware loop governance
 - [RELEASING](../RELEASING.md) — how releases are cut
 - [CONTRIBUTING](../CONTRIBUTING.md) — contribution guide

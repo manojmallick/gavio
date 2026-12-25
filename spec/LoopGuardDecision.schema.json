@@ -8,6 +8,7 @@
     "policyId",
     "runId",
     "allowed",
+    "blocked",
     "action",
     "breached",
     "breaches",
@@ -30,6 +31,10 @@
     "allowed": {
       "type": "boolean",
       "description": "False only for action stop. fallback and dry_run let the call through."
+    },
+    "blocked": {
+      "type": "boolean",
+      "description": "True when the decision prevents provider dispatch. A dry-run breach is not blocked."
     },
     "action": {
       "type": "string",
@@ -94,6 +99,21 @@
     "targetModel": {
       "type": ["string", "null"],
       "description": "The model to use instead, present only when action is fallback."
+    },
+    "progressCounter": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Optional caller-declared monotonic progress signal. It is not independently verified."
+    },
+    "progressAdvanced": {
+      "type": "boolean",
+      "description": "Whether this request's signal exceeded the last accepted signal for the run."
+    },
+    "priorAttemptRef": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "Optional opaque reference supplied by the caller for the earlier attempt."
     }
   },
   "additionalProperties": false

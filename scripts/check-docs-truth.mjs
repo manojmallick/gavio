@@ -113,9 +113,11 @@ function checkStatusAndMap(root, version, errors) {
     errors.push(`CHANGELOG.md has no released section "## [${version}] — YYYY-MM-DD"`)
   }
 
-  const status = /\*\*Status:\*\* v(\d+\.\d+\.\d+) is the current stable package line/.exec(readme)
+  const stableStatus = /\*\*Status:\*\* v(\d+\.\d+\.\d+) is the current stable package line/.exec(readme)
+  const candidateStatus = /\*\*Status:\*\* v(\d+\.\d+\.\d+) release candidate metadata and install examples are[\s>]+prepared\./.exec(readme)
+  const status = stableStatus ?? candidateStatus
   if (status === null) {
-    errors.push('README.md: status line "**Status:** vX.Y.Z is the current stable package line" not found')
+    errors.push('README.md: status must identify the matching stable package line or prepared release candidate')
   } else if (status[1] !== version) {
     errors.push(`README.md:${lineOf(readme, status.index)}: status line says v${status[1]}, package is ${version}`)
   }

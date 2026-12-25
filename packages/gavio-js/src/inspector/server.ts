@@ -28,6 +28,7 @@ import { TokenUsage } from '../types.js'
 import type { Message } from '../types.js'
 import { VERSION } from '../version.js'
 import { buildCostReport, buildDag, buildSessions, buildStats, buildTaskRecords } from './analytics.js'
+import { buildCostReconciliationReport } from './cost-reconciliation.js'
 import type { TraceBuffer, TraceRecord } from './buffer.js'
 import type { InspectorBus } from './bus.js'
 import type { InspectorMode } from './config.js'
@@ -210,6 +211,20 @@ export class InspectorServer {
     }
     if (path === '/api/cost-report') {
       this.costReport(res, url.searchParams)
+      return
+    }
+    if (path === '/api/cost-reconciliation') {
+      const taskId = url.searchParams.get('taskId') ?? url.searchParams.get('task_id')
+      if (!taskId) {
+        this.json(res, 400, { error: 'pass ?taskId=<root-task-id>' })
+        return
+      }
+      const events: Array<Record<string, unknown>> = []
+      for (const summary of this.buffer.list()) {
+        const trace = this.buffer.get(summary.traceId)
+        if (trace) events.push(...trace.events as unknown as Array<Record<string, unknown>>)
+      }
+      this.json(res, 200, buildCostReconciliationReport(events, taskId))
       return
     }
     if (path === '/api/simulate-cost') {

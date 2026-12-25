@@ -112,6 +112,7 @@ public final class InspectorServer {
                         Map.of("tasks", InspectorAnalytics.buildTaskRecords(buffer.summaries(0))));
                 case "/api/stats" -> handleStats(exchange);
                 case "/api/cost-report" -> handleCostReport(exchange);
+                case "/api/cost-reconciliation" -> handleCostReconciliation(exchange);
                 case "/api/simulate-cost" -> handleSimulateCost(exchange);
                 case "/api/chain/verify" -> handleChainVerify(exchange);
                 case "/api/replay" -> handleReplay(exchange);
@@ -269,6 +270,30 @@ public final class InspectorServer {
             return;
         }
         sendJson(exchange, 200, report);
+    }
+
+    private void handleCostReconciliation(HttpExchange exchange) throws IOException {
+        String taskId = queryParam(exchange.getRequestURI().getQuery(), "taskId");
+        if (taskId == null || taskId.isEmpty()) {
+            sendJson(exchange, 400, Map.of("error", "pass ?taskId=<root-task-id>"));
+            return;
+        }
+        List<Map<String, Object>> events = new ArrayList<>();
+        for (Map<String, Object> summary : buffer.summaries(0)) {
+            Object traceId = summary.get("traceId");
+            if (traceId == null) continue;
+            Map<String, Object> trace = buffer.trace(String.valueOf(traceId));
+            if (trace != null && trace.get("events") instanceof List<?> rows) {
+                for (Object row : rows) {
+                    if (row instanceof Map<?, ?> map) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> event = (Map<String, Object>) map;
+                        events.add(event);
+                    }
+                }
+            }
+        }
+        sendJson(exchange, 200, CostReconciliationReport.build(events, taskId));
     }
 
     private void handleSimulateCost(HttpExchange exchange) throws IOException {

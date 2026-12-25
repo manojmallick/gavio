@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node policy-packs.mjs" },
-  "dependencies": { "gavio": "^3.3.0" }
+  "scripts": {
+    "start": "node policy-packs.mjs"
+  },
+  "dependencies": {
+    "gavio": "^4.0.0"
+  }
 }

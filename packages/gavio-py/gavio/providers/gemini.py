@@ -82,6 +82,19 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
         if call is not None:
             tool_calls.append(_from_native_call(len(tool_calls), call))
     usage = payload.get("usageMetadata") or {}
+    prompt_tokens = usage.get("promptTokenCount", 0)
+    completion_tokens = usage.get("candidatesTokenCount", 0)
+    usage_breakdown = (
+        {
+            "inputTokens": prompt_tokens,
+            "outputTokens": completion_tokens,
+            "cacheReadTokens": usage["cachedContentTokenCount"],
+            "cacheWriteTokens": 0,
+            "inputBasis": "inclusive",
+        }
+        if "cachedContentTokenCount" in usage
+        else None
+    )
     return ProviderCompletion(
         content=content,
         tool_calls=tool_calls,
@@ -89,9 +102,10 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
             candidate.get("finishReason"), _FINISH_REASONS, tool_calls
         ),
         usage=TokenUsage(
-            prompt_tokens=usage.get("promptTokenCount", 0),
-            completion_tokens=usage.get("candidatesTokenCount", 0),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
         ),
+        usage_breakdown=usage_breakdown,
     )
 
 

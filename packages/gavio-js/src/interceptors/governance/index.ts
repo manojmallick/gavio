@@ -21,6 +21,23 @@ export type {
   HardLimitAction,
   ThresholdStatus,
 } from './budget-v2.js'
+export {
+  InMemoryStrictBudgetStore,
+  StrictBudgetPolicy,
+} from './strict-budget.js'
+export { FileStrictBudgetStore } from './file-strict-budget.js'
+export type {
+  StrictBudgetAdmission,
+  StrictBudgetAdmissionResolver,
+  StrictBudgetActualResolver,
+  StrictBudgetLimit,
+  StrictBudgetPolicyOptions,
+  StrictBudgetReservationRecord,
+  StrictBudgetReserveResult,
+  StrictBudgetSettlementResult,
+  StrictBudgetStore,
+  StrictBudgetTotals,
+} from './strict-budget.js'
 export { buildCostGovernanceReport } from './cost-report.js'
 export type { BudgetRollup, CostGovernanceReportOptions } from './cost-report.js'
 export { rateLimiter } from './rate-limit.js'

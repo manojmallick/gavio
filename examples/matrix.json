@@ -292,6 +292,38 @@
       "python": { "path": "examples/python/37-dora-provider-register" },
       "javascript": { "path": "examples/javascript/37-dora-provider-register" },
       "java": { "path": "examples/java/37-dora-provider-register" }
+    },
+    {
+      "id": "38",
+      "title": "Cost Governance Evidence",
+      "needsKey": "no",
+      "python": { "path": "examples/python/38-cost-governance-evidence" },
+      "javascript": { "path": "examples/javascript/38-cost-governance-evidence" },
+      "java": { "path": "examples/java/38-cost-governance-evidence" }
+    },
+    {
+      "id": "39",
+      "title": "Strict Budget Reservations",
+      "needsKey": "no",
+      "python": { "path": "examples/python/39-strict-budget-reservations" },
+      "javascript": { "path": "examples/javascript/39-strict-budget-reservations" },
+      "java": { "path": "examples/java/39-strict-budget-reservations" }
+    },
+    {
+      "id": "40",
+      "title": "Shared Budget Journal",
+      "needsKey": "no",
+      "python": { "path": "examples/python/40-shared-budget-journal" },
+      "javascript": { "path": "examples/javascript/40-shared-budget-journal" },
+      "java": { "path": "examples/java/40-shared-budget-journal" }
+    },
+    {
+      "id": "41",
+      "title": "Loop Progress Governance",
+      "needsKey": "no",
+      "python": { "path": "examples/python/41-loop-progress-governance" },
+      "javascript": { "path": "examples/javascript/41-loop-progress-governance" },
+      "java": { "path": "examples/java/41-loop-progress-governance" }
     }
   ]
 }

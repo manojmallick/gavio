@@ -14,6 +14,11 @@ import java.util.concurrent.CompletableFuture;
  */
 public interface ExecutorPolicy extends Interceptor {
 
+    /** Gateway places this policy inside retry, fallback, and cache wrappers. */
+    default boolean strictReservationInnermost() {
+        return false;
+    }
+
     /** Invoke {@code callNext} (the wrapped executor) with this policy applied. */
     CompletableFuture<GavioResponse> around(
             GavioRequest request, InterceptorContext ctx, Executor callNext);

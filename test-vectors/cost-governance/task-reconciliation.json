@@ -1,0 +1,580 @@
+{
+  "schemaVersion": "gavio.task-reconciliation-v1",
+  "description": "Synthetic DEV-01 attempt evidence. Amounts use fabricated rates and are not provider bills.",
+  "taskId": "DEV-01",
+  "partialEvents": [
+    {
+      "eventId": "r1-start",
+      "traceId": "trace-r1",
+      "type": "trace.start",
+      "seq": 0,
+      "data": {
+        "rootRunId": "DEV-01",
+        "model": "dev-model",
+        "provider": "mock-a"
+      }
+    },
+    {
+      "eventId": "r1-a1-start",
+      "traceId": "trace-r1",
+      "type": "provider.call.start",
+      "seq": 1,
+      "data": {
+        "provider": "mock-a",
+        "model": "dev-model",
+        "attempt": 1,
+        "attemptId": "trace-r1:1"
+      }
+    },
+    {
+      "eventId": "r1-a1-end",
+      "traceId": "trace-r1",
+      "type": "provider.call.end",
+      "seq": 2,
+      "data": {
+        "status": "ok",
+        "attempt": 1,
+        "attemptId": "trace-r1:1",
+        "gavioCostAssessment": {
+          "status": "priced",
+          "model": "dev-model",
+          "currency": "USD",
+          "amount": "0.002800000000",
+          "amountUsd": "0.002800000000",
+          "rateCardId": "DEV-01",
+          "source": "synthetic-test-fixture",
+          "verification": "synthetic",
+          "schemaVersion": "1.0",
+          "matchedModel": "dev-model",
+          "operation": "chat",
+          "rateCardDigest": "sha256:0384e41711e35a526abe91c8b472857be6f13eb9b23c400b252bd4c0b4449944",
+          "provider": "mock-a",
+          "requestedModel": "dev-model",
+          "valuationTime": null,
+          "effectiveFrom": null,
+          "effectiveTo": null,
+          "resolutionSource": "rate-card",
+          "usage": {
+            "inputTokens": 1000,
+            "uncachedInputTokens": 1000,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "outputTokens": 100
+          },
+          "rateComponents": [
+            {
+              "component": "uncached-input",
+              "tokens": 1000,
+              "ratePerUnit": "2",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-read",
+              "tokens": 0,
+              "ratePerUnit": "0.5",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-write",
+              "tokens": 0,
+              "ratePerUnit": "4",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "output",
+              "tokens": 100,
+              "ratePerUnit": "8",
+              "unitTokens": 1000000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "r1-end",
+      "traceId": "trace-r1",
+      "type": "trace.end",
+      "seq": 3,
+      "data": {
+        "status": "ok",
+        "rootRunId": "DEV-01"
+      }
+    },
+    {
+      "eventId": "r2-start",
+      "traceId": "trace-r2",
+      "type": "trace.start",
+      "seq": 0,
+      "data": {
+        "rootRunId": "DEV-01",
+        "model": "dev-cache-model",
+        "provider": "mock-a"
+      }
+    },
+    {
+      "eventId": "r2-a2-start",
+      "traceId": "trace-r2",
+      "type": "provider.call.start",
+      "seq": 1,
+      "data": {
+        "provider": "mock-a",
+        "model": "dev-cache-model",
+        "attempt": 1,
+        "attemptId": "trace-r2:1"
+      }
+    },
+    {
+      "eventId": "r2-a2-end",
+      "traceId": "trace-r2",
+      "type": "provider.call.end",
+      "seq": 2,
+      "data": {
+        "status": "ok",
+        "attempt": 1,
+        "attemptId": "trace-r2:1",
+        "gavioCostAssessment": {
+          "status": "priced",
+          "model": "dev-cache-model",
+          "currency": "USD",
+          "amount": "0.005060000000",
+          "amountUsd": "0.005060000000",
+          "rateCardId": "DEV-01",
+          "source": "synthetic-test-fixture",
+          "verification": "synthetic",
+          "schemaVersion": "1.0",
+          "matchedModel": "dev-model",
+          "operation": "chat",
+          "rateCardDigest": "sha256:0384e41711e35a526abe91c8b472857be6f13eb9b23c400b252bd4c0b4449944",
+          "provider": "mock-a",
+          "requestedModel": "dev-cache-model",
+          "valuationTime": null,
+          "effectiveFrom": null,
+          "effectiveTo": null,
+          "resolutionSource": "rate-card",
+          "usage": {
+            "inputTokens": 10,
+            "uncachedInputTokens": 10,
+            "cacheReadTokens": 2000,
+            "cacheWriteTokens": 1000,
+            "outputTokens": 5
+          },
+          "rateComponents": [
+            {
+              "component": "uncached-input",
+              "tokens": 10,
+              "ratePerUnit": "2",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-read",
+              "tokens": 2000,
+              "ratePerUnit": "0.5",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-write",
+              "tokens": 1000,
+              "ratePerUnit": "4",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "output",
+              "tokens": 5,
+              "ratePerUnit": "8",
+              "unitTokens": 1000000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "r2-end",
+      "traceId": "trace-r2",
+      "type": "trace.end",
+      "seq": 3,
+      "data": {
+        "status": "ok",
+        "rootRunId": "DEV-01"
+      }
+    },
+    {
+      "eventId": "r3-start",
+      "traceId": "trace-r3",
+      "type": "trace.start",
+      "seq": 0,
+      "data": {
+        "rootRunId": "DEV-01",
+        "model": "dev-model",
+        "provider": "mock-a"
+      }
+    },
+    {
+      "eventId": "r3-a3-start",
+      "traceId": "trace-r3",
+      "type": "provider.call.start",
+      "seq": 1,
+      "data": {
+        "provider": "mock-a",
+        "model": "dev-model",
+        "attempt": 1,
+        "attemptId": "trace-r3:1"
+      }
+    },
+    {
+      "eventId": "r3-a3-end",
+      "traceId": "trace-r3",
+      "type": "provider.call.end",
+      "seq": 2,
+      "data": {
+        "status": "error",
+        "attempt": 1,
+        "attemptId": "trace-r3:1",
+        "gavioCostAssessment": {
+          "status": "priced",
+          "model": "dev-model",
+          "currency": "USD",
+          "amount": "0.000200000000",
+          "amountUsd": "0.000200000000",
+          "rateCardId": "DEV-01",
+          "source": "synthetic-test-fixture",
+          "verification": "synthetic",
+          "schemaVersion": "1.0",
+          "matchedModel": "dev-model",
+          "operation": "chat",
+          "rateCardDigest": "sha256:0384e41711e35a526abe91c8b472857be6f13eb9b23c400b252bd4c0b4449944",
+          "provider": "mock-a",
+          "requestedModel": "dev-model",
+          "valuationTime": null,
+          "effectiveFrom": null,
+          "effectiveTo": null,
+          "resolutionSource": "rate-card",
+          "usage": {
+            "inputTokens": 100,
+            "uncachedInputTokens": 100,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "outputTokens": 0
+          },
+          "rateComponents": [
+            {
+              "component": "uncached-input",
+              "tokens": 100,
+              "ratePerUnit": "2",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-read",
+              "tokens": 0,
+              "ratePerUnit": "0.5",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-write",
+              "tokens": 0,
+              "ratePerUnit": "4",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "output",
+              "tokens": 0,
+              "ratePerUnit": "8",
+              "unitTokens": 1000000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "r3-a4-start",
+      "traceId": "trace-r3",
+      "type": "provider.call.start",
+      "seq": 3,
+      "data": {
+        "provider": "mock-b",
+        "model": "dev-model",
+        "attempt": 2,
+        "attemptId": "trace-r3:2"
+      }
+    },
+    {
+      "eventId": "r3-a4-end",
+      "traceId": "trace-r3",
+      "type": "provider.call.end",
+      "seq": 4,
+      "data": {
+        "status": "ok",
+        "attempt": 2,
+        "attemptId": "trace-r3:2",
+        "gavioCostAssessment": {
+          "status": "priced",
+          "model": "dev-model",
+          "currency": "USD",
+          "amount": "0.001400000000",
+          "amountUsd": "0.001400000000",
+          "rateCardId": "DEV-01",
+          "source": "synthetic-test-fixture",
+          "verification": "synthetic",
+          "schemaVersion": "1.0",
+          "matchedModel": "dev-model",
+          "operation": "chat",
+          "rateCardDigest": "sha256:0384e41711e35a526abe91c8b472857be6f13eb9b23c400b252bd4c0b4449944",
+          "provider": "mock-b",
+          "requestedModel": "dev-model",
+          "valuationTime": null,
+          "effectiveFrom": null,
+          "effectiveTo": null,
+          "resolutionSource": "rate-card",
+          "usage": {
+            "inputTokens": 500,
+            "uncachedInputTokens": 500,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "outputTokens": 50
+          },
+          "rateComponents": [
+            {
+              "component": "uncached-input",
+              "tokens": 500,
+              "ratePerUnit": "2",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-read",
+              "tokens": 0,
+              "ratePerUnit": "0.5",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-write",
+              "tokens": 0,
+              "ratePerUnit": "4",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "output",
+              "tokens": 50,
+              "ratePerUnit": "8",
+              "unitTokens": 1000000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "r3-end",
+      "traceId": "trace-r3",
+      "type": "trace.end",
+      "seq": 5,
+      "data": {
+        "status": "ok",
+        "rootRunId": "DEV-01",
+        "retryCount": 1
+      }
+    },
+    {
+      "eventId": "r4-start",
+      "traceId": "trace-r4",
+      "type": "trace.start",
+      "seq": 0,
+      "data": {
+        "rootRunId": "DEV-01",
+        "model": "dev-model",
+        "provider": "mock-a"
+      }
+    },
+    {
+      "eventId": "r4-end",
+      "traceId": "trace-r4",
+      "type": "trace.end",
+      "seq": 1,
+      "data": {
+        "status": "ok",
+        "rootRunId": "DEV-01",
+        "cacheHit": true,
+        "cacheType": "response"
+      }
+    },
+    {
+      "eventId": "r5-start",
+      "traceId": "trace-r5",
+      "type": "trace.start",
+      "seq": 0,
+      "data": {
+        "rootRunId": "DEV-01",
+        "model": "unlisted-model",
+        "provider": "mock-a"
+      }
+    },
+    {
+      "eventId": "r5-denied",
+      "traceId": "trace-r5",
+      "type": "trace.end",
+      "seq": 1,
+      "data": {
+        "status": "blocked",
+        "rootRunId": "DEV-01",
+        "policyReason": "guardrail-denied-before-dispatch"
+      }
+    },
+    {
+      "eventId": "r6-start",
+      "traceId": "trace-r6",
+      "type": "trace.start",
+      "seq": 0,
+      "data": {
+        "rootRunId": "DEV-01",
+        "model": "dev-model",
+        "provider": "mock-a"
+      }
+    },
+    {
+      "eventId": "r6-a5-start",
+      "traceId": "trace-r6",
+      "type": "provider.call.start",
+      "seq": 1,
+      "data": {
+        "provider": "mock-a",
+        "model": "dev-model",
+        "attempt": 1,
+        "attemptId": "trace-r6:1"
+      }
+    },
+    {
+      "eventId": "r6-a5-end",
+      "traceId": "trace-r6",
+      "type": "provider.call.end",
+      "seq": 2,
+      "data": {
+        "status": "ok",
+        "attempt": 1,
+        "attemptId": "trace-r6:1",
+        "gavioCostAssessment": {
+          "status": "unknown",
+          "model": "dev-model",
+          "currency": "USD",
+          "amount": null,
+          "amountUsd": null,
+          "reason": "final-provider-usage-unavailable",
+          "schemaVersion": "1.0",
+          "matchedModel": "dev-model",
+          "rateCardId": "DEV-01",
+          "source": "synthetic-test-fixture",
+          "verification": "synthetic",
+          "operation": "chat",
+          "rateCardDigest": "sha256:0384e41711e35a526abe91c8b472857be6f13eb9b23c400b252bd4c0b4449944",
+          "provider": "mock-a",
+          "requestedModel": "dev-model",
+          "valuationTime": null,
+          "effectiveFrom": null,
+          "effectiveTo": null,
+          "resolutionSource": "rate-card",
+          "rateComponents": []
+        }
+      }
+    },
+    {
+      "eventId": "r6-end",
+      "traceId": "trace-r6",
+      "type": "trace.end",
+      "seq": 3,
+      "data": {
+        "status": "ok",
+        "rootRunId": "DEV-01"
+      }
+    }
+  ],
+  "lateEvents": [
+    {
+      "eventId": "r6-a5-late",
+      "traceId": "trace-r6",
+      "type": "provider.call.end",
+      "seq": 4,
+      "data": {
+        "status": "ok",
+        "attempt": 1,
+        "attemptId": "trace-r6:1",
+        "gavioCostAssessment": {
+          "status": "priced",
+          "model": "dev-model",
+          "currency": "USD",
+          "amount": "0.000280000000",
+          "amountUsd": "0.000280000000",
+          "rateCardId": "DEV-01",
+          "source": "synthetic-test-fixture",
+          "verification": "synthetic",
+          "schemaVersion": "1.0",
+          "matchedModel": "dev-model",
+          "operation": "chat",
+          "rateCardDigest": "sha256:0384e41711e35a526abe91c8b472857be6f13eb9b23c400b252bd4c0b4449944",
+          "provider": "mock-a",
+          "requestedModel": "dev-model",
+          "valuationTime": null,
+          "effectiveFrom": null,
+          "effectiveTo": null,
+          "resolutionSource": "rate-card",
+          "usage": {
+            "inputTokens": 100,
+            "uncachedInputTokens": 100,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "outputTokens": 10
+          },
+          "rateComponents": [
+            {
+              "component": "uncached-input",
+              "tokens": 100,
+              "ratePerUnit": "2",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-read",
+              "tokens": 0,
+              "ratePerUnit": "0.5",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "cache-write",
+              "tokens": 0,
+              "ratePerUnit": "4",
+              "unitTokens": 1000000
+            },
+            {
+              "component": "output",
+              "tokens": 10,
+              "ratePerUnit": "8",
+              "unitTokens": 1000000
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expectedPartial": {
+    "evidenceScope": "supplied-event-window",
+    "coverage": "partial",
+    "requestCount": 6,
+    "providerAttempts": 5,
+    "retries": 1,
+    "deniedBeforeDispatch": 1,
+    "localCacheHits": 1,
+    "knownModeledSubtotalUsd": "0.009460000000",
+    "unknownDispatchedAttempts": 1,
+    "conflictingAttempts": 0,
+    "independentBillStatus": "unavailable",
+    "taskCorrectness": "ungraded"
+  },
+  "expectedFinal": {
+    "evidenceScope": "supplied-event-window",
+    "coverage": "complete",
+    "requestCount": 6,
+    "providerAttempts": 5,
+    "retries": 1,
+    "deniedBeforeDispatch": 1,
+    "localCacheHits": 1,
+    "knownModeledSubtotalUsd": "0.009740000000",
+    "unknownDispatchedAttempts": 0,
+    "conflictingAttempts": 0,
+    "independentBillStatus": "unavailable",
+    "taskCorrectness": "ungraded"
+  }
+}

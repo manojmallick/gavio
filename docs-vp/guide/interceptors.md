@@ -403,6 +403,11 @@ while True:
 - **State.** Kept in memory per `LoopGuard` (`LoopGuardStore(max_runs=10_000, ttl_seconds=3600)`:
   least recently used runs are evicted and idle runs forgotten).
 
+- **Progress signal.** Repeated tool actions can continue when the caller reports
+  a higher monotonic progress counter. The signal is caller-declared and does not
+  reset the run's step or cost totals. Example 41 shows progress, a stalled
+  repeat, the blocked decision, and recovery after a later signal.
+
 Available in the Python, JavaScript and Java SDKs (JavaScript: `loopGuard({ policy: { maxSteps: 25, ... } })`,
 see the [JavaScript guide](./javascript); Java: `LoopGuard.of(LoopGuardPolicy.builder("id").maxSteps(25).build())`,
 see the [Java guide](./java)). The shared vectors in `test-vectors/loop-guard/` and the semantics in
@@ -491,6 +496,25 @@ gateway = Gateway.builder().use(
     BudgetPolicyControl(task_policy, estimated_request_cost_usd=0.02)
 ).build()
 ```
+
+### Strict per-attempt budget reservations (v4 work in progress)
+
+`StrictBudgetPolicy` checks a caller-supplied upper bound immediately around
+each final provider attempt. It reserves before dispatch, checks multiple
+tenant, feature, or task scopes atomically, and settles the exact actual amount
+after the attempt. Unknown usage keeps the hold open. If actual usage exceeds
+the bound, the full actual amount is recorded and the reservation is marked as
+breached. This is an admission control mechanism for bounded operations. It
+does not validate a provider invoice.
+
+`InMemoryStrictBudgetStore` is atomic for one shared store instance. The
+optional `FileStrictBudgetStore` supports same-host cross-SDK restart recovery
+on a local POSIX filesystem. It replays and validates the append-only journal
+for each operation, which makes the file store suitable for local and
+low-volume use. It has no compaction and no multi-host guarantee.
+
+The complete bounded mock request is [example 39](https://github.com/manojmallick/gavio/tree/main/examples/python/39-strict-budget-reservations).
+The cross-SDK journal flow is [example 40](https://github.com/manojmallick/gavio/tree/main/examples/python/40-shared-budget-journal).
 
 #### Cost-optimiser routing (`F-GOV-06`)
 
