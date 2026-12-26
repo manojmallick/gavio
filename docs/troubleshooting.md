@@ -58,9 +58,9 @@ The `--store` file does not exist. Write one by adding `AuditInterceptor(sink="j
 
 ## Command-line tools
 
-### `gavio cost report` puts everything under `unknown`
+### `gavio cost report` groups missing values under `unknown`
 
-Grouping by `tenant`, `feature`, `user`, `endpoint`, `environment`, `workflow` or `tool` needs those values in the records. Files written by the `jsonl://` audit sink do not carry them, and the command prints a warning on stderr saying so. Group by `agent_id`, `model`, `provider` or `session_id` instead, or supply records with a `cost_dimensions` object. Details in [the CLI reference](cli.md#gavio-cost-report).
+Grouping by `tenant`, `feature`, `user`, `endpoint`, `environment`, `workflow` or `tool` needs those values in the records. The `jsonl://` audit sink does not persist `costDimensions` by default. The command warns on stderr when some or all included records lack the requested value, reports missing-record coverage after `--since` filtering, and keeps those costs in the total under `unknown`. A literal `unknown` value counts as supplied. Group by `agent_id`, `model`, `provider` or `session_id` for audit-sink files, or supply records with a `cost_dimensions` object. Details in [the CLI reference](cli.md#gavio-cost-report).
 
 ### `gavio cost report: since must be an ISO 8601 timestamp ...`
 

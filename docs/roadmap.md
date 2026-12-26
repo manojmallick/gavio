@@ -1,6 +1,6 @@
 # Gavio roadmap: v3.2 → v5.0
 
-Status — updated 2026-12-25 · v4.0.0 released · CI passed · external evidence goals remain open
+Status — updated 2026-12-26 · v4.0.0 released · v4.0.1 maintenance patch in progress · external evidence goals remain open
 
 This roadmap tracks Gavio from the released v3.3.0 line through the planned v5.0
 platform. The release dates below are historical targets. Current release and
@@ -19,7 +19,8 @@ extension path.
 | `3.3` | Semantic eval | Released as `3.3.0` on 2026-12-20 | Tiered LLM-judge eval inside the eval runner |
 | `3.4` | Agents | Implementation merged, case study gate open, work carried into the direct v4.0 target | Task-level cost and success across multi-agent runs |
 | `4.0` | EU Compliance Edition | Released as `4.0.0` to PyPI, npm, and Maven Central on 2026-12-25; supported-runtime CI passed and external evidence goals remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
-| `4.1` | Provider coverage and routing | Planned after `4.0` | At least eight maintained provider paths, policy routing, and failover |
+| `4.0.1` | Cost attribution diagnostics | In progress under [issue #180](https://github.com/manojmallick/gavio/issues/180); durable tenant attribution remains open under [issue #119](https://github.com/manojmallick/gavio/issues/119) | Report incomplete group dimensions without changing persisted audit records |
+| `4.1` | Provider coverage and routing | Planned after `4.0.1` | At least eight maintained provider paths, policy routing, and failover |
 | `4.2` | Ecosystem and shared governance | Planned after `4.1` | Supported framework integrations, shared budget storage, and resilient MCP |
 | `4.3` | Assurance and hardening | Planned after `4.2` | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
 | `5.0` | Platform and community | Planned | Plugin SDK, outside maintainers, API freeze |
@@ -151,6 +152,18 @@ external evidence goals still open. This is a documented exception to the
 proof-before-breadth principle. The release notes and evidence plan preserve
 the distinction between local software validation and independent evidence.
 
+## v4.0.1: Cost attribution diagnostics
+
+This is a narrow maintenance patch. The CLI warns when some or all records lack
+the selected cost-report grouping value. The warning uses aggregate counts on
+stderr, applies the report's `--since` filter, and leaves JSON output unchanged.
+The audit schema and hash-chain inputs stay unchanged. The JSONL audit sink
+does not persist `costDimensions` by default, so this patch does not add durable
+tenant attribution. Issue #119 stays open for that design decision.
+
+See the [v4.0.1 and v4.1 scope plan](./v4.0.1-v4.1-scope.md) for acceptance
+criteria and version boundaries.
+
 ## v4.1: Provider coverage and routing
 
 Adds maintained adapters for major cloud and self-hosted inference paths, then
@@ -172,6 +185,11 @@ coverage.
 all eight paths. Shared vectors pass in Python, JavaScript, and Java. Routing
 failure tests and reproducible benchmarks are published. No provider is scored
 as covered when its capability row is untested.
+
+The five feature IDs above remain the v4.1 implementation scope. Cost-event
+persistence has no assigned v4.1 feature ID. Shared PostgreSQL reservations
+remain in v4.2 under `F-GOV-10` and require that release's own restart and
+cross-process evidence.
 
 ## v4.2: Ecosystem and shared governance
 
