@@ -101,6 +101,8 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
         finish_reason=normalise_finish_reason(
             candidate.get("finishReason"), _FINISH_REASONS, tool_calls
         ),
+        provider_request_id=payload.get("__gavioProviderRequestId"),
+        provider_status_code=payload.get("__gavioProviderStatusCode"),
         usage=TokenUsage(
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,

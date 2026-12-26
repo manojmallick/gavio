@@ -7,6 +7,7 @@
  *   /api/pipeline          → provider/model/interceptor layout + ordering lints
  *   /api/traces            → trace summaries, ascending (?limit=N&q=<id/hash prefix>)
  *   /api/traces/id         → { summary, events } for one trace
+ *   /api/operations        → recent app-side operation run IDs / records
  *   /api/traces/id/export  → trace as a test case (?format=..., F-DX-12)
  *   /api/dag               → agent call graph (?root= | ?session_id=, F-OBS-10)
  *   /api/sessions          → per-session rollups (F-OBS-10)
@@ -31,6 +32,7 @@ import { buildCostReport, buildDag, buildSessions, buildStats, buildTaskRecords 
 import { buildCostReconciliationReport } from './cost-reconciliation.js'
 import type { TraceBuffer, TraceRecord } from './buffer.js'
 import type { InspectorBus } from './bus.js'
+import type { AgentOperationBuffer } from './operations.js'
 import type { InspectorMode } from './config.js'
 import { EXPORT_FORMATS, exportTrace } from './export.js'
 import { INSPECTOR_UI_HTML } from './ui.js'
@@ -81,6 +83,7 @@ export function pipelineLints(names: string[]): Array<{ level: 'warning'; messag
 export interface InspectorServerOptions {
   bus: InspectorBus
   buffer: TraceBuffer
+  operations: AgentOperationBuffer
   mode: InspectorMode
   port: number
   bind: string
@@ -95,6 +98,7 @@ export interface InspectorServerOptions {
 export class InspectorServer {
   private readonly bus: InspectorBus
   private readonly buffer: TraceBuffer
+  private readonly operations: AgentOperationBuffer
   private readonly mode: InspectorMode
   private readonly authToken: string | null
   private readonly pipeline: () => PipelineInfo
@@ -106,6 +110,7 @@ export class InspectorServer {
   constructor(options: InspectorServerOptions) {
     this.bus = options.bus
     this.buffer = options.buffer
+    this.operations = options.operations
     this.mode = options.mode
     this.authToken = options.authToken
     this.pipeline = options.pipeline
@@ -203,6 +208,12 @@ export class InspectorServer {
     }
     if (path === '/api/tasks') {
       this.json(res, 200, { tasks: buildTaskRecords(this.buffer.list()) })
+      return
+    }
+    if (path === '/api/operations') {
+      const rootRunId = url.searchParams.get('rootRunId')
+      if (rootRunId) this.json(res, 200, { operations: this.operations.get(rootRunId) })
+      else this.json(res, 200, { rootRunIds: this.operations.rootRunIds() })
       return
     }
     if (path === '/api/stats') {

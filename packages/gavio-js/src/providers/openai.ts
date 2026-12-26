@@ -86,6 +86,8 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
         }
       : undefined,
     modelVersion: payload['model'] ?? null,
+    providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
+    providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
   })
 }
 

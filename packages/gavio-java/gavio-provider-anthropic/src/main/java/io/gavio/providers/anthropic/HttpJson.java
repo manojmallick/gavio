@@ -9,6 +9,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -38,17 +39,33 @@ final class HttpJson {
                     }
                     int code = response.statusCode();
                     String body = response.body();
+                    String requestId = requestId(response);
                     if (code == 429) {
-                        throw new RateLimitException("429 from provider: " + truncate(body));
+                        throw new RateLimitException("429 from provider: " + truncate(body), code, requestId);
                     }
                     if (code >= 500) {
-                        throw new ServerException(code + " from provider: " + truncate(body));
+                        throw new ServerException(code + " from provider: " + truncate(body), code, requestId);
                     }
                     if (code >= 400) {
-                        throw new ProviderUnavailableException(code + " from provider: " + truncate(body));
+                        throw new ProviderUnavailableException(code + " from provider: " + truncate(body), code, requestId);
                     }
-                    return Json.parseObject(body);
+                    Map<String, Object> parsed = new LinkedHashMap<>(Json.parseObject(body));
+                    if (requestId != null) parsed.put("__gavioProviderRequestId", requestId);
+                    parsed.put("__gavioProviderStatusCode", code);
+                    return parsed;
                 });
+    }
+
+    private static String requestId(HttpResponse<?> response) {
+        for (String name : new String[] {
+                "x-request-id", "request-id", "anthropic-request-id", "x-goog-request-id", "x-ms-request-id"}) {
+            String value = response.headers().firstValue(name).orElse(null);
+            if (value != null && !value.isBlank()) {
+                String trimmed = value.trim();
+                return trimmed.substring(0, Math.min(512, trimmed.length()));
+            }
+        }
+        return null;
     }
 
     private static String truncate(String s) {

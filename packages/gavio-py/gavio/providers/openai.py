@@ -95,6 +95,8 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
             completion_tokens=completion_tokens,
         ),
         model_version=payload.get("model"),
+        provider_request_id=payload.get("__gavioProviderRequestId"),
+        provider_status_code=payload.get("__gavioProviderStatusCode"),
         usage_breakdown=usage_breakdown,
     )
 

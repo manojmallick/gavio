@@ -135,13 +135,16 @@ public final class AnthropicAdapter extends AbstractProviderAdapter {
                 ? (Map<String, Object>) u : Map.of();
         Object stopReason = payload.get("stop_reason");
         Object model = payload.get("model");
+        String requestId = payload.get("__gavioProviderRequestId") instanceof String value ? value : null;
+        Integer statusCode = payload.get("__gavioProviderStatusCode") instanceof Number value
+                ? value.intValue() : null;
         return new ProviderCompletion(
                 content.toString(),
                 toolCalls,
                 ToolCalling.normaliseFinishReason(
                         stopReason == null ? null : stopReason.toString(), FINISH_REASONS, toolCalls),
                 new TokenUsage(asInt(usage.get("input_tokens")), asInt(usage.get("output_tokens"))),
-                model == null ? null : model.toString());
+                model == null ? null : model.toString(), requestId, statusCode);
     }
 
     /** Return a cache-aware usage breakdown when the provider supplied cache fields. */

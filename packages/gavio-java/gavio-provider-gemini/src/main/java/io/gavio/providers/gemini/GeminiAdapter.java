@@ -199,13 +199,16 @@ public final class GeminiAdapter extends AbstractProviderAdapter {
         Map<String, Object> usage = payload.get("usageMetadata") instanceof Map<?, ?> u
                 ? (Map<String, Object>) u : Map.of();
         Object finish = candidate.get("finishReason");
+        String requestId = payload.get("__gavioProviderRequestId") instanceof String value ? value : null;
+        Integer statusCode = payload.get("__gavioProviderStatusCode") instanceof Number value
+                ? value.intValue() : null;
         return new ProviderCompletion(
                 content.toString(),
                 toolCalls,
                 ToolCalling.normaliseFinishReason(
                         finish == null ? null : finish.toString(), FINISH_REASONS, toolCalls),
                 new TokenUsage(asInt(usage.get("promptTokenCount")), asInt(usage.get("candidatesTokenCount"))),
-                null);
+                null, requestId, statusCode);
     }
 
     /** Return an inclusive input/cache breakdown when cached content tokens are reported. */

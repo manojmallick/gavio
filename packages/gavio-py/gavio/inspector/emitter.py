@@ -82,9 +82,15 @@ class TraceEmitter:
         if ctx.root_run_id:
             data["rootRunId"] = ctx.root_run_id
         data["retryCount"] = ctx.retry_count
+        if ctx.retry_causes:
+            data["retryCauses"] = list(ctx.retry_causes)
         if response.tool_calls:
             data["toolCalls"] = [
-                {"name": call.name, "argumentsHash": call.arguments_hash()}
+                {
+                    "toolCallId": call.id,
+                    "name": call.name,
+                    "argumentsHash": call.arguments_hash(),
+                }
                 for call in response.tool_calls
             ]
         self._emit("trace.end", data)
@@ -116,6 +122,8 @@ class TraceEmitter:
         if ctx.root_run_id:
             data["rootRunId"] = ctx.root_run_id
         data["retryCount"] = ctx.retry_count
+        if ctx.retry_causes:
+            data["retryCauses"] = list(ctx.retry_causes)
         self._emit("trace.end", data)
 
     # ---- interceptor hooks -------------------------------------------------------
@@ -224,6 +232,8 @@ class TraceEmitter:
                         attempt=self._attempt,
                         attempt_id=f"{self._trace_id}:{self._attempt}",
                         error_type=type(error).__name__,
+                        provider_request_id=getattr(error, "provider_request_id", None),
+                        provider_status_code=getattr(error, "status_code", None),
                     ),
                 )
                 self.note_error("provider", None)
@@ -244,6 +254,8 @@ class TraceEmitter:
                     cost_usd=response.cost_usd,
                     cost_assessment=_metadata_assessment(response.metadata),
                     usage_basis=usage_basis,
+                    provider_request_id=response.metadata.get("providerRequestId"),
+                    provider_status_code=response.metadata.get("providerStatusCode"),
                 ),
             )
             return response

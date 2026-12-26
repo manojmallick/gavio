@@ -7,6 +7,7 @@ so it never blocks interpreter shutdown.
 v0.7.0 adds the agentic and production endpoints: ``/api/dag``,
 ``/api/sessions``, ``/api/stats``, ``/api/cost-report``, ``/api/simulate-cost``,
 ``/api/chain/verify``, ``/api/traces/{id}/export`` and ``POST /api/replay``.
+Content-free application-side operation records are served at ``/api/operations``.
 """
 
 from __future__ import annotations
@@ -97,6 +98,16 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json(
                     200, {"tasks": build_task_records(self.inspector.buffer.summaries())}
                 )
+            elif path == "/api/operations":
+                root_run_id = self._param(params, "rootRunId")
+                if root_run_id:
+                    self._send_json(
+                        200, {"operations": self.inspector.operations.get(root_run_id)}
+                    )
+                else:
+                    self._send_json(
+                        200, {"rootRunIds": self.inspector.operations.root_run_ids()}
+                    )
             elif path == "/api/stats":
                 self._handle_stats(params)
             elif path == "/api/cost-report":

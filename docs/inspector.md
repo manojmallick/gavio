@@ -38,7 +38,10 @@ Or without a code change: `GAVIO_INSPECT=1` (plus `GAVIO_INSPECT_PORT` /
 
 - Live trace list (SSE) with status, latency, cost, PII and cache badges
 - A waterfall per trace — every interceptor span with duration + the provider call
-- Provider-call diagnostics per attempt, including usage basis and input/output/total tokens, model version, attempt ID, provider duration, and structured cost assessment with rate-card components when available
+- Provider-call diagnostics per attempt, including the provider request ID when its response supplies one, usage basis and input/output/total tokens, model version, attempt ID, provider duration, and structured cost assessment with rate-card components when available
+- Retry diagnostics with the failed attempt, error type, HTTP status, provider request ID, retry decision, and chosen backoff
+- Tool requests returned by the model, with the tool-call ID, tool name, and a hash of the arguments
+- Agent Flow — app-side tool, memory, and approval spans joined with model calls by root run
 - PII redaction diffs (original vs redacted, side by side)
 - Decision records — cache, cost-router, or your own `ctx.inspect(key, value)`
 - Pipeline view with ordering lints (e.g. audit registered before pii_guard)
@@ -57,9 +60,23 @@ Or without a code change: `GAVIO_INSPECT=1` (plus `GAVIO_INSPECT_PORT` /
 
 The server binds `127.0.0.1` by default; non-loopback binds require an
 `auth_token` (Bearer). The JSON API (`/api/health`, `/api/pipeline`,
-`/api/traces`, `/api/traces/{id}`, `/api/stream`) is identical in all three
-SDKs — contract in [`spec/InspectorEvent.schema.json`](../spec/InspectorEvent.schema.json),
-parity enforced by [`test-vectors/inspector/`](../test-vectors/inspector/).
+`/api/traces`, `/api/traces/{id}`, `/api/operations`, `/api/stream`) is
+identical in all three SDKs — contract in
+[`spec/InspectorEvent.schema.json`](../spec/InspectorEvent.schema.json), parity
+enforced by [`test-vectors/inspector/`](../test-vectors/inspector/).
+
+Provider request IDs are opaque header values captured from common provider headers
+such as `x-request-id` and `request-id`. They are capped at 512 characters and
+attached to the matching provider attempt. Retry details contain only error type,
+HTTP status, provider request ID, attempt number, retry decision, and delay. They
+never include request or response content. `retryCount` continues to mean actual
+retries, while `retryCauses` also records a retryable failure that exhausts the
+configured attempts.
+
+Provider request IDs are currently collected for built-in JSON HTTP requests.
+The built-in HTTP provider adapters do not currently implement streaming. The
+available `stream()` implementations use mock providers and make no provider
+HTTP request, so there is no streaming HTTP response header to report.
 
 Open a trace and inspect **Provider calls** to debug individual LLM attempts.
 The table shows whether usage is provider-reported, estimated from text, or
@@ -69,6 +86,53 @@ verification state, and input/output cost components. Attempt ID, model version,
 and provider duration help correlate retries with provider logs. MockProvider
 token counts are estimates, and their cost assessment should be read as a
 diagnostic estimate rather than provider billing data.
+
+When a provider returns tool calls, **Tool requests** shows their IDs, names,
+and argument hashes. Raw arguments are omitted. Gavio records the model request
+at this point, while your application performs the tool execution, so status,
+result, and duration are unavailable unless your application records them
+separately.
+
+## Agent Flow: tool and memory work
+
+Use the **Flow** tab to see model calls, model-requested tools, and application
+operations in one chronological view. Application code records a tool, memory,
+or approval span explicitly. Gavio does not run or automatically instrument
+your tools or memory store.
+
+Use the same root run ID on the operation and on each gateway call. Gateway
+calls use `metadata.runId` in JavaScript and Java, or `metadata={"run_id": ...}`
+in Python. Then wrap actual app-side work:
+
+```typescript
+const span = gw.inspector!.startOperation({
+  rootRunId: runId,
+  kind: 'memory',
+  name: 'context.lookup',
+  agentId: 'researcher',
+  store: 'briefing-memory',
+})
+try {
+  const records = await memory.search(query)
+  span.finish({ status: 'ok', resultCount: records.length, queryTokens: 18 })
+} catch (error) {
+  span.finish({ status: 'error', errorType: error instanceof Error ? error.name : 'Error' })
+  throw error
+}
+```
+
+Python uses `gw.inspector.start_operation(root_run_id=..., kind=..., name=...)`
+and `span.finish("ok", result_count=..., query_tokens=...)`. Java uses
+`inspector.startOperation(new InspectorOperationSpan.Start(...))` and finishes
+with `new InspectorOperationSpan.Finish(InspectorOperationSpan.Status.OK, ...)`.
+
+`GET /api/operations` lists recent run IDs. Add
+`?rootRunId=<id>` to retrieve that run's operation records. The API and Flow
+view include status, duration, identifiers, store alias, result/token counts,
+cache hit, optional app-reported cost, and error type. They never accept or
+store tool arguments, tool results, prompts, or memory text. Operation storage
+is bounded to 1,000 recent runs and 100 operations per run in each Inspector
+process; it is in-memory and is cleared when that process exits.
 
 ## Agentic & production mode (v0.7.0)
 

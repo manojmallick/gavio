@@ -26,6 +26,7 @@ from gavio.interceptors.audit.sinks.stdout import StdoutSink
 from gavio.interceptors.base import Interceptor
 from gavio.interceptors.pii import PiiGuard
 from gavio.providers.mock import MockProvider
+from gavio.types import ToolCall
 
 # repo_root/packages/gavio-py/tests/unit/test_inspector.py -> repo_root/test-vectors
 _VECTORS = Path(__file__).resolve().parents[4] / "test-vectors"
@@ -43,6 +44,17 @@ class _FailingProvider(MockProvider):
 
     async def complete(self, request: GavioRequest) -> GavioResponse:
         raise ProviderError("mock provider failure")
+
+
+class _ToolCallingProvider(MockProvider):
+    async def complete(self, request: GavioRequest) -> GavioResponse:
+        return GavioResponse(
+            trace_id=request.trace_id,
+            content="",
+            model=request.model,
+            provider=self.provider_name,
+            tool_calls=[ToolCall("call_demo_1", "lookup_order", {"orderId": "ORDER-47"})],
+        )
 
 
 def _load_cases() -> list[dict]:
@@ -106,6 +118,27 @@ async def test_event_sequence_vectors(case: dict) -> None:
             assert event["data"]["durationUs"] >= 0
 
 
+async def test_tool_call_event_records_call_id_and_hash_without_arguments() -> None:
+    gw = (
+        Gateway.builder()
+        .adapter(_ToolCallingProvider())
+        .model("mock")
+        .inspect(InspectorConfig(mode="metadata", start_server=False))
+        .build()
+    )
+    response = await gw.complete(messages=[{"role": "user", "content": "look up order"}])
+    trace = gw.inspector.buffer.get(response.trace_id)
+    assert trace is not None
+    end = next(event for event in trace["events"] if event["type"] == "trace.end")
+    tool_calls = end["data"]["toolCalls"]
+
+    assert len(tool_calls) == 1
+    assert tool_calls[0]["toolCallId"] == "call_demo_1"
+    assert tool_calls[0]["name"] == "lookup_order"
+    assert len(tool_calls[0]["argumentsHash"]) == 64
+    assert "ORDER-47" not in json.dumps(end["data"])
+
+
 async def test_http_server_endpoints() -> None:
     gw = (
         Gateway.builder()
@@ -115,8 +148,35 @@ async def test_http_server_endpoints() -> None:
         .build()
     )
     try:
-        resp = await gw.complete(messages=[{"role": "user", "content": "hello server"}])
+        root_run_id = "run-http-inspector-test"
         base = f"http://127.0.0.1:{gw.inspector.server.port}"
+        operation = gw.inspector.start_operation(
+            root_run_id=root_run_id,
+            kind="memory",
+            name="context.lookup",
+            store="test-memory",
+        )
+        with urllib.request.urlopen(f"{base}/api/operations?rootRunId={root_run_id}") as r:
+            running_operations = json.loads(r.read())["operations"]
+        assert running_operations[0]["status"] == "running"
+        resp = await gw.complete(
+            messages=[{"role": "user", "content": "hello server"}],
+            metadata={"run_id": root_run_id},
+        )
+        operation.finish("ok", result_count=2, query_tokens=7, cache_hit=False)
+        tool_operation = gw.inspector.start_operation(
+            root_run_id=root_run_id,
+            kind="tool",
+            name="search_sources",
+            tool_call_id="call_demo_search",
+        )
+        tool_operation.finish("error", error_type="ProviderTimeout")
+        approval_operation = gw.inspector.start_operation(
+            root_run_id=root_run_id,
+            kind="approval",
+            name="confirm_purchase",
+        )
+        approval_operation.finish("blocked", error_type="ApprovalRequired")
 
         with urllib.request.urlopen(f"{base}/api/health") as r:
             assert r.headers["X-Gavio-Inspector-Mode"] == "full"
@@ -137,6 +197,24 @@ async def test_http_server_endpoints() -> None:
         assert len(traces) == 1
         assert traces[0]["traceId"] == resp.trace_id
         assert traces[0]["status"] == "ok"
+
+        with urllib.request.urlopen(f"{base}/api/operations") as r:
+            roots = json.loads(r.read())
+        assert root_run_id in roots["rootRunIds"]
+        with urllib.request.urlopen(f"{base}/api/operations?rootRunId={root_run_id}") as r:
+            operations = json.loads(r.read())["operations"]
+        assert len(operations) == 3
+        assert operations[0]["kind"] == "memory"
+        assert operations[0]["status"] == "ok"
+        assert operations[0]["resultCount"] == 2
+        assert operations[0]["queryTokens"] == 7
+        assert isinstance(operations[0]["durationUs"], int)
+        assert operations[1]["toolCallId"] == "call_demo_search"
+        assert operations[1]["status"] == "error"
+        assert operations[1]["errorType"] == "ProviderTimeout"
+        assert operations[2]["status"] == "blocked"
+        assert operations[2]["errorType"] == "ApprovalRequired"
+        assert "raw result" not in json.dumps(operations)
 
         with urllib.request.urlopen(f"{base}/api/traces/{resp.trace_id}") as r:
             trace = json.loads(r.read())
@@ -164,6 +242,10 @@ async def test_http_server_endpoints() -> None:
         assert "usageBasis" in html
         assert "attempt / ID" in html
         assert "rate per unit" in html
+        assert "Tool requests" in html
+        assert "Your application executes tools" in html
+        assert "Agent flow" in html
+        assert "/api/operations?rootRunId=" in html
     finally:
         gw.inspector.stop()
 

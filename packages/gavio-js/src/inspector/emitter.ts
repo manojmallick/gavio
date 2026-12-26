@@ -133,11 +133,14 @@ export class TraceEmitter {
         costUsd: response.costUsd,
         gavioCostAssessment: assessmentFromMetadata(response.metadata),
         usageBasis,
+        providerRequestId: stringFromMetadata(response.metadata, 'providerRequestId'),
+        providerStatusCode: numberFromMetadata(response.metadata, 'providerStatusCode'),
       }),
     )
   }
 
   providerCallEndError(startedAt: bigint, error: unknown): void {
+    const details = error && typeof error === 'object' ? error as Record<string, unknown> : {}
     this.emit(
       'provider.call.end',
       providerCallEndData({
@@ -146,6 +149,8 @@ export class TraceEmitter {
         durationUs: this.usSince(startedAt),
         status: 'error',
         errorType: errorTypeName(error),
+        providerRequestId: stringValue(details['providerRequestId']),
+        providerStatusCode: numberValue(details['statusCode']),
       }),
     )
   }
@@ -183,8 +188,10 @@ export class TraceEmitter {
       : traceEndDataWithContent(meta, response.content)
     if (ctx.rootRunId) data['rootRunId'] = ctx.rootRunId
     data['retryCount'] = ctx.retryCount
+    if (ctx.retryCauses.length > 0) data['retryCauses'] = ctx.retryCauses
     if (response.toolCalls.length > 0) {
       data['toolCalls'] = response.toolCalls.map((call) => ({
+        toolCallId: call.id,
         name: call.name,
         argumentsHash: call.argumentsHash(),
       }))
@@ -203,6 +210,7 @@ export class TraceEmitter {
     const data = traceEndData(meta)
     if (ctx.rootRunId) data['rootRunId'] = ctx.rootRunId
     data['retryCount'] = ctx.retryCount
+    if (ctx.retryCauses.length > 0) data['retryCauses'] = ctx.retryCauses
     this.emit('trace.end', data)
   }
 
@@ -227,6 +235,20 @@ export function numberFromMetadata(
     if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
   }
   return undefined
+}
+
+function stringFromMetadata(metadata: Record<string, unknown>, key: string): string | undefined {
+  return stringValue(metadata[key])
+}
+
+function stringValue(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+function numberValue(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 100 && value <= 599
+    ? value
+    : undefined
 }
 
 function errorTypeName(error: unknown): string {

@@ -50,10 +50,17 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
      */
     protected GavioResponse buildCompletionResponse(
             GavioRequest request, ProviderCompletion completion, long startedNanos) {
-        return buildResponse(request, completion.content(), completion.usage(),
+        GavioResponse response = buildResponse(request, completion.content(), completion.usage(),
                 completion.modelVersion(), startedNanos)
                 .withToolCalls(completion.toolCalls())
                 .withFinishReason(completion.finishReason());
+        if (completion.providerRequestId() != null) {
+            response = response.withMetadata("providerRequestId", completion.providerRequestId());
+        }
+        if (completion.providerStatusCode() != null) {
+            response = response.withMetadata("providerStatusCode", completion.providerStatusCode());
+        }
+        return response;
     }
 
     protected GavioResponse buildCompletionResponse(
@@ -68,10 +75,17 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
                     asLong(rawUsageBreakdown.get("cacheWriteTokens")),
                     String.valueOf(rawUsageBreakdown.getOrDefault("inputBasis", "exclusive")));
         }
-        return buildResponse(request, completion.content(), completion.usage(), completion.modelVersion(),
+        GavioResponse response = buildResponse(request, completion.content(), completion.usage(), completion.modelVersion(),
                 startedNanos, breakdown, "chat", "provider-reported")
                 .withToolCalls(completion.toolCalls())
                 .withFinishReason(completion.finishReason());
+        if (completion.providerRequestId() != null) {
+            response = response.withMetadata("providerRequestId", completion.providerRequestId());
+        }
+        if (completion.providerStatusCode() != null) {
+            response = response.withMetadata("providerStatusCode", completion.providerStatusCode());
+        }
+        return response;
     }
 
     protected GavioResponse buildResponse(

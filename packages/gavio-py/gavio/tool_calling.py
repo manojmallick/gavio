@@ -178,6 +178,8 @@ class ProviderCompletion:
     usage: TokenUsage = field(default_factory=TokenUsage)
     model_version: str | None = None
     usage_breakdown: dict[str, int | str] | None = None
+    provider_request_id: str | None = None
+    provider_status_code: int | None = None
 
     def to_wire(self) -> dict[str, Any]:
         """The spec (camelCase) shape used by the shared test vectors."""

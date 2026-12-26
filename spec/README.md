@@ -56,6 +56,7 @@ serialise to shapes valid against these schemas.
 | [`LoopGuardPolicy.schema.json`](./LoopGuardPolicy.schema.json) | Loop guard limits for one root run (F-REL-09): max steps, cost, wall time and repeated tool calls, and what happens on a breach |
 | [`LoopGuardDecision.schema.json`](./LoopGuardDecision.schema.json) | Loop guard verdict on one provider call (F-REL-09): allow, stop, fallback or dry_run, explicit blocked status, run counts, and optional progress metadata |
 | [`TaskRecord.schema.json`](./TaskRecord.schema.json) | Content-free aggregation of every call under one root run (F-AGT-01): cost, tokens, latency, tools, retries, and outcome |
+| [`AgentOperation.schema.json`](./AgentOperation.schema.json) | Content-free app-side tool, memory, or approval operation in an Inspector root-run flow |
 | [`InspectorEvent.schema.json`](./InspectorEvent.schema.json) | One span event emitted by the gateway's InspectorBus; events sharing a `traceId` assemble into a trace. Content-bearing fields exist only in `full` or `redacted` capture modes |
 | [`PricingAssessment.schema.json`](./PricingAssessment.schema.json) | Exact modeled usage assessment with explicit pricing status, currency, requested and resolved model, rate-card digest and provenance, effective window, component rates, and cache-token breakdown |
 | [`CostReconciliationReport.schema.json`](./CostReconciliationReport.schema.json) | Task-scoped attempt totals over a supplied event window, with per-attempt model/rate-card evidence and explicit modeled-cost limitations |

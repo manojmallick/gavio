@@ -77,6 +77,8 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
     finishReason: normaliseFinishReason(payload['stop_reason'], FINISH_REASONS, toolCalls),
     usage: new TokenUsage(usage['input_tokens'] ?? 0, usage['output_tokens'] ?? 0),
     modelVersion: payload['model'] ?? null,
+    providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
+    providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
     usageBreakdown: (
       Object.hasOwn(usage, 'cache_read_input_tokens') || Object.hasOwn(usage, 'cache_creation_input_tokens')
         ? {

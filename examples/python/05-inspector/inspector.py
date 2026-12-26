@@ -19,13 +19,37 @@ async def main() -> None:
     gw = Gateway.builder().dev_mode(True).inspect(True).use(PiiGuard()).build()
 
     session = "sess-inspector-demo"
+    root_run_id = "run-inspector-demo"
 
     # Orchestrator call — the root of the agent DAG.
     plan = await gw.complete(
         messages=[{"role": "user", "content": "Plan a briefing for jan@example.com"}],
         agent_id="orchestrator",
         session_id=session,
+        metadata={"run_id": root_run_id},
     )
+
+    # App-side work is recorded explicitly. Only safe counters and labels enter
+    # Inspector; pretend memory matches and tool results remain local.
+    memory_span = gw.inspector.start_operation(
+        root_run_id=root_run_id,
+        kind="memory",
+        name="context.lookup",
+        agent_id="researcher",
+        session_id=session,
+        store="briefing-memory",
+    )
+    memory_span.finish("ok", result_count=2, query_tokens=18, cache_hit=False)
+
+    tool_span = gw.inspector.start_operation(
+        root_run_id=root_run_id,
+        kind="tool",
+        name="search_sources",
+        agent_id="researcher",
+        session_id=session,
+        tool_call_id="call_demo_search",
+    )
+    tool_span.finish("ok", result_count=3)
 
     # Two child agents — parent_trace_id links them under the orchestrator.
     for agent, task in [
@@ -37,6 +61,7 @@ async def main() -> None:
             agent_id=agent,
             parent_trace_id=plan.trace_id,
             session_id=session,
+            metadata={"run_id": root_run_id},
         )
 
     print("\nInspector: http://127.0.0.1:7411")
@@ -44,6 +69,7 @@ async def main() -> None:
     print("  · a trace  — the PII diff: original vs redacted, side by side")
     print("  · DAG      — orchestrator → researcher/writer graph with cost rollups")
     print("  · Sessions —", session, "with per-session totals")
+    print("  · Flow     — model calls plus app-side memory/tool work for", root_run_id)
     input("\nOpen the UI, then press Enter to exit... ")
 
 

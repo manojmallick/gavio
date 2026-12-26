@@ -121,6 +121,15 @@ public record GavioResponse(
                 interceptorsFired, audit, metadata, embeddings, toolCalls, newFinishReason);
     }
 
+    /** Return a copy with one metadata entry set. */
+    public GavioResponse withMetadata(String key, Object value) {
+        Map<String, Object> updated = new HashMap<>(metadata);
+        updated.put(key, value);
+        return new GavioResponse(traceId, content, model, provider, modelVersion,
+                usage, costUsd, latencyMs, cacheHit, cacheType,
+                interceptorsFired, audit, updated, embeddings, toolCalls, finishReason);
+    }
+
     /**
      * The assistant message to append to the conversation before the tool results: the content
      * and, when the model called tools, its {@code toolCalls}.

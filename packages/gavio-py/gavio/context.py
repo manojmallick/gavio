@@ -37,6 +37,7 @@ class InterceptorContext:
 
     # Signals accumulated by interceptors during the request.
     interceptors_fired: list[str] = field(default_factory=list)
+    retry_causes: list[dict[str, Any]] = field(default_factory=list)
     pii_entity_types: list[str] = field(default_factory=list)
     pii_entity_counts: dict[str, int] = field(default_factory=dict)
     cache_hit: bool = False
@@ -101,6 +102,11 @@ class InterceptorContext:
     def mark_fired(self, name: str) -> None:
         if name not in self.interceptors_fired:
             self.interceptors_fired.append(name)
+
+    def record_retry_cause(self, cause: dict[str, Any]) -> None:
+        """Keep a bounded, content-free record of retry decisions for Inspector."""
+        if len(self.retry_causes) < 100:
+            self.retry_causes.append(cause)
 
     def record_pii(self, entity_types: list[str]) -> None:
         for et in entity_types:

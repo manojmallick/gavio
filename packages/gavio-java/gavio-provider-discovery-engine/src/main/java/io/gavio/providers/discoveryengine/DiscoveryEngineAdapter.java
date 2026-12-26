@@ -199,7 +199,9 @@ public final class DiscoveryEngineAdapter extends AbstractProviderAdapter {
                 new TokenUsage(
                         PricingProvider.estimateTokens(prompt),
                         PricingProvider.estimateTokens(content)),
-                null);
+                null,
+                payload.get("__gavioProviderRequestId") instanceof String requestId ? requestId : null,
+                payload.get("__gavioProviderStatusCode") instanceof Number status ? status.intValue() : null);
     }
 
     @Override

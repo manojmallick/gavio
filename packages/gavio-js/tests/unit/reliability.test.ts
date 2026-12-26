@@ -29,28 +29,74 @@ const ok = (r: GavioRequest) =>
 describe('retryInterceptor', () => {
   it('succeeds after transient failures', async () => {
     let calls = 0
-    const policy = retryInterceptor({ maxAttempts: 3, jitter: false, sleep: async () => {} })
+    const delays: number[] = []
+    const policy = retryInterceptor({
+      maxAttempts: 3,
+      jitter: false,
+      sleep: async (ms) => { delays.push(ms) },
+    })
     const r = req()
-    const res = await policy.around(r, ctx(r), async (request) => {
+    const requestContext = ctx(r)
+    const res = await policy.around(r, requestContext, async (request) => {
       calls += 1
-      if (calls < 3) throw new ServerError('5xx')
+      if (calls < 3) {
+        throw new ServerError('5xx', { statusCode: 503, providerRequestId: `req-${calls}` })
+      }
       return ok(request)
     })
     expect(calls).toBe(3)
     expect(res.content).toBe('ok')
+    expect(requestContext.retryCount).toBe(2)
+    expect(requestContext.retryCauses).toEqual([
+      {
+        attempt: 1,
+        errorType: 'ServerError',
+        statusCode: 503,
+        providerRequestId: 'req-1',
+        retrying: true,
+        delayMs: 500,
+      },
+      {
+        attempt: 2,
+        errorType: 'ServerError',
+        statusCode: 503,
+        providerRequestId: 'req-2',
+        retrying: true,
+        delayMs: 1000,
+      },
+    ])
+    expect(delays).toEqual([500, 1000])
   })
 
   it('exhausts attempts and rethrows the last error', async () => {
     let calls = 0
     const policy = retryInterceptor({ maxAttempts: 2, jitter: false, sleep: async () => {} })
     const r = req()
+    const requestContext = ctx(r)
     await expect(
-      policy.around(r, ctx(r), async () => {
+      policy.around(r, requestContext, async () => {
         calls += 1
-        throw new RateLimitError('429')
+        throw new RateLimitError('429', { statusCode: 429, providerRequestId: 'req-final' })
       }),
     ).rejects.toBeInstanceOf(RateLimitError)
     expect(calls).toBe(2)
+    expect(requestContext.retryCauses).toEqual([
+      {
+        attempt: 1,
+        errorType: 'RateLimitError',
+        statusCode: 429,
+        providerRequestId: 'req-final',
+        retrying: true,
+        delayMs: 500,
+      },
+      {
+        attempt: 2,
+        errorType: 'RateLimitError',
+        statusCode: 429,
+        providerRequestId: 'req-final',
+        retrying: false,
+      },
+    ])
   })
 
   it('does not retry a non-transient error', async () => {

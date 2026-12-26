@@ -32,7 +32,7 @@ import java.util.logging.Logger;
  * {@code /api/pipeline}, {@code /api/traces}, {@code /api/traces/{id}},
  * {@code /api/traces/{id}/export}, {@code /api/dag}, {@code /api/sessions},
  * {@code /api/stats}, {@code /api/cost-report}, {@code /api/simulate-cost},
- * {@code /api/chain/verify},
+ * {@code /api/chain/verify}, {@code /api/operations},
  * {@code POST /api/replay} and {@code /api/stream} (SSE). Every response
  * carries the {@code X-Gavio-Inspector-Mode} header; with an auth token
  * configured, all requests must send {@code Authorization: Bearer <token>}.
@@ -110,6 +110,7 @@ public final class InspectorServer {
                         Map.of("sessions", InspectorAnalytics.buildSessions(buffer.summaries(0))));
                 case "/api/tasks" -> sendJson(exchange, 200,
                         Map.of("tasks", InspectorAnalytics.buildTaskRecords(buffer.summaries(0))));
+                case "/api/operations" -> handleOperations(exchange);
                 case "/api/stats" -> handleStats(exchange);
                 case "/api/cost-report" -> handleCostReport(exchange);
                 case "/api/cost-reconciliation" -> handleCostReconciliation(exchange);
@@ -225,6 +226,15 @@ public final class InspectorServer {
             sendJson(exchange, 404, Map.of("error", "not found"));
         } else {
             sendJson(exchange, 200, trace);
+        }
+    }
+
+    private void handleOperations(HttpExchange exchange) throws IOException {
+        String rootRunId = queryParam(exchange.getRequestURI().getQuery(), "rootRunId");
+        if (rootRunId == null || rootRunId.isBlank()) {
+            sendJson(exchange, 200, Map.of("rootRunIds", inspector.operations().rootRunIds()));
+        } else {
+            sendJson(exchange, 200, Map.of("operations", inspector.operations().get(rootRunId)));
         }
     }
 

@@ -72,6 +72,8 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
     finishReason: normaliseFinishReason(payload['done_reason'], FINISH_REASONS, toolCalls),
     usage: new TokenUsage(payload['prompt_eval_count'] ?? 0, payload['eval_count'] ?? 0),
     modelVersion: payload['model'] ?? null,
+    providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
+    providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
   })
 }
 

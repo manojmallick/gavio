@@ -71,9 +71,14 @@ class RetryInterceptor implements ExecutorPolicy {
       } catch (error) {
         if (!this.retryOn(error)) throw error
         lastError = error
-        if (attempt >= this.maxAttempts) break
+        if (attempt >= this.maxAttempts) {
+          ctx.recordRetryCause({ ...retryErrorDetails(error, attempt), retrying: false })
+          break
+        }
         ctx.retryCount += 1
-        await this.sleep(this.delayMs(attempt))
+        const delayMs = this.delayMs(attempt)
+        ctx.recordRetryCause({ ...retryErrorDetails(error, attempt), retrying: true, delayMs })
+        await this.sleep(delayMs)
       }
     }
     throw lastError
@@ -89,6 +94,27 @@ class RetryInterceptor implements ExecutorPolicy {
       capped *= frac
     }
     return capped
+  }
+}
+
+function retryErrorDetails(error: unknown, attempt: number): {
+  attempt: number
+  errorType: string
+  statusCode?: number
+  providerRequestId?: string
+} {
+  const details = error && typeof error === 'object' ? error as Record<string, unknown> : {}
+  const errorType = error instanceof Error ? error.name : error === null ? 'null' : typeof error
+  return {
+    attempt,
+    errorType,
+    ...(Number.isInteger(details['statusCode']) && Number(details['statusCode']) >= 100 &&
+    Number(details['statusCode']) <= 599
+      ? { statusCode: Number(details['statusCode']) }
+      : {}),
+    ...(typeof details['providerRequestId'] === 'string'
+      ? { providerRequestId: details['providerRequestId'].trim().slice(0, 512) }
+      : {}),
   }
 }
 

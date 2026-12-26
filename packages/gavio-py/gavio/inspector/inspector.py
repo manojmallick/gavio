@@ -12,6 +12,7 @@ from .buffer import RingBuffer
 from .bus import InspectorBus
 from .config import InspectorConfig
 from .emitter import TraceEmitter
+from .operations import AgentOperationBuffer, InspectorOperationSpan
 from .server import InspectorServer
 
 ReplayHandler = Callable[..., Awaitable[GavioResponse]]
@@ -54,6 +55,7 @@ class Inspector:
         self.pipeline = pipeline
         self.bus = InspectorBus()
         self.buffer = RingBuffer(max_traces=config.max_traces)
+        self.operations = AgentOperationBuffer()
         self.bus.subscribe(self.buffer.on_event)
         self.server: InspectorServer | None = None
         # Wired by the Gateway: /api/replay re-fires through the live pipeline.
@@ -66,6 +68,38 @@ class Inspector:
     def emitter(self, request: GavioRequest) -> TraceEmitter:
         """Create the per-request event emitter."""
         return TraceEmitter(self.bus, self.mode, request.trace_id)
+
+    def start_operation(
+        self,
+        *,
+        root_run_id: str,
+        kind: str,
+        name: str,
+        trace_id: str | None = None,
+        agent_id: str | None = None,
+        session_id: str | None = None,
+        tool_call_id: str | None = None,
+        store: str | None = None,
+    ) -> InspectorOperationSpan:
+        """Start a content-free app operation span for the Inspector Flow view.
+
+        Pass the same ``root_run_id`` as request metadata ``run_id`` to
+        correlate this operation with LLM traces. Never record arguments,
+        results, prompts, or memory text in Inspector metadata.
+        """
+        return InspectorOperationSpan(
+            {
+                "root_run_id": root_run_id,
+                "kind": kind,
+                "name": name,
+                "trace_id": trace_id,
+                "agent_id": agent_id,
+                "session_id": session_id,
+                "tool_call_id": tool_call_id,
+                "store": store,
+            },
+            self.operations,
+        )
 
     def start_server(self) -> None:
         if self.server is None:

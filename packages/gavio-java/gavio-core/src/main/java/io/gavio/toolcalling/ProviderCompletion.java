@@ -20,7 +20,19 @@ public record ProviderCompletion(
         List<ToolCall> toolCalls,
         FinishReason finishReason,
         TokenUsage usage,
-        String modelVersion) {
+        String modelVersion,
+        String providerRequestId,
+        Integer providerStatusCode) {
+
+    /** Existing constructor for hand-built completions and vector tests. */
+    public ProviderCompletion(
+            String content,
+            List<ToolCall> toolCalls,
+            FinishReason finishReason,
+            TokenUsage usage,
+            String modelVersion) {
+        this(content, toolCalls, finishReason, usage, modelVersion, null, null);
+    }
 
     public ProviderCompletion {
         content = content == null ? "" : content;

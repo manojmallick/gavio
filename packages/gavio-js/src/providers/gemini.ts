@@ -102,6 +102,8 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
     toolCalls,
     finishReason: normaliseFinishReason(candidate['finishReason'], FINISH_REASONS, toolCalls),
     usage: new TokenUsage(promptTokens, completionTokens),
+    providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
+    providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
     usageBreakdown: Object.hasOwn(usage, 'cachedContentTokenCount')
       ? {
           inputTokens: promptTokens,

@@ -2,6 +2,14 @@
 
 export { Inspector } from './inspector.js'
 export type { InspectorOptions } from './inspector.js'
+export { AgentOperationBuffer, InspectorOperationSpan } from './operations.js'
+export type {
+  AgentOperationFinish,
+  AgentOperationKind,
+  AgentOperationRecord,
+  AgentOperationStart,
+  AgentOperationStatus,
+} from './operations.js'
 export { buildDag, buildSessions, buildStats, buildTaskRecords } from './analytics.js'
 export { buildCostReconciliationReport } from './cost-reconciliation.js'
 export type {

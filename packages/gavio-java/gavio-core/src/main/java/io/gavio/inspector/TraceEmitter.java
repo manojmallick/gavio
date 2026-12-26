@@ -2,6 +2,7 @@ package io.gavio.inspector;
 
 import io.gavio.GavioRequest;
 import io.gavio.GavioResponse;
+import io.gavio.GavioException.ProviderException;
 import io.gavio.interceptors.InterceptorContext;
 import io.gavio.types.Message;
 import io.gavio.types.TokenUsage;
@@ -100,6 +101,7 @@ public final class TraceEmitter {
             data.put("rootRunId", ctx.rootRunId());
         }
         data.put("retryCount", ctx.retryCount());
+        if (!ctx.retryCauses().isEmpty()) data.put("retryCauses", ctx.retryCauses());
         data.put("latencyMs", elapsedMs());
         data.put("costUsd", response.costUsd());
         putCostAssessment(data, response);
@@ -120,6 +122,7 @@ public final class TraceEmitter {
             List<Map<String, Object>> toolCalls = new ArrayList<>();
             for (io.gavio.types.ToolCall call : response.toolCalls()) {
                 Map<String, Object> toolCall = new LinkedHashMap<>();
+                toolCall.put("toolCallId", call.id());
                 toolCall.put("name", call.name());
                 toolCall.put("argumentsHash", call.argumentsHash());
                 toolCalls.add(toolCall);
@@ -138,6 +141,7 @@ public final class TraceEmitter {
             data.put("rootRunId", ctx.rootRunId());
         }
         data.put("retryCount", ctx.retryCount());
+        if (!ctx.retryCauses().isEmpty()) data.put("retryCauses", ctx.retryCauses());
         data.put("latencyMs", elapsedMs());
         data.put("interceptorsFired", List.copyOf(ctx.interceptorsFired()));
         if (!ctx.piiEntityTypes().isEmpty()) {
@@ -307,6 +311,10 @@ public final class TraceEmitter {
         if ("provider-reported".equals(usageBasis) || "estimated-from-text".equals(usageBasis)) {
             data.put("usageBasis", usageBasis);
         }
+        Object requestId = response.metadata().get("providerRequestId");
+        if (requestId instanceof String id && !id.isEmpty()) data.put("providerRequestId", id);
+        Object statusCode = response.metadata().get("providerStatusCode");
+        if (statusCode instanceof Number status) data.put("providerStatusCode", status.intValue());
         emit("provider.call.end", data);
     }
 
@@ -317,6 +325,12 @@ public final class TraceEmitter {
         data.put("attempt", attempt);
         data.put("attemptId", traceId + ":" + attempt);
         data.put("errorType", cause.getClass().getSimpleName());
+        if (cause instanceof ProviderException providerError) {
+            if (providerError.providerRequestId() != null) {
+                data.put("providerRequestId", providerError.providerRequestId());
+            }
+            if (providerError.statusCode() != null) data.put("providerStatusCode", providerError.statusCode());
+        }
         emit("provider.call.end", data);
     }
 

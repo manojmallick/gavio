@@ -34,28 +34,38 @@ class ReliabilityTest {
     @Test
     void retrySucceedsAfterTransientFailures() {
         AtomicInteger attempts = new AtomicInteger();
+        InterceptorContext ctx = new InterceptorContext("t");
         Executor flaky = request -> {
             if (attempts.incrementAndGet() < 3) {
-                throw new ServerException("boom");
+                throw new ServerException("boom", 503, "req-" + attempts.get());
             }
             return CompletableFuture.completedFuture(resp("recovered"));
         };
         RetryInterceptor retry = RetryInterceptor.builder()
                 .maxAttempts(3).baseDelayMs(1).jitter(false).build();
-        GavioResponse out = retry.around(req(), new InterceptorContext("t"), flaky).join();
+        GavioResponse out = retry.around(req(), ctx, flaky).join();
         assertEquals("recovered", out.content());
         assertEquals(3, attempts.get());
+        assertEquals(2, ctx.retryCount());
+        assertEquals(2, ctx.retryCauses().size());
+        assertEquals(503, ctx.retryCauses().get(0).get("statusCode"));
+        assertEquals("req-1", ctx.retryCauses().get(0).get("providerRequestId"));
+        assertEquals(true, ctx.retryCauses().get(0).get("retrying"));
+        assertEquals(1L, ctx.retryCauses().get(0).get("delayMs"));
     }
 
     @Test
     void retryExhaustsAndRaisesLastError() {
+        InterceptorContext ctx = new InterceptorContext("t");
         Executor alwaysFail = request -> {
-            throw new ServerException("nope");
+            throw new ServerException("nope", 503, "req-final");
         };
         RetryInterceptor retry = RetryInterceptor.builder()
                 .maxAttempts(2).baseDelayMs(1).jitter(false).build();
         assertThrows(ServerException.class,
-                () -> retry.around(req(), new InterceptorContext("t"), alwaysFail));
+                () -> retry.around(req(), ctx, alwaysFail));
+        assertEquals(false, ctx.retryCauses().get(1).get("retrying"));
+        assertEquals("req-final", ctx.retryCauses().get(1).get("providerRequestId"));
     }
 
     @Test
