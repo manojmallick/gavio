@@ -1,13 +1,18 @@
 package io.gavio.inspector;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.gavio.Gateway;
+import io.gavio.GavioRequest;
+import io.gavio.GavioResponse;
 import io.gavio.json.Json;
 import io.gavio.providers.MockProvider;
+import io.gavio.providers.ProviderAdapter;
 import io.gavio.types.Message;
+import io.gavio.types.ToolCall;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -15,6 +20,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -32,12 +38,42 @@ class InspectorServerTest {
     }
 
     private String serve(InspectorConfig.Builder config) {
+        return serve(new MockProvider(), config);
+    }
+
+    private String serve(ProviderAdapter adapter, InspectorConfig.Builder config) {
         gateway = Gateway.builder()
-                .adapter(new MockProvider())
+                .adapter(adapter)
                 .model("mock")
                 .inspect(config.enabled(true).port(0).build())
                 .build();
         return "http://127.0.0.1:" + gateway.inspector().port();
+    }
+
+    private static ProviderAdapter toolCallingProvider() {
+        return new ProviderAdapter() {
+            @Override
+            public String providerName() {
+                return "mock";
+            }
+
+            @Override
+            public CompletableFuture<GavioResponse> complete(GavioRequest request) {
+                return CompletableFuture.completedFuture(GavioResponse.builder()
+                        .traceId(request.traceId())
+                        .content("")
+                        .model(request.model())
+                        .provider(providerName())
+                        .toolCalls(List.of(new ToolCall(
+                                "call_demo_1", "lookup_order", Map.of("orderId", "ORDER-47"))))
+                        .build());
+            }
+
+            @Override
+            public CompletableFuture<Boolean> healthCheck() {
+                return CompletableFuture.completedFuture(true);
+            }
+        };
     }
 
     private HttpResponse<String> get(String url, String... headers) throws IOException, InterruptedException {
@@ -98,11 +134,35 @@ class InspectorServerTest {
         assertTrue(ui.body().contains("Provider call diagnostics"));
         assertTrue(ui.body().contains("attempt / ID"));
         assertTrue(ui.body().contains("rate per unit"));
+        assertTrue(ui.body().contains("Tool requests"));
+        assertTrue(ui.body().contains("Your application executes tools"));
 
         Map<String, Object> pipeline = Json.parseObject(get(base + "/api/pipeline").body());
         assertEquals("mock", pipeline.get("provider"));
         assertTrue(pipeline.containsKey("interceptors"));
         assertTrue(pipeline.containsKey("lints"));
+    }
+
+    @Test
+    void recordsModelToolRequestsWithIdsAndHashesWithoutArguments() throws Exception {
+        String base = serve(toolCallingProvider(), InspectorConfig.builder().mode(CaptureMode.METADATA));
+        GavioResponse response = gateway.complete(List.of(Message.of("user", "look up order"))).join();
+        Map<String, Object> detail = Json.parseObject(get(base + "/api/traces/" + response.traceId()).body());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> events = (List<Map<String, Object>>) (List<?>) detail.get("events");
+        Map<String, Object> end = events.stream()
+                .filter(event -> "trace.end".equals(event.get("type")))
+                .map(event -> (Map<String, Object>) event.get("data"))
+                .findFirst()
+                .orElseThrow();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> toolCalls = (List<Map<String, Object>>) end.get("toolCalls");
+
+        assertEquals(1, toolCalls.size());
+        assertEquals("call_demo_1", toolCalls.get(0).get("toolCallId"));
+        assertEquals("lookup_order", toolCalls.get(0).get("name"));
+        assertTrue(String.valueOf(toolCalls.get(0).get("argumentsHash")).matches("[a-f0-9]{64}"));
+        assertFalse(Json.write(end).contains("ORDER-47"));
     }
 
     @Test

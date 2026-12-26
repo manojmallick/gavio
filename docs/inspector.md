@@ -39,6 +39,7 @@ Or without a code change: `GAVIO_INSPECT=1` (plus `GAVIO_INSPECT_PORT` /
 - Live trace list (SSE) with status, latency, cost, PII and cache badges
 - A waterfall per trace — every interceptor span with duration + the provider call
 - Provider-call diagnostics per attempt, including usage basis and input/output/total tokens, model version, attempt ID, provider duration, and structured cost assessment with rate-card components when available
+- Tool requests returned by the model, with the tool-call ID, tool name, and a hash of the arguments
 - PII redaction diffs (original vs redacted, side by side)
 - Decision records — cache, cost-router, or your own `ctx.inspect(key, value)`
 - Pipeline view with ordering lints (e.g. audit registered before pii_guard)
@@ -69,6 +70,12 @@ verification state, and input/output cost components. Attempt ID, model version,
 and provider duration help correlate retries with provider logs. MockProvider
 token counts are estimates, and their cost assessment should be read as a
 diagnostic estimate rather than provider billing data.
+
+When a provider returns tool calls, **Tool requests** shows their IDs, names,
+and argument hashes. Raw arguments are omitted. Gavio records the model request
+at this point, while your application performs the tool execution, so status,
+result, and duration are unavailable unless your application records them
+separately.
 
 ## Agentic & production mode (v0.7.0)
 

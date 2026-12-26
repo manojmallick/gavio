@@ -26,6 +26,7 @@ from gavio.interceptors.audit.sinks.stdout import StdoutSink
 from gavio.interceptors.base import Interceptor
 from gavio.interceptors.pii import PiiGuard
 from gavio.providers.mock import MockProvider
+from gavio.types import ToolCall
 
 # repo_root/packages/gavio-py/tests/unit/test_inspector.py -> repo_root/test-vectors
 _VECTORS = Path(__file__).resolve().parents[4] / "test-vectors"
@@ -43,6 +44,17 @@ class _FailingProvider(MockProvider):
 
     async def complete(self, request: GavioRequest) -> GavioResponse:
         raise ProviderError("mock provider failure")
+
+
+class _ToolCallingProvider(MockProvider):
+    async def complete(self, request: GavioRequest) -> GavioResponse:
+        return GavioResponse(
+            trace_id=request.trace_id,
+            content="",
+            model=request.model,
+            provider=self.provider_name,
+            tool_calls=[ToolCall("call_demo_1", "lookup_order", {"orderId": "ORDER-47"})],
+        )
 
 
 def _load_cases() -> list[dict]:
@@ -106,6 +118,27 @@ async def test_event_sequence_vectors(case: dict) -> None:
             assert event["data"]["durationUs"] >= 0
 
 
+async def test_tool_call_event_records_call_id_and_hash_without_arguments() -> None:
+    gw = (
+        Gateway.builder()
+        .adapter(_ToolCallingProvider())
+        .model("mock")
+        .inspect(InspectorConfig(mode="metadata", start_server=False))
+        .build()
+    )
+    response = await gw.complete(messages=[{"role": "user", "content": "look up order"}])
+    trace = gw.inspector.buffer.get(response.trace_id)
+    assert trace is not None
+    end = next(event for event in trace["events"] if event["type"] == "trace.end")
+    tool_calls = end["data"]["toolCalls"]
+
+    assert len(tool_calls) == 1
+    assert tool_calls[0]["toolCallId"] == "call_demo_1"
+    assert tool_calls[0]["name"] == "lookup_order"
+    assert len(tool_calls[0]["argumentsHash"]) == 64
+    assert "ORDER-47" not in json.dumps(end["data"])
+
+
 async def test_http_server_endpoints() -> None:
     gw = (
         Gateway.builder()
@@ -164,6 +197,8 @@ async def test_http_server_endpoints() -> None:
         assert "usageBasis" in html
         assert "attempt / ID" in html
         assert "rate per unit" in html
+        assert "Tool requests" in html
+        assert "Your application executes tools" in html
     finally:
         gw.inspector.stop()
 

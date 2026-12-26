@@ -185,6 +185,7 @@ export class TraceEmitter {
     data['retryCount'] = ctx.retryCount
     if (response.toolCalls.length > 0) {
       data['toolCalls'] = response.toolCalls.map((call) => ({
+        toolCallId: call.id,
         name: call.name,
         argumentsHash: call.argumentsHash(),
       }))
