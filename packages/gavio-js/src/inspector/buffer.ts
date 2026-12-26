@@ -37,7 +37,7 @@ export interface TraceSummary {
   middlewareChain: string | null
   providerCallCount: number
   retryCount: number
-  toolCalls: { name: string; argumentsHash?: string }[]
+  toolCalls: { toolCallId?: string; name: string; argumentsHash?: string }[]
   retryOverheadUsd: number
   cacheSavingsUsd: number
   /** Token usage from provider.call.end — feeds /api/stats and /api/simulate-cost. */

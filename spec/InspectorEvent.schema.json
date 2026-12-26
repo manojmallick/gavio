@@ -165,6 +165,7 @@
             "type": "object",
             "required": ["name", "argumentsHash"],
             "properties": {
+              "toolCallId": { "type": "string", "minLength": 1 },
               "name": { "type": "string", "minLength": 1 },
               "argumentsHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
             },

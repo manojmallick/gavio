@@ -314,6 +314,20 @@ function renderProviderDiagnostics(tr) {
   }
   return html + `</table>`;
 }
+function renderToolRequests(end) {
+  const calls = Array.isArray(end?.data?.toolCalls) ? end.data.toolCalls : [];
+  let html = `<h2>Tool requests</h2>`;
+  if (!calls.length) {
+    return html + `<p class="muted">No tool calls were requested by the model.</p>`;
+  }
+  html += `<p class="muted">These are model requests. Your application executes tools, so this trace does not include execution status, result, or duration.</p>
+    <table class="grid"><tr><th>tool call ID</th><th>tool name</th><th>arguments hash</th><th>observed stage</th></tr>`;
+  for (const call of calls) {
+    html += `<tr><td>${esc(call.toolCallId || "unavailable")}</td><td>${esc(call.name || "unavailable")}</td>
+      <td>${esc(call.argumentsHash || "unavailable")}</td><td>requested</td></tr>`;
+  }
+  return html + `</table>`;
+}
 function renderDetail() {
   const tr = state.sel && state.traces.get(state.sel);
   if (!tr) { $("#detail").innerHTML = '<div class="muted" style="padding:40px;text-align:center">Select a trace.</div>'; return; }
@@ -331,6 +345,7 @@ function renderDetail() {
     ${(s.piiEntityTypes || []).length ? `<dt>pii</dt><dd>${esc(s.piiEntityTypes.join(", "))}</dd>` : ""}
   </dl>`;
   html += renderProviderDiagnostics(tr);
+  html += renderToolRequests(end);
   if (err) html += `<h2>Error</h2><pre>${esc(err.data.errorType)} (${esc(err.data.origin)}${err.data.interceptorName ? " · " + esc(err.data.interceptorName) : ""})\n${esc(err.data.message)}</pre>`;
   html += `<h2>Waterfall</h2><div id="wf">` + spans.map((sp, i) => {
     const left = (sp.t0 / total) * 100, w = Math.max(((sp.t1 - sp.t0) / total) * 100, 0.4);
