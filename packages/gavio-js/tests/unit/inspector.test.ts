@@ -9,6 +9,7 @@
 
 import { describe, it, expect, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { fileURLToPath } from 'node:url'
 import { Gateway } from '../../src/gateway.js'
 import type { InterceptorContext } from '../../src/context.js'
@@ -286,6 +287,10 @@ describe('inspector HTTP server', () => {
     const ui = await (await fetch(`${base}/`)).text()
     expect(ui).toContain('Agent flow')
     expect(ui).toContain('/api/operations?rootRunId=')
+    expect(ui).toContain('FLOW_REFRESH_INTERVAL_MS = 1500')
+    expect(ui).toContain('startFlowRefresh')
+    expect(ui).toContain('stopFlowRefresh')
+    expect(ui).toContain('live updates')
   })
 
   it('requires the bearer token when authToken is set', async () => {
@@ -372,5 +377,148 @@ describe('inspector safety gates and buffer', () => {
     } finally {
       delete process.env['GAVIO_INSPECT']
     }
+  })
+})
+
+describe('Inspector Agent Flow refresh', () => {
+  it('updates completed operations, serializes requests, and stops when the view closes', async () => {
+    const uiPath = fileURLToPath(new URL('../../../../inspector-ui/index.html', import.meta.url))
+    const html = readFileSync(uiPath, 'utf8')
+    const start = html.indexOf('const FLOW_REFRESH_INTERVAL_MS = 1500')
+    const end = html.indexOf('\nboot();', start)
+    expect(start).toBeGreaterThanOrEqual(0)
+    expect(end).toBeGreaterThan(start)
+
+    let status = 'running'
+    let taskTraceIds = ['trace-stable']
+    let activeRequests = 0
+    let maxActiveRequests = 0
+    let apiCalls = 0
+    let traceFetches = 0
+    const api = async (path: string): Promise<Record<string, unknown>> => {
+      activeRequests++
+      apiCalls++
+      maxActiveRequests = Math.max(maxActiveRequests, activeRequests)
+      try {
+        await new Promise<void>((resolve) => setTimeout(resolve, 5))
+        if (path === '/api/tasks') {
+          return { tasks: [{ rootRunId: 'run-live', traceIds: taskTraceIds, outcome: 'running', callCount: taskTraceIds.length }] }
+        }
+        if (path === '/api/operations') return { rootRunIds: ['run-live'] }
+        if (path === '/api/operations?rootRunId=run-live') {
+          return {
+            operations: [{
+              rootRunId: 'run-live',
+              kind: 'memory',
+              name: 'context.lookup',
+              status,
+              startedAtUtc: '2026-12-26T00:00:00Z',
+              durationUs: status === 'running' ? null : 1700,
+              resultCount: status === 'ok' ? 2 : undefined,
+            }],
+          }
+        }
+        if (path.startsWith('/api/traces/')) {
+          traceFetches++
+          const traceId = path.slice('/api/traces/'.length)
+          return {
+            summary: {
+              traceId, provider: 'mock', model: 'mock-1', status: 'ok',
+              latencyMs: 4, costUsd: 0, usage: { totalTokens: 2 },
+            },
+            events: [
+              { type: 'trace.start', data: { wallTimeUtc: '2026-12-26T00:00:00Z' } },
+              { type: 'trace.end', data: { wallTimeUtc: '2026-12-26T00:00:00Z', usage: { totalTokens: 2 } } },
+            ],
+          }
+        }
+        throw new Error(`unexpected API path ${path}`)
+      } finally {
+        activeRequests--
+      }
+    }
+    type TestElement = {
+      innerHTML: string
+      style: { display: string }
+      classList: { toggle: () => void }
+      onclick?: () => void
+      onchange?: (event: { target: { value: string } }) => void
+      oninput?: () => void
+    }
+    const elements = new Map<string, TestElement>()
+    const elementFor = (selector: string) => {
+      let element = elements.get(selector)
+      if (!element) {
+        element = { innerHTML: '', style: { display: '' }, classList: { toggle: () => undefined } }
+        elements.set(selector, element)
+      }
+      return element
+    }
+    const flowElement = elementFor('#flow')
+    let nextTimerId = 0
+    const timers = new Map<number, { callback: () => void; delayMs: number }>()
+    const sandbox = {
+      state: { flowRootRunId: null as string | null, traces: new Map() },
+      api,
+      esc: (value: unknown) => String(value),
+      $: elementFor,
+      loadTasks: () => undefined,
+      loadSessions: () => undefined,
+      loadDag: () => undefined,
+      loadStats: () => undefined,
+      loadPipeline: () => undefined,
+      renderList: () => undefined,
+      document: { querySelectorAll: () => [] },
+      setTimeout: (callback: () => void, delayMs: number) => {
+        const id = ++nextTimerId
+        timers.set(id, { callback, delayMs })
+        return id
+      },
+      clearTimeout: (id: number) => { timers.delete(id) },
+    }
+    const flowSource = html.slice(start, end)
+    const hooks = runInNewContext(
+      `${flowSource}\n({ showTab, startFlowRefresh, stopFlowRefresh, loadFlow, generation: () => flowRefreshGeneration })`,
+      sandbox,
+    ) as {
+      showTab: (name: string) => void
+      startFlowRefresh: () => void
+      stopFlowRefresh: () => void
+      loadFlow: (generation: number) => Promise<void>
+      generation: () => number
+    }
+    const waitFor = async (condition: () => boolean) => {
+      const deadline = Date.now() + 1000
+      while (!condition()) {
+        if (Date.now() >= deadline) throw new Error('Inspector Flow did not reach the expected state')
+        await new Promise<void>((resolve) => setTimeout(resolve, 10))
+      }
+    }
+
+    hooks.showTab('flow')
+    await hooks.loadFlow(hooks.generation())
+    await waitFor(() => flowElement.innerHTML.includes('class="tag running">running</span>') && traceFetches === 1 && timers.size === 1)
+    expect(flowElement.innerHTML).toContain('class="tag running">running</span>')
+    expect(flowElement.innerHTML).toContain('live updates')
+    expect(maxActiveRequests).toBe(2)
+    expect(traceFetches).toBe(1)
+    expect(timers.size).toBe(1)
+
+    const firstTimer = timers.entries().next().value!
+    timers.delete(firstTimer[0])
+    status = 'ok'
+    taskTraceIds = ['trace-stable', 'trace-new']
+    firstTimer[1].callback()
+    await waitFor(() => flowElement.innerHTML.includes('class="tag ok">ok</span>') && flowElement.innerHTML.includes('data-trace="trace-new"') && traceFetches === 2)
+    expect(flowElement.innerHTML).toContain('class="tag ok">ok</span>')
+    expect(flowElement.innerHTML).toContain('data-trace="trace-new"')
+    expect(traceFetches).toBe(2)
+    const pendingTimer = timers.entries().next().value!
+    const callsBeforeStop = apiCalls
+    hooks.showTab('traces')
+    expect(timers.size).toBe(0)
+    pendingTimer[1].callback()
+    await new Promise<void>((resolve) => setTimeout(resolve, 10))
+    expect(apiCalls).toBe(callsBeforeStop)
   })
 })

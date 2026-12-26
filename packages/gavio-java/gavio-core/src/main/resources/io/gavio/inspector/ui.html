@@ -454,24 +454,87 @@ async function loadTasks() {
 }
 
 /* ---------- sessions view (F-OBS-10) ---------- */
-async function loadFlow() {
+const FLOW_REFRESH_INTERVAL_MS = 1500;
+let flowRefreshTimer = null;
+let flowRefreshGeneration = 0;
+let flowRefreshActive = false;
+let flowLoadPromise = null;
+const flowTraceCache = new Map();
+
+function traceIsComplete(trace) {
+  return (trace?.events || []).some((event) => event.type === "trace.end");
+}
+
+function stopFlowRefresh() {
+  flowRefreshActive = false;
+  flowRefreshGeneration++;
+  if (flowRefreshTimer !== null) clearTimeout(flowRefreshTimer);
+  flowRefreshTimer = null;
+}
+
+function startFlowRefresh() {
+  stopFlowRefresh();
+  flowRefreshActive = true;
+  void refreshFlow(flowRefreshGeneration);
+}
+
+async function refreshFlow(generation) {
+  if (!flowRefreshActive || generation !== flowRefreshGeneration) return;
+  try { await loadFlow(generation); }
+  catch {
+    if (flowRefreshActive && generation === flowRefreshGeneration) {
+      $("#flow").innerHTML = '<p class="muted">Flow data unavailable. Retrying while this tab is open.</p>';
+    }
+  }
+  if (flowRefreshActive && generation === flowRefreshGeneration) {
+    flowRefreshTimer = setTimeout(() => refreshFlow(generation), FLOW_REFRESH_INTERVAL_MS);
+  }
+}
+
+async function loadFlow(generation = flowRefreshGeneration) {
+  if (flowLoadPromise !== null) {
+    await flowLoadPromise;
+    if (flowRefreshActive && generation === flowRefreshGeneration) return loadFlow(generation);
+    return;
+  }
+  const pending = loadFlowSnapshot(generation);
+  flowLoadPromise = pending;
+  try { await pending; }
+  finally { if (flowLoadPromise === pending) flowLoadPromise = null; }
+}
+
+async function loadFlowSnapshot(generation) {
+  if (!flowRefreshActive || generation !== flowRefreshGeneration) return;
   let taskData, operationData;
   try { [taskData, operationData] = await Promise.all([api("/api/tasks"), api("/api/operations")]); }
-  catch { $("#flow").innerHTML = '<p class="muted">Flow data unavailable.</p>'; return; }
+  catch {
+    if (flowRefreshActive && generation === flowRefreshGeneration) $("#flow").innerHTML = '<p class="muted">Flow data unavailable. Retrying while this tab is open.</p>';
+    return;
+  }
+  if (!flowRefreshActive || generation !== flowRefreshGeneration) return;
   const tasks = taskData.tasks || [];
   const taskByRun = new Map(tasks.map((task) => [task.rootRunId, task]));
   const runIds = [...new Set([...(operationData.rootRunIds || []), ...tasks.map((task) => task.rootRunId)])];
   if (!runIds.length) {
-    $("#flow").innerHTML = '<h2>Agent flow</h2><p class="muted">No flow records yet. Pass a shared <code>metadata.runId</code> to gateway calls and record app-side tool or memory work with <code>inspector.startOperation()</code>.</p>';
+    $("#flow").innerHTML = '<h2>Agent flow</h2><p class="muted">No flow records yet. Pass a shared <code>metadata.runId</code> to gateway calls and record app-side tool or memory work with <code>inspector.startOperation()</code>. This view refreshes while open.</p>';
     return;
   }
   if (!state.flowRootRunId || !runIds.includes(state.flowRootRunId)) state.flowRootRunId = runIds[0];
   const selectedTask = taskByRun.get(state.flowRootRunId);
   const operationsResponse = await api("/api/operations?rootRunId=" + encodeURIComponent(state.flowRootRunId));
+  if (!flowRefreshActive || generation !== flowRefreshGeneration) return;
   const traceIds = selectedTask?.traceIds || [];
+  const activeTraceIds = new Set(traceIds);
+  for (const id of flowTraceCache.keys()) if (!activeTraceIds.has(id)) flowTraceCache.delete(id);
   const traces = (await Promise.all(traceIds.map(async (id) => {
+    const liveTrace = state.traces.get(id);
+    if (traceIsComplete(liveTrace)) return { summary: liveTrace.summary, events: liveTrace.events };
+    const cachedTrace = flowTraceCache.get(id);
+    if (traceIsComplete(cachedTrace)) return cachedTrace;
     try { return await api("/api/traces/" + encodeURIComponent(id)); } catch { return null; }
   }))).filter(Boolean);
+  for (const trace of traces) if (traceIsComplete(trace)) flowTraceCache.set(trace.summary?.traceId, trace);
+  if (!flowRefreshActive || generation !== flowRefreshGeneration) return;
   const rows = [];
   for (const trace of traces) {
     const summary = trace.summary || {};
@@ -505,12 +568,19 @@ async function loadFlow() {
   rows.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const taskLabel = selectedTask ? `${selectedTask.outcome} · ${selectedTask.callCount} model call(s) · $${Number(selectedTask.totalCostUsd || 0).toFixed(6)}` : "No provider trace yet";
   $("#flow").innerHTML = `<h2 style="margin-bottom:10px">Agent flow</h2>
-    <div class="viewbar"><label class="muted">root run</label><select id="flow-run">${runIds.map((id) => `<option value="${esc(id)}" ${id === state.flowRootRunId ? "selected" : ""}>${esc(id)}</option>`).join("")}</select><span class="muted">${esc(taskLabel)}</span></div>
+    <div class="viewbar"><label class="muted">root run</label><select id="flow-run">${runIds.map((id) => `<option value="${esc(id)}" ${id === state.flowRootRunId ? "selected" : ""}>${esc(id)}</option>`).join("")}</select><span class="muted">${esc(taskLabel)} · live updates</span></div>
     <p class="muted">Chronological view of model calls, model-requested tools, and application operations. Content and raw tool data are not included.</p>
     ${rows.length ? `<table class="grid"><tr><th>time</th><th>step</th><th>name</th><th>status</th><th>duration</th><th>details</th></tr>${rows.map((row) => `<tr>
       <td>${row.at ? esc(new Date(row.at).toLocaleTimeString()) : "—"}</td><td>${esc(row.kind)}</td><td>${esc(row.name)}</td>
       <td><span class="tag ${esc(row.status)}">${esc(row.status)}</span></td><td>${esc(row.duration)}</td><td>${row.traceId ? `<button class="btn flow-trace" data-trace="${esc(row.traceId)}">${esc(row.details)}</button>` : esc(row.details)}</td></tr>`).join("")}</table>` : '<p class="muted">No operations or provider traces recorded for this run.</p>'}`;
-  $("#flow-run").onchange = (event) => { state.flowRootRunId = event.target.value; loadFlow(); };
+  $("#flow-run").onchange = (event) => {
+    state.flowRootRunId = event.target.value;
+    void loadFlow(generation).catch(() => {
+      if (flowRefreshActive && generation === flowRefreshGeneration) {
+        $("#flow").innerHTML = '<p class="muted">Flow data unavailable. Retrying while this tab is open.</p>';
+      }
+    });
+  };
   for (const button of document.querySelectorAll(".flow-trace")) button.onclick = () => { showTab("traces"); select(button.dataset.trace); };
 }
 
@@ -639,15 +709,17 @@ async function loadPipeline() {
 }
 
 /* ---------- tabs & filters ---------- */
-const TABS = { traces: null, tasks: loadTasks, flow: loadFlow, sessions: loadSessions, dag: loadDag, stats: loadStats, pipeline: loadPipeline };
+const TABS = { traces: null, tasks: loadTasks, flow: null, sessions: loadSessions, dag: loadDag, stats: loadStats, pipeline: loadPipeline };
 function showTab(name) {
+  if (name === "flow") startFlowRefresh();
+  else stopFlowRefresh();
   for (const tab of Object.keys(TABS)) {
     $("#tab-" + tab).classList.toggle("active", tab === name);
     if (tab !== "traces") $("#" + tab).style.display = tab === name ? "block" : "none";
   }
   $("#list").style.display = name === "traces" ? "flex" : "none";
   $("#detail").style.display = name === "traces" ? "block" : "none";
-  if (TABS[name]) TABS[name]();
+  if (name !== "flow" && TABS[name]) TABS[name]();
 }
 for (const tab of Object.keys(TABS)) $("#tab-" + tab).onclick = () => showTab(tab);
 $("#q").oninput = renderList; $("#fstatus").onchange = renderList;
