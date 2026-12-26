@@ -120,6 +120,7 @@ public final class TraceEmitter {
             List<Map<String, Object>> toolCalls = new ArrayList<>();
             for (io.gavio.types.ToolCall call : response.toolCalls()) {
                 Map<String, Object> toolCall = new LinkedHashMap<>();
+                toolCall.put("toolCallId", call.id());
                 toolCall.put("name", call.name());
                 toolCall.put("argumentsHash", call.argumentsHash());
                 toolCalls.add(toolCall);

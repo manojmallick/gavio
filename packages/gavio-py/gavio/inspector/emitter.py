@@ -84,7 +84,11 @@ class TraceEmitter:
         data["retryCount"] = ctx.retry_count
         if response.tool_calls:
             data["toolCalls"] = [
-                {"name": call.name, "argumentsHash": call.arguments_hash()}
+                {
+                    "toolCallId": call.id,
+                    "name": call.name,
+                    "argumentsHash": call.arguments_hash(),
+                }
                 for call in response.tool_calls
             ]
         self._emit("trace.end", data)

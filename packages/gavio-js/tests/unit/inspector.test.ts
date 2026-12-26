@@ -17,8 +17,8 @@ import { auditInterceptor, stdoutSink } from '../../src/interceptors/audit/index
 import { piiGuard } from '../../src/interceptors/pii/index.js'
 import { mockProvider } from '../../src/providers/mock.js'
 import { BaseProviderAdapter } from '../../src/providers/base.js'
+import { GavioResponse } from '../../src/response.js'
 import type { GavioRequest } from '../../src/request.js'
-import type { GavioResponse } from '../../src/response.js'
 import type { InspectorEvent, InspectorMode } from '../../src/inspector/index.js'
 
 interface VectorEvent {
@@ -59,6 +59,24 @@ class FailingProvider extends BaseProviderAdapter {
   }
   async healthCheck(): Promise<boolean> {
     return false
+  }
+}
+
+class ToolCallingProvider extends BaseProviderAdapter {
+  get providerName(): string {
+    return 'mock'
+  }
+  async complete(request: GavioRequest): Promise<GavioResponse> {
+    return new GavioResponse({
+      traceId: request.traceId,
+      content: '',
+      model: request.model,
+      provider: this.providerName,
+      toolCalls: [{ id: 'call_demo_1', name: 'lookup_order', arguments: { orderId: 'ORDER-47' } }],
+    })
+  }
+  async healthCheck(): Promise<boolean> {
+    return true
   }
 }
 
@@ -163,6 +181,8 @@ describe('inspector HTTP server', () => {
     expect(uiHtml).toContain('Provider call diagnostics')
     expect(uiHtml).toContain('attempt / ID')
     expect(uiHtml).toContain('rate per unit')
+    expect(uiHtml).toContain('Tool requests')
+    expect(uiHtml).toContain('Your application executes tools')
 
     const pipeline = (await (await fetch(`${base}/api/pipeline`)).json()) as Record<string, unknown>
     expect(pipeline['provider']).toBe('mock')
@@ -185,6 +205,24 @@ describe('inspector HTTP server', () => {
     expect(providerCall?.data).toMatchObject({ attempt: 1, attemptId: `${response.traceId}:1` })
     expect(providerCall?.data['modelVersion']).toBe(response.modelVersion)
     expect(providerCall?.data['durationUs']).toEqual(expect.any(Number))
+  })
+
+  it('records model-requested tools with call IDs and argument hashes only', async () => {
+    const gw = new Gateway({
+      model: 'mock',
+      inspect: { mode: 'metadata', port: 0 },
+    }).withAdapter(new ToolCallingProvider())
+    gateways.push(gw)
+    const response = await gw.complete({ messages: [{ role: 'user', content: 'look up order' }] })
+    const record = gw.inspector!.buffer.get(response.traceId)
+    const end = record?.events.find((event) => event.type === 'trace.end')
+    const toolCalls = (end?.data as Record<string, unknown> | undefined)?.['toolCalls'] as
+      Array<Record<string, unknown>> | undefined
+
+    expect(toolCalls).toHaveLength(1)
+    expect(toolCalls?.[0]).toMatchObject({ toolCallId: 'call_demo_1', name: 'lookup_order' })
+    expect(toolCalls?.[0]?.['argumentsHash']).toMatch(/^[a-f0-9]{64}$/)
+    expect(JSON.stringify(end?.data)).not.toContain('ORDER-47')
   })
 
   it('requires the bearer token when authToken is set', async () => {
