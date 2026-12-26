@@ -78,6 +78,10 @@ Retry records are content-free and include the failed attempt, error type, optio
 HTTP status and provider request ID, whether a retry followed, and the selected
 delay. `retryCount` counts only retries that actually ran.
 
+Request-ID capture currently covers built-in JSON HTTP requests. Built-in HTTP
+provider adapters do not currently implement streaming. The available streaming
+implementations use mock providers and make no provider HTTP request.
+
 ## Capture modes
 
 | Mode | Intended for | Content captured |

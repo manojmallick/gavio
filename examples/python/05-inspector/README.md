@@ -19,6 +19,8 @@ Then open **http://127.0.0.1:7411** while the script waits:
 - open a trace — **Provider calls** shows each attempt's model version, attempt
   ID, duration, input/output/total tokens, and usage basis. MockProvider labels
   its token counts `estimated-from-text`, so its cost is a diagnostic estimate.
+  A provider request ID and HTTP status appear when a real HTTP provider returns
+  a recognized response header. MockProvider has neither.
 - when a provider requests tools, **Tool requests** shows the call ID, name,
   and argument hash. Raw arguments and application-side execution details are
   not part of this trace.

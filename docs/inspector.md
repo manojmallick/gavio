@@ -60,9 +60,10 @@ Or without a code change: `GAVIO_INSPECT=1` (plus `GAVIO_INSPECT_PORT` /
 
 The server binds `127.0.0.1` by default; non-loopback binds require an
 `auth_token` (Bearer). The JSON API (`/api/health`, `/api/pipeline`,
-`/api/traces`, `/api/traces/{id}`, `/api/stream`) is identical in all three
-SDKs — contract in [`spec/InspectorEvent.schema.json`](../spec/InspectorEvent.schema.json),
-parity enforced by [`test-vectors/inspector/`](../test-vectors/inspector/).
+`/api/traces`, `/api/traces/{id}`, `/api/operations`, `/api/stream`) is
+identical in all three SDKs — contract in
+[`spec/InspectorEvent.schema.json`](../spec/InspectorEvent.schema.json), parity
+enforced by [`test-vectors/inspector/`](../test-vectors/inspector/).
 
 Provider request IDs are opaque header values captured from common provider headers
 such as `x-request-id` and `request-id`. They are capped at 512 characters and
@@ -71,6 +72,11 @@ HTTP status, provider request ID, attempt number, retry decision, and delay. The
 never include request or response content. `retryCount` continues to mean actual
 retries, while `retryCauses` also records a retryable failure that exhausts the
 configured attempts.
+
+Provider request IDs are currently collected for built-in JSON HTTP requests.
+The built-in HTTP provider adapters do not currently implement streaming. The
+available `stream()` implementations use mock providers and make no provider
+HTTP request, so there is no streaming HTTP response header to report.
 
 Open a trace and inspect **Provider calls** to debug individual LLM attempts.
 The table shows whether usage is provider-reported, estimated from text, or
