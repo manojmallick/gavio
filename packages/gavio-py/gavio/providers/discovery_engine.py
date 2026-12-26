@@ -161,6 +161,8 @@ def from_provider_response(payload: dict[str, Any], prompt_text: str = "") -> Pr
             prompt_tokens=estimate_tokens(prompt_text),
             completion_tokens=estimate_tokens(content),
         ),
+        provider_request_id=payload.get("__gavioProviderRequestId"),
+        provider_status_code=payload.get("__gavioProviderStatusCode"),
     )
 
 

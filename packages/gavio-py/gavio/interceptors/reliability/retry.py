@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from typing import Any
 
 from ...context import InterceptorContext
 from ...exceptions import (
@@ -67,15 +68,20 @@ class RetryInterceptor(ExecutorPolicy):
             except self.retry_on as error:
                 last_error = error
                 if attempt >= self.max_attempts:
+                    ctx.record_retry_cause(_retry_details(error, attempt, retrying=False))
                     break
-                ctx.retry_count += 1
                 delay = self._delay_seconds(attempt)
+                delay_ms = round(delay * 1000)
+                ctx.retry_count += 1
+                ctx.record_retry_cause(
+                    _retry_details(error, attempt, retrying=True, delay_ms=delay_ms)
+                )
                 logger.warning(
                     "retry: attempt %d/%d failed (%s); backing off %.0fms",
                     attempt,
                     self.max_attempts,
                     type(error).__name__,
-                    delay * 1000,
+                    delay_ms,
                 )
                 await asyncio.sleep(delay)
         assert last_error is not None
@@ -90,3 +96,26 @@ class RetryInterceptor(ExecutorPolicy):
             frac = int.from_bytes(os.urandom(2), "big") / 0xFFFF
             capped_ms *= frac
         return capped_ms / 1000.0
+
+
+def _retry_details(
+    error: Exception,
+    attempt: int,
+    *,
+    retrying: bool,
+    delay_ms: int | None = None,
+) -> dict[str, Any]:
+    details: dict[str, Any] = {
+        "attempt": attempt,
+        "errorType": type(error).__name__,
+        "retrying": retrying,
+    }
+    status_code = getattr(error, "status_code", None)
+    request_id = getattr(error, "provider_request_id", None)
+    if isinstance(status_code, int) and 100 <= status_code <= 599:
+        details["statusCode"] = status_code
+    if isinstance(request_id, str) and request_id:
+        details["providerRequestId"] = request_id.strip()[:512]
+    if delay_ms is not None:
+        details["delayMs"] = delay_ms
+    return details

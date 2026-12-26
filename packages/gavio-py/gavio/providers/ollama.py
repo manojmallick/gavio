@@ -76,6 +76,8 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
             completion_tokens=payload.get("eval_count", 0),
         ),
         model_version=payload.get("model"),
+        provider_request_id=payload.get("__gavioProviderRequestId"),
+        provider_status_code=payload.get("__gavioProviderStatusCode"),
     )
 
 

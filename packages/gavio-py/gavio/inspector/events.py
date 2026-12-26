@@ -223,6 +223,8 @@ def provider_call_end_data(
     attempt_id: str | None = None,
     cost_assessment: dict[str, Any] | None = None,
     usage_basis: str | None = None,
+    provider_request_id: str | None = None,
+    provider_status_code: int | None = None,
 ) -> dict[str, Any]:
     data: dict[str, Any] = {"durationUs": duration_us, "status": status}
     if attempt is not None:
@@ -245,6 +247,10 @@ def provider_call_end_data(
         data["gavioCostAssessment"] = dict(cost_assessment)
     if usage_basis is not None:
         data["usageBasis"] = usage_basis
+    if provider_request_id:
+        data["providerRequestId"] = provider_request_id
+    if provider_status_code is not None:
+        data["providerStatusCode"] = provider_status_code
     return data
 
 

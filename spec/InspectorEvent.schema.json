@@ -137,6 +137,8 @@
         "attempt": { "type": "integer", "minimum": 1 },
         "attemptId": { "type": "string", "minLength": 1 },
         "errorType": { "type": "string" },
+        "providerRequestId": { "type": "string", "maxLength": 512, "description": "Opaque request identifier returned by the provider, if available." },
+        "providerStatusCode": { "type": "integer", "minimum": 100, "maximum": 599 },
         "modelVersion": { "type": "string" },
         "usageBasis": { "type": "string", "enum": ["provider-reported", "estimated-from-text"] },
         "costUsd": { "type": "number", "minimum": 0 },
@@ -158,6 +160,23 @@
         "status": { "type": "string", "enum": ["ok", "error", "blocked"] },
         "rootRunId": { "type": "string", "minLength": 1 },
         "retryCount": { "type": "integer", "minimum": 0 },
+        "retryCauses": {
+          "type": "array",
+          "description": "Content-free provider failures considered by retry policy, including final exhausted attempts.",
+          "items": {
+            "type": "object",
+            "required": ["attempt", "errorType", "retrying"],
+            "properties": {
+              "attempt": { "type": "integer", "minimum": 1 },
+              "errorType": { "type": "string" },
+              "statusCode": { "type": "integer", "minimum": 100, "maximum": 599 },
+              "providerRequestId": { "type": "string", "maxLength": 512 },
+              "retrying": { "type": "boolean" },
+              "delayMs": { "type": "number", "minimum": 0 }
+            },
+            "additionalProperties": false
+          }
+        },
         "toolCalls": {
           "type": "array",
           "description": "Metadata-only requested tool names and argument digests; never tool arguments.",

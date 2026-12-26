@@ -275,7 +275,7 @@ function renderProviderDiagnostics(tr) {
   const amountText = (value, currency) => value == null ? "unavailable" : `${esc(currency || "USD")} ${esc(value)}`;
 
   let html = `<h2>Provider call diagnostics</h2>
-    <table class="grid"><tr><th>attempt / ID</th><th>status</th><th>model version</th><th>duration</th><th>usage basis</th><th>input tokens</th><th>output tokens</th><th>total tokens</th><th>runtime cost</th></tr>`;
+    <table class="grid"><tr><th>attempt / ID</th><th>status</th><th>model version</th><th>provider request ID</th><th>duration</th><th>usage basis</th><th>input tokens</th><th>output tokens</th><th>total tokens</th><th>runtime cost</th></tr>`;
   for (const row of rows) {
     const d = row.end || {}, usage = d.usage || {}, assessment = d.gavioCostAssessment || {};
     const prompt = usage.promptTokens, completion = usage.completionTokens;
@@ -284,6 +284,7 @@ function renderProviderDiagnostics(tr) {
     const status = d.status || "in flight";
     html += `<tr><td>${esc(d.attempt ?? row.start.attempt ?? "—")}<div class="muted">${esc(d.attemptId || row.start.attemptId || "—")}</div></td><td>${esc(status)}</td>
       <td>${esc(d.modelVersion || "unavailable")}</td>
+      <td>${esc(d.providerRequestId || "unavailable")}${d.providerStatusCode != null ? `<div class="muted">HTTP ${esc(d.providerStatusCode)}</div>` : ""}</td>
       <td>${d.durationUs == null ? "—" : esc(d.durationUs) + "µs"}</td>
       <td>${esc(d.usageBasis || "unavailable")}</td>
       <td>${esc(tokenCount(prompt))}</td><td>${esc(tokenCount(completion))}</td><td>${esc(tokenCount(total))}</td>
@@ -295,7 +296,7 @@ function renderProviderDiagnostics(tr) {
       ? `${amountText(assessment.estimatedAmount, assessment.currency)} (estimated)`
       : amountText(assessment.amountUsd ?? assessment.amount, assessment.currency);
     const components = Array.isArray(assessment.rateComponents) ? assessment.rateComponents : [];
-    html += `<tr><td colspan="9"><div class="chip">
+    html += `<tr><td colspan="10"><div class="chip">
       <b>Pricing assessment · ${esc(assessmentStatus)}</b>
       <dl class="kv" style="margin-top:8px">
         <dt>assessment amount</dt><dd>${assessmentAmount}</dd>
@@ -313,6 +314,18 @@ function renderProviderDiagnostics(tr) {
       html += `<p class="muted" style="margin-top:8px">No rate components were recorded.</p>`;
     }
     html += `</div></td></tr>`;
+  }
+  return html + `</table>`;
+}
+function renderRetryCauses(end) {
+  const causes = Array.isArray(end?.data?.retryCauses) ? end.data.retryCauses : [];
+  let html = `<h2>Retry diagnostics</h2>`;
+  if (!causes.length) return html + `<p class="muted">No provider retry decisions were recorded.</p>`;
+  html += `<table class="grid"><tr><th>failed attempt</th><th>error</th><th>HTTP status</th><th>provider request ID</th><th>decision</th><th>wait</th></tr>`;
+  for (const cause of causes) {
+    html += `<tr><td>${esc(cause.attempt ?? "—")}</td><td>${esc(cause.errorType || "unavailable")}</td>
+      <td>${esc(cause.statusCode ?? "—")}</td><td>${esc(cause.providerRequestId || "unavailable")}</td>
+      <td>${cause.retrying ? "retrying" : "stopped"}</td><td>${cause.delayMs == null ? "—" : esc(cause.delayMs) + "ms"}</td></tr>`;
   }
   return html + `</table>`;
 }
@@ -347,6 +360,7 @@ function renderDetail() {
     ${(s.piiEntityTypes || []).length ? `<dt>pii</dt><dd>${esc(s.piiEntityTypes.join(", "))}</dd>` : ""}
   </dl>`;
   html += renderProviderDiagnostics(tr);
+  html += renderRetryCauses(end);
   html += renderToolRequests(end);
   if (err) html += `<h2>Error</h2><pre>${esc(err.data.errorType)} (${esc(err.data.origin)}${err.data.interceptorName ? " · " + esc(err.data.interceptorName) : ""})\n${esc(err.data.message)}</pre>`;
   html += `<h2>Waterfall</h2><div id="wf">` + spans.map((sp, i) => {

@@ -1,6 +1,7 @@
 package io.gavio.interceptors.reliability;
 
 import io.gavio.GavioException.ProviderUnavailableException;
+import io.gavio.GavioException.ProviderException;
 import io.gavio.GavioException.RateLimitException;
 import io.gavio.GavioException.ServerException;
 import io.gavio.GavioException.TimeoutException;
@@ -65,10 +66,12 @@ public final class RetryInterceptor implements ExecutorPolicy {
                 }
                 lastError = error;
                 if (attempt >= maxAttempts) {
+                    ctx.recordRetryCause(retryCause(attempt, error, false, null));
                     break;
                 }
                 ctx.incrementRetryCount();
                 long delayMs = delayMillis(attempt);
+                ctx.recordRetryCause(retryCause(attempt, error, true, delayMs));
                 LOG.warning(String.format(
                         "retry: attempt %d/%d failed (%s); backing off %dms",
                         attempt, maxAttempts, error.getClass().getSimpleName(), delayMs));
@@ -76,6 +79,22 @@ public final class RetryInterceptor implements ExecutorPolicy {
             }
         }
         throw asRuntime(lastError);
+    }
+
+    private static java.util.Map<String, Object> retryCause(
+            int attempt, Throwable error, boolean retrying, Long delayMs) {
+        java.util.Map<String, Object> cause = new java.util.LinkedHashMap<>();
+        cause.put("attempt", attempt);
+        cause.put("errorType", error.getClass().getSimpleName());
+        cause.put("retrying", retrying);
+        if (error instanceof ProviderException providerError) {
+            if (providerError.statusCode() != null) cause.put("statusCode", providerError.statusCode());
+            if (providerError.providerRequestId() != null) {
+                cause.put("providerRequestId", providerError.providerRequestId());
+            }
+        }
+        if (delayMs != null) cause.put("delayMs", delayMs);
+        return cause;
     }
 
     private boolean shouldRetry(Throwable error) {

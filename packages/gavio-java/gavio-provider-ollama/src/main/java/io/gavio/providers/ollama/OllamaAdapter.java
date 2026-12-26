@@ -97,13 +97,16 @@ public final class OllamaAdapter extends AbstractProviderAdapter {
         Object content = message.get("content");
         Object done = payload.get("done_reason");
         Object model = payload.get("model");
+        String requestId = payload.get("__gavioProviderRequestId") instanceof String value ? value : null;
+        Integer statusCode = payload.get("__gavioProviderStatusCode") instanceof Number value
+                ? value.intValue() : null;
         return new ProviderCompletion(
                 content == null ? "" : content.toString(),
                 toolCalls,
                 ToolCalling.normaliseFinishReason(
                         done == null ? null : done.toString(), FINISH_REASONS, toolCalls),
                 new TokenUsage(asInt(payload.get("prompt_eval_count")), asInt(payload.get("eval_count"))),
-                model == null ? null : model.toString());
+                model == null ? null : model.toString(), requestId, statusCode);
     }
 
     @Override

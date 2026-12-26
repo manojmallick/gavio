@@ -30,12 +30,36 @@ public class GavioException extends RuntimeException {
 
     /** Base class for provider-adapter failures. */
     public static class ProviderException extends GavioException {
+        private final Integer statusCode;
+        private final String providerRequestId;
+
         public ProviderException(String message) {
-            super(message);
+            this(message, null, null);
         }
 
         public ProviderException(String message, Throwable cause) {
+            this(message, cause, null, null);
+        }
+
+        public ProviderException(String message, Integer statusCode, String providerRequestId) {
+            this(message, null, statusCode, providerRequestId);
+        }
+
+        public ProviderException(
+                String message, Throwable cause, Integer statusCode, String providerRequestId) {
             super(message, cause);
+            this.statusCode = statusCode != null && statusCode >= 100 && statusCode <= 599 ? statusCode : null;
+            this.providerRequestId = providerRequestId == null || providerRequestId.isBlank()
+                    ? null
+                    : providerRequestId.trim().substring(0, Math.min(512, providerRequestId.trim().length()));
+        }
+
+        public Integer statusCode() {
+            return statusCode;
+        }
+
+        public String providerRequestId() {
+            return providerRequestId;
         }
     }
 
@@ -47,6 +71,10 @@ public class GavioException extends RuntimeException {
 
         public ProviderUnavailableException(String message, Throwable cause) {
             super(message, cause);
+        }
+
+        public ProviderUnavailableException(String message, Integer statusCode, String providerRequestId) {
+            super(message, statusCode, providerRequestId);
         }
     }
 
@@ -66,12 +94,20 @@ public class GavioException extends RuntimeException {
         public RateLimitException(String message) {
             super(message);
         }
+
+        public RateLimitException(String message, Integer statusCode, String providerRequestId) {
+            super(message, statusCode, providerRequestId);
+        }
     }
 
     /** The provider returned a 5xx server error. */
     public static class ServerException extends ProviderException {
         public ServerException(String message) {
             super(message);
+        }
+
+        public ServerException(String message, Integer statusCode, String providerRequestId) {
+            super(message, statusCode, providerRequestId);
         }
     }
 

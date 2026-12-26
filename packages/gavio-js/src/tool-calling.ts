@@ -216,6 +216,8 @@ export interface ProviderCompletionInit {
   usage?: TokenUsage
   usageBreakdown?: UsageBreakdown
   modelVersion?: string | null
+  providerRequestId?: string | null
+  providerStatusCode?: number | null
 }
 
 /** A provider response parsed into normalised parts (`fromProviderResponse`). */
@@ -226,6 +228,8 @@ export class ProviderCompletion {
   readonly usage: TokenUsage
   readonly usageBreakdown: UsageBreakdown | null
   readonly modelVersion: string | null
+  readonly providerRequestId: string | null
+  readonly providerStatusCode: number | null
 
   constructor(init: ProviderCompletionInit = {}) {
     this.content = init.content ?? ''
@@ -234,6 +238,8 @@ export class ProviderCompletion {
     this.usage = init.usage ?? new TokenUsage()
     this.usageBreakdown = init.usageBreakdown ?? null
     this.modelVersion = init.modelVersion ?? null
+    this.providerRequestId = init.providerRequestId ?? null
+    this.providerStatusCode = init.providerStatusCode ?? null
   }
 
   /** The spec (camelCase) shape used by the shared test vectors. */

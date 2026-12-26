@@ -93,6 +93,8 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
     )
     response.toolCalls = [...completion.toolCalls]
     response.finishReason = completion.finishReason
+    if (completion.providerRequestId) response.metadata['providerRequestId'] = completion.providerRequestId
+    if (completion.providerStatusCode !== null) response.metadata['providerStatusCode'] = completion.providerStatusCode
     return response
   }
 

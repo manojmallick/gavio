@@ -6,6 +6,8 @@ whole family with a single ``except``.
 
 from __future__ import annotations
 
+from typing import Any
+
 
 class GavioError(Exception):
     """Base class for every error raised by Gavio."""
@@ -17,6 +19,23 @@ class ConfigurationError(GavioError):
 
 class ProviderError(GavioError):
     """Base class for provider-adapter failures."""
+
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        status_code: int | None = None,
+        provider_request_id: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = (
+            status_code if isinstance(status_code, int) and 100 <= status_code <= 599 else None
+        )
+        self.provider_request_id = (
+            provider_request_id.strip()[:512]
+            if isinstance(provider_request_id, str) and provider_request_id.strip()
+            else None
+        )
 
 
 class MalformedToolCallError(ProviderError):
@@ -93,9 +112,9 @@ class LoopGuardError(GavioError):
     wire dict, for callers that want to react (log, alert, ask a human).
     """
 
-    def __init__(self, message: str, decision: dict | None = None) -> None:
+    def __init__(self, message: str, decision: dict[str, Any] | None = None) -> None:
         super().__init__(message)
-        self.decision: dict = dict(decision or {})
+        self.decision: dict[str, Any] = dict(decision or {})
 
 
 class RateLimitExceededError(GavioError):

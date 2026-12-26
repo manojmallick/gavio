@@ -14,8 +14,25 @@ export class GavioError extends Error {
 /** Raised when the gateway is misconfigured (e.g. no provider set). */
 export class ConfigurationError extends GavioError {}
 
+/** Metadata attached to provider failures when the HTTP response includes it. */
+export interface ProviderErrorDetails {
+  statusCode?: number
+  providerRequestId?: string
+}
+
 /** Base class for provider-adapter failures. */
-export class ProviderError extends GavioError {}
+export class ProviderError extends GavioError {
+  readonly statusCode: number | null
+  readonly providerRequestId: string | null
+
+  constructor(message?: string, details: ProviderErrorDetails = {}) {
+    super(message)
+    this.statusCode = Number.isInteger(details.statusCode) && details.statusCode! >= 100 && details.statusCode! <= 599
+      ? details.statusCode!
+      : null
+    this.providerRequestId = details.providerRequestId?.trim().slice(0, 512) || null
+  }
+}
 
 /**
  * The provider returned a tool call whose arguments are not a JSON object.

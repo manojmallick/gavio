@@ -35,6 +35,7 @@ public final class InterceptorContext {
     private final Map<String, Object> policy = new LinkedHashMap<>();
 
     private final List<String> interceptorsFired = new ArrayList<>();
+    private final List<Map<String, Object>> retryCauses = new ArrayList<>();
     private final List<String> piiEntityTypes = new ArrayList<>();
     private final Map<String, Integer> piiEntityCounts = new HashMap<>();
     private boolean cacheHit;
@@ -94,6 +95,17 @@ public final class InterceptorContext {
 
     public void incrementRetryCount() {
         retryCount++;
+    }
+
+    public List<Map<String, Object>> retryCauses() {
+        return retryCauses.stream().map(Map::copyOf).toList();
+    }
+
+    /** Keep a bounded, content-free record of retry decisions for Inspector. */
+    public void recordRetryCause(Map<String, Object> cause) {
+        if (retryCauses.size() < 100) {
+            retryCauses.add(new LinkedHashMap<>(cause));
+        }
     }
 
     public String traceId() {

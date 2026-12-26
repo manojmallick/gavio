@@ -64,12 +64,19 @@ Open **http://127.0.0.1:7411** and send a request through the gateway. You get:
 
 - a **live trace list** (SSE) with status, latency, cost, PII and cache badges,
 - a **waterfall** per trace — every interceptor span with its duration, plus the provider call,
-- **Provider calls** with per-attempt usage basis, token counts, model version, attempt ID, duration, and pricing assessment,
+- **Provider calls** with per-attempt usage basis, token counts, model version, provider request ID when available, attempt ID, duration, and pricing assessment,
+- **Retry diagnostics** with failure type, HTTP status, provider request ID, retry decision, and chosen backoff,
 - **Tool requests** with model-returned tool-call IDs, names, and argument hashes; raw arguments are omitted,
 - an **Agent Flow** timeline combining model calls, model-requested tools, and app-side operations recorded by the application,
 - the **redaction diff** — original vs redacted text, side by side, per PII match,
 - **decision records** — what the cache, cost router, or your own interceptor decided,
 - a **pipeline view** with ordering lints (e.g. *"audit registered before pii_guard — audit will hash unredacted prompts"*).
+
+Provider request IDs are read from common response headers such as `x-request-id`
+and `request-id`, capped at 512 characters, and attached to the matching attempt.
+Retry records are content-free and include the failed attempt, error type, optional
+HTTP status and provider request ID, whether a retry followed, and the selected
+delay. `retryCount` counts only retries that actually ran.
 
 ## Capture modes
 

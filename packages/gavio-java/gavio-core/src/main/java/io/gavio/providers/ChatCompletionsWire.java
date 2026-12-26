@@ -88,13 +88,16 @@ public final class ChatCompletionsWire {
         Map<String, Object> usage = payload.get("usage") instanceof Map<?, ?> u
                 ? (Map<String, Object>) u : Map.of();
         Object model = payload.get("model");
+        String requestId = payload.get("__gavioProviderRequestId") instanceof String value ? value : null;
+        Integer statusCode = payload.get("__gavioProviderStatusCode") instanceof Number value
+                ? value.intValue() : null;
         return new ProviderCompletion(
                 content == null ? "" : content.toString(),
                 toolCalls,
                 ToolCalling.normaliseFinishReason(
                         finish == null ? null : finish.toString(), FINISH_REASONS, toolCalls),
                 new TokenUsage(asInt(usage.get("prompt_tokens")), asInt(usage.get("completion_tokens"))),
-                model == null ? null : model.toString());
+                model == null ? null : model.toString(), requestId, statusCode);
     }
 
     /** Return an inclusive input/cache breakdown when cached prompt tokens are reported. */

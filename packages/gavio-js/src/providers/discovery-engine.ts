@@ -179,6 +179,8 @@ export function fromProviderResponse(payload: Wire, promptText = ''): ProviderCo
     toolCalls: [],
     finishReason: FinishReason.STOP,
     usage: new TokenUsage(estimateTokens(promptText), estimateTokens(content)),
+    providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
+    providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
   })
 }
 

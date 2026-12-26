@@ -36,15 +36,32 @@ export async function postJson(
   }
 
   if (!resp.ok) {
+    const providerRequestId = responseRequestId(resp.headers)
     const body = (await resp.text().catch(() => '')).slice(0, 200)
     if (resp.status === 429) {
-      throw new RateLimitError(`429 from provider: ${body}`)
+      throw new RateLimitError(`429 from provider: ${body}`, { statusCode: resp.status, providerRequestId })
     }
     if (resp.status >= 500) {
-      throw new ServerError(`${resp.status} from provider: ${body}`)
+      throw new ServerError(`${resp.status} from provider: ${body}`, { statusCode: resp.status, providerRequestId })
     }
-    throw new ProviderUnavailableError(`${resp.status} from provider: ${body}`)
+    throw new ProviderUnavailableError(`${resp.status} from provider: ${body}`, {
+      statusCode: resp.status,
+      providerRequestId,
+    })
   }
 
-  return (await resp.json()) as Record<string, unknown>
+  const data = (await resp.json()) as Record<string, unknown>
+  const providerRequestId = responseRequestId(resp.headers)
+  if (providerRequestId) data['__gavioProviderRequestId'] = providerRequestId
+  data['__gavioProviderStatusCode'] = resp.status
+  return data
+}
+
+/** Normalize common provider request-ID headers without retaining other headers. */
+function responseRequestId(headers: Headers): string | undefined {
+  for (const name of ['x-request-id', 'request-id', 'anthropic-request-id', 'x-goog-request-id', 'x-ms-request-id']) {
+    const value = headers.get(name)?.trim()
+    if (value) return value.slice(0, 512)
+  }
+  return undefined
 }

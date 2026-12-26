@@ -196,6 +196,8 @@ export interface ProviderCallEndMeta {
   durationUs: number
   status: 'ok' | 'error'
   errorType?: string
+  providerRequestId?: string
+  providerStatusCode?: number
   modelVersion?: string
   usage?: { promptTokens: number; completionTokens: number; totalTokens: number }
   costUsd?: number
@@ -208,6 +210,8 @@ export function providerCallEndData(meta: ProviderCallEndMeta): Record<string, u
   if (meta.attempt !== undefined) data['attempt'] = meta.attempt
   if (meta.attemptId !== undefined) data['attemptId'] = meta.attemptId
   if (meta.errorType !== undefined) data['errorType'] = meta.errorType
+  if (meta.providerRequestId !== undefined) data['providerRequestId'] = meta.providerRequestId
+  if (meta.providerStatusCode !== undefined) data['providerStatusCode'] = meta.providerStatusCode
   if (meta.modelVersion !== undefined && meta.modelVersion !== '') {
     data['modelVersion'] = meta.modelVersion
   }

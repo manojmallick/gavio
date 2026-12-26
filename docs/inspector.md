@@ -38,7 +38,8 @@ Or without a code change: `GAVIO_INSPECT=1` (plus `GAVIO_INSPECT_PORT` /
 
 - Live trace list (SSE) with status, latency, cost, PII and cache badges
 - A waterfall per trace — every interceptor span with duration + the provider call
-- Provider-call diagnostics per attempt, including usage basis and input/output/total tokens, model version, attempt ID, provider duration, and structured cost assessment with rate-card components when available
+- Provider-call diagnostics per attempt, including the provider request ID when its response supplies one, usage basis and input/output/total tokens, model version, attempt ID, provider duration, and structured cost assessment with rate-card components when available
+- Retry diagnostics with the failed attempt, error type, HTTP status, provider request ID, retry decision, and chosen backoff
 - Tool requests returned by the model, with the tool-call ID, tool name, and a hash of the arguments
 - Agent Flow — app-side tool, memory, and approval spans joined with model calls by root run
 - PII redaction diffs (original vs redacted, side by side)
@@ -62,6 +63,14 @@ The server binds `127.0.0.1` by default; non-loopback binds require an
 `/api/traces`, `/api/traces/{id}`, `/api/stream`) is identical in all three
 SDKs — contract in [`spec/InspectorEvent.schema.json`](../spec/InspectorEvent.schema.json),
 parity enforced by [`test-vectors/inspector/`](../test-vectors/inspector/).
+
+Provider request IDs are opaque header values captured from common provider headers
+such as `x-request-id` and `request-id`. They are capped at 512 characters and
+attached to the matching provider attempt. Retry details contain only error type,
+HTTP status, provider request ID, attempt number, retry decision, and delay. They
+never include request or response content. `retryCount` continues to mean actual
+retries, while `retryCauses` also records a retryable failure that exhausts the
+configured attempts.
 
 Open a trace and inspect **Provider calls** to debug individual LLM attempts.
 The table shows whether usage is provider-reported, estimated from text, or

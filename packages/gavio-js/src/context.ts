@@ -43,6 +43,16 @@ export interface InterceptorContextInit {
   policy?: Record<string, unknown>
 }
 
+/** Metadata-only details for a provider failure considered by retry policy. */
+export interface RetryCause {
+  attempt: number
+  errorType: string
+  statusCode?: number
+  providerRequestId?: string
+  retrying: boolean
+  delayMs?: number
+}
+
 /**
  * Mutable scratch space shared by all interceptors within one request. One
  * instance per request — never shared across requests. Interceptors stash
@@ -66,6 +76,7 @@ export class InterceptorContext {
   policy: Record<string, unknown>
 
   interceptorsFired: string[] = []
+  retryCauses: RetryCause[] = []
   piiEntityTypes: string[] = []
   piiEntityCounts: Record<string, number> = {}
   cacheHit = false
@@ -152,6 +163,11 @@ export class InterceptorContext {
     if (!this.interceptorsFired.includes(name)) {
       this.interceptorsFired.push(name)
     }
+  }
+
+  /** Keep a bounded, content-free record of retry decisions for Inspector. */
+  recordRetryCause(cause: RetryCause): void {
+    if (this.retryCauses.length < 100) this.retryCauses.push(cause)
   }
 
   recordPii(entityTypes: string[]): void {

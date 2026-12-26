@@ -124,6 +124,10 @@ class ProviderAdapter(ABC):
         )
         response.tool_calls = list(completion.tool_calls)
         response.finish_reason = completion.finish_reason
+        if completion.provider_request_id:
+            response.metadata["providerRequestId"] = completion.provider_request_id
+        if completion.provider_status_code is not None:
+            response.metadata["providerStatusCode"] = completion.provider_status_code
         return response
 
     def _build_response(
