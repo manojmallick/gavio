@@ -51,6 +51,7 @@ interceptors, with **identical behaviour across three languages** — enforced b
 - **OTel bridge** — runtime events map to OpenTelemetry-style spans for production APM pipelines.
 - **Inspector** — opt-in dev-time visualizer: live traces, per-interceptor waterfall, PII redaction diffs, and pipeline lints at `http://127.0.0.1:7411` (`inspect(true)` or `GAVIO_INSPECT=1`).
 - **Inspector agentic & production mode** — multi-agent call graphs and session views, trace replay & edit-resend (full mode only), RED stats, hash-chain verification, PII-sanitized export of any trace as a test case, and a read-only dashboard over a persisted audit store: `gavio inspect --store audit.jsonl`.
+- **Agent Flow** — join model calls with explicitly instrumented tool, memory, and approval work by root run; see safe status, duration, and counts in the Inspector.
 
 > **Status:** v4.0.0 is the current stable package line, published to PyPI,
 > npm, and Maven Central on 2026-12-25. Gavio has an API stability guarantee,
@@ -441,6 +442,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | Dev-time visualizer — live traces (SSE), waterfalls, PII diffs, pipeline lints, embedded UI | `F-DX-09/10` | 0.6.0 |
 | Agent call graphs + session views (`/api/dag`, `/api/sessions`) | `F-OBS-10` | 0.7.0 |
 | Root-run TaskRecords — per-task outcome, cost, tokens, call latency, tool counts, retries; `/api/tasks`, Tasks tab, and Python cost report | `F-AGT-01` | 3.3.0 |
+| Agent Flow — app-side tool, memory, and approval spans joined with model calls by root run; `/api/operations`, Flow tab, content-free `AgentOperation` records | `F-DX-10` | Unreleased |
 | Trace replay & edit-resend (full capture mode only) | `F-DX-11` | 0.7.0 |
 | Read-only production dashboard — RED stats, hash-chain verifier, `gavio inspect --store` | `F-DX-08` | 0.7.0 |
 | Export any trace as a PII-sanitized `GavioTestKit` test / test vector | `F-DX-12` | 0.7.0 |

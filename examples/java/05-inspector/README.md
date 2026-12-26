@@ -14,6 +14,8 @@ and usage basis. MockProvider labels its token counts `estimated-from-text`, so
 the associated cost assessment is a diagnostic estimate. When a provider
 requests tools, **Tool requests** shows the call ID, name, and argument hash.
 Raw arguments and application-side execution details are not part of this
-trace. No API key or external network access is required.
+trace. The **Flow** tab combines model calls with explicitly instrumented
+application-side memory/tool work; the demo records counts and IDs only, not
+operation content. No API key or external network access is required.
 
 See also: [Inspector guide](../../../docs/inspector.md)

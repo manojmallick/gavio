@@ -225,6 +225,69 @@ describe('inspector HTTP server', () => {
     expect(JSON.stringify(end?.data)).not.toContain('ORDER-47')
   })
 
+  it('records bounded app-side operations and serves them by root run', async () => {
+    const { gw, base } = await serve()
+    const rootRunId = 'run-operation-http-test'
+    const span = gw.inspector!.startOperation({
+      rootRunId,
+      kind: 'memory',
+      name: 'context.lookup',
+      store: 'test-memory',
+    })
+    expect(gw.inspector!.operations.get(rootRunId)[0]?.status).toBe('running')
+    const runningResponse = await fetch(`${base}/api/operations?rootRunId=${rootRunId}`)
+    const runningBody = (await runningResponse.json()) as {
+      operations: Array<Record<string, unknown>>
+    }
+    expect(runningBody.operations[0]?.['status']).toBe('running')
+    await gw.complete({
+      messages: [{ role: 'user', content: 'search' }],
+      metadata: { runId: rootRunId },
+    })
+    span.finish({ status: 'ok', resultCount: 2, queryTokens: 7, cacheHit: false })
+    const failedTool = gw.inspector!.startOperation({
+      rootRunId,
+      kind: 'tool',
+      name: 'search_sources',
+      toolCallId: 'call_demo_search',
+    })
+    failedTool.finish({ status: 'error', errorType: 'ProviderTimeout' })
+    const blockedApproval = gw.inspector!.startOperation({
+      rootRunId,
+      kind: 'approval',
+      name: 'confirm_purchase',
+    })
+    blockedApproval.finish({ status: 'blocked', errorType: 'ApprovalRequired' })
+
+    const roots = (await (await fetch(`${base}/api/operations`)).json()) as {
+      rootRunIds: string[]
+    }
+    expect(roots.rootRunIds).toContain(rootRunId)
+    const response = await fetch(`${base}/api/operations?rootRunId=${rootRunId}`)
+    const body = (await response.json()) as { operations: Array<Record<string, unknown>> }
+    expect(body.operations).toHaveLength(3)
+    expect(body.operations[0]).toMatchObject({
+      rootRunId,
+      kind: 'memory',
+      name: 'context.lookup',
+      status: 'ok',
+      resultCount: 2,
+      queryTokens: 7,
+      cacheHit: false,
+    })
+    expect(body.operations[0]?.['durationUs']).toEqual(expect.any(Number))
+    expect(body.operations[1]).toMatchObject({
+      kind: 'tool', toolCallId: 'call_demo_search', status: 'error', errorType: 'ProviderTimeout',
+    })
+    expect(body.operations[2]).toMatchObject({
+      kind: 'approval', status: 'blocked', errorType: 'ApprovalRequired',
+    })
+    expect(JSON.stringify(body)).not.toContain('raw result')
+    const ui = await (await fetch(`${base}/`)).text()
+    expect(ui).toContain('Agent flow')
+    expect(ui).toContain('/api/operations?rootRunId=')
+  })
+
   it('requires the bearer token when authToken is set', async () => {
     const { base } = await serve({ authToken: 'hunter2' })
     expect((await fetch(`${base}/api/health`)).status).toBe(401)

@@ -148,8 +148,35 @@ async def test_http_server_endpoints() -> None:
         .build()
     )
     try:
-        resp = await gw.complete(messages=[{"role": "user", "content": "hello server"}])
+        root_run_id = "run-http-inspector-test"
         base = f"http://127.0.0.1:{gw.inspector.server.port}"
+        operation = gw.inspector.start_operation(
+            root_run_id=root_run_id,
+            kind="memory",
+            name="context.lookup",
+            store="test-memory",
+        )
+        with urllib.request.urlopen(f"{base}/api/operations?rootRunId={root_run_id}") as r:
+            running_operations = json.loads(r.read())["operations"]
+        assert running_operations[0]["status"] == "running"
+        resp = await gw.complete(
+            messages=[{"role": "user", "content": "hello server"}],
+            metadata={"run_id": root_run_id},
+        )
+        operation.finish("ok", result_count=2, query_tokens=7, cache_hit=False)
+        tool_operation = gw.inspector.start_operation(
+            root_run_id=root_run_id,
+            kind="tool",
+            name="search_sources",
+            tool_call_id="call_demo_search",
+        )
+        tool_operation.finish("error", error_type="ProviderTimeout")
+        approval_operation = gw.inspector.start_operation(
+            root_run_id=root_run_id,
+            kind="approval",
+            name="confirm_purchase",
+        )
+        approval_operation.finish("blocked", error_type="ApprovalRequired")
 
         with urllib.request.urlopen(f"{base}/api/health") as r:
             assert r.headers["X-Gavio-Inspector-Mode"] == "full"
@@ -170,6 +197,24 @@ async def test_http_server_endpoints() -> None:
         assert len(traces) == 1
         assert traces[0]["traceId"] == resp.trace_id
         assert traces[0]["status"] == "ok"
+
+        with urllib.request.urlopen(f"{base}/api/operations") as r:
+            roots = json.loads(r.read())
+        assert root_run_id in roots["rootRunIds"]
+        with urllib.request.urlopen(f"{base}/api/operations?rootRunId={root_run_id}") as r:
+            operations = json.loads(r.read())["operations"]
+        assert len(operations) == 3
+        assert operations[0]["kind"] == "memory"
+        assert operations[0]["status"] == "ok"
+        assert operations[0]["resultCount"] == 2
+        assert operations[0]["queryTokens"] == 7
+        assert isinstance(operations[0]["durationUs"], int)
+        assert operations[1]["toolCallId"] == "call_demo_search"
+        assert operations[1]["status"] == "error"
+        assert operations[1]["errorType"] == "ProviderTimeout"
+        assert operations[2]["status"] == "blocked"
+        assert operations[2]["errorType"] == "ApprovalRequired"
+        assert "raw result" not in json.dumps(operations)
 
         with urllib.request.urlopen(f"{base}/api/traces/{resp.trace_id}") as r:
             trace = json.loads(r.read())
@@ -199,6 +244,8 @@ async def test_http_server_endpoints() -> None:
         assert "rate per unit" in html
         assert "Tool requests" in html
         assert "Your application executes tools" in html
+        assert "Agent flow" in html
+        assert "/api/operations?rootRunId=" in html
     finally:
         gw.inspector.stop()
 

@@ -45,6 +45,7 @@ public final class Inspector {
     private final PipelineInfo pipeline;
     private final InspectorBus bus = new InspectorBus();
     private final RingBuffer buffer;
+    private final AgentOperationBuffer operations = new AgentOperationBuffer();
     private InspectorServer server;
     /** Wired by the Gateway: POST /api/replay re-fires through the live pipeline. */
     private volatile ReplayHandler replayHandler;
@@ -77,6 +78,19 @@ public final class Inspector {
 
     public RingBuffer buffer() {
         return buffer;
+    }
+
+    /** Bounded app-side operation records exposed by /api/operations. */
+    public AgentOperationBuffer operations() {
+        return operations;
+    }
+
+    /**
+     * Start a content-free app-side span. Use the same rootRunId as request
+     * metadata "runId" to correlate it with provider traces.
+     */
+    public InspectorOperationSpan startOperation(InspectorOperationSpan.Start start) {
+        return new InspectorOperationSpan(start, operations);
     }
 
     /** The HTTP server, or null when {@code startServer(false)} / not started. */

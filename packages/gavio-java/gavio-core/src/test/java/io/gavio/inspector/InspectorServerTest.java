@@ -87,7 +87,32 @@ class InspectorServerTest {
     @Test
     void servesHealthTracesDetailAndUi() throws Exception {
         String base = serve(InspectorConfig.builder().mode(CaptureMode.METADATA));
-        gateway.complete(List.of(Message.of("user", "ping"))).join();
+        String rootRunId = "run-http-inspector-test";
+        InspectorOperationSpan operation = gateway.inspector().startOperation(
+                new InspectorOperationSpan.Start(rootRunId, InspectorOperationSpan.Kind.MEMORY,
+                        "context.lookup", null, null, null, null, "test-memory"));
+        Map<String, Object> runningResponse = Json.parseObject(
+                get(base + "/api/operations?rootRunId=" + rootRunId).body());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> runningOperations = (List<Map<String, Object>>) (List<?>)
+                (List<Object>) runningResponse.get("operations");
+        assertEquals("running", runningOperations.get(0).get("status"));
+        GavioResponse response = gateway.complete(GavioRequest.builder()
+                .message("user", "ping")
+                .metadata("runId", rootRunId)
+                .build()).join();
+        operation.finish(new InspectorOperationSpan.Finish(
+                InspectorOperationSpan.Status.OK, null, 2, 7, false, null));
+        InspectorOperationSpan failedTool = gateway.inspector().startOperation(
+                new InspectorOperationSpan.Start(rootRunId, InspectorOperationSpan.Kind.TOOL,
+                        "search_sources", response.traceId(), null, null, "call_demo_search", null));
+        failedTool.finish(new InspectorOperationSpan.Finish(
+                InspectorOperationSpan.Status.ERROR, "ProviderTimeout", null, null, null, null));
+        InspectorOperationSpan blockedApproval = gateway.inspector().startOperation(
+                new InspectorOperationSpan.Start(rootRunId, InspectorOperationSpan.Kind.APPROVAL,
+                        "confirm_purchase"));
+        blockedApproval.finish(new InspectorOperationSpan.Finish(
+                InspectorOperationSpan.Status.BLOCKED, "ApprovalRequired", null, null, null, null));
 
         HttpResponse<String> health = get(base + "/api/health");
         assertEquals(200, health.statusCode());
@@ -125,6 +150,24 @@ class InspectorServerTest {
         Map<String, Object> assessment = (Map<String, Object>) providerCall.get("gavioCostAssessment");
         assertEquals("free", assessment.get("status"));
 
+        Map<String, Object> operationRoots = Json.parseObject(get(base + "/api/operations").body());
+        assertTrue(((List<?>) operationRoots.get("rootRunIds")).contains(rootRunId));
+        Map<String, Object> operationResponse = Json.parseObject(
+                get(base + "/api/operations?rootRunId=" + rootRunId).body());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> operations = (List<Map<String, Object>>) (List<?>)
+                (List<Object>) operationResponse.get("operations");
+        assertEquals(3, operations.size());
+        assertEquals("memory", operations.get(0).get("kind"));
+        assertEquals("ok", operations.get(0).get("status"));
+        assertEquals(2L, ((Number) operations.get(0).get("resultCount")).longValue());
+        assertTrue(((Number) operations.get(0).get("durationUs")).longValue() >= 0);
+        assertEquals("call_demo_search", operations.get(1).get("toolCallId"));
+        assertEquals("error", operations.get(1).get("status"));
+        assertEquals("ProviderTimeout", operations.get(1).get("errorType"));
+        assertEquals("blocked", operations.get(2).get("status"));
+        assertEquals("ApprovalRequired", operations.get(2).get("errorType"));
+
         assertEquals(404, get(base + "/api/traces/no-such-trace").statusCode());
 
         HttpResponse<String> ui = get(base + "/");
@@ -136,6 +179,8 @@ class InspectorServerTest {
         assertTrue(ui.body().contains("rate per unit"));
         assertTrue(ui.body().contains("Tool requests"));
         assertTrue(ui.body().contains("Your application executes tools"));
+        assertTrue(ui.body().contains("Agent flow"));
+        assertTrue(ui.body().contains("/api/operations?rootRunId="));
 
         Map<String, Object> pipeline = Json.parseObject(get(base + "/api/pipeline").body());
         assertEquals("mock", pipeline.get("provider"));

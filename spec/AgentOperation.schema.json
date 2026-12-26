@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.io/schema/AgentOperation.v1.json",
+  "title": "AgentOperation",
+  "description": "Content-free application-side tool, memory, or approval operation recorded for an Inspector root run.",
+  "type": "object",
+  "required": ["schemaVersion", "operationId", "rootRunId", "kind", "name", "status", "startedAtUtc"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "operationId": { "type": "string", "minLength": 1 },
+    "rootRunId": { "type": "string", "minLength": 1 },
+    "traceId": { "type": "string", "minLength": 1 },
+    "agentId": { "type": "string", "minLength": 1 },
+    "sessionId": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["tool", "memory", "approval"] },
+    "name": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["running", "ok", "error", "blocked", "skipped"] },
+    "startedAtUtc": { "type": "string", "format": "date-time" },
+    "finishedAtUtc": { "type": "string", "format": "date-time" },
+    "durationUs": { "type": "integer", "minimum": 0 },
+    "toolCallId": { "type": "string", "minLength": 1 },
+    "store": { "type": "string", "minLength": 1 },
+    "resultCount": { "type": "integer", "minimum": 0 },
+    "queryTokens": { "type": "integer", "minimum": 0 },
+    "cacheHit": { "type": "boolean" },
+    "costUsd": { "type": "number", "minimum": 0 },
+    "errorType": { "type": "string", "minLength": 1 }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "status": { "const": "running" } },
+        "required": ["status"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["finishedAtUtc"] },
+            { "required": ["durationUs"] }
+          ]
+        }
+      },
+      "else": { "required": ["finishedAtUtc", "durationUs"] }
+    }
+  ],
+  "additionalProperties": false
+}

@@ -14,6 +14,7 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 ### Added
 - **Provider-call debugging details (F-DX-10).** Inspector trace details now show per-attempt token counts and usage basis, model version, attempt ID, provider duration, and structured pricing assessment with rate-card components when available. Mock provider usage is identified as estimated across Python, JavaScript, and Java.
 - **Tool request visibility (F-DX-10).** Inspector trace details show model-requested tool IDs and names with an argument hash. Application-side tool execution remains outside the recorded request unless the application instruments it.
+- **Agent operation tracing (F-DX-10).** Adds bounded app-side tool, memory, and approval spans with duration, outcome, and safe counters, plus a shared chronological Flow view correlated by `rootRunId`. Raw arguments, results, prompts, and memory text are not captured.
 
 ## [4.0.0] — 2026-12-25
 

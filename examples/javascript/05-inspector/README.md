@@ -22,6 +22,9 @@ Then open **http://127.0.0.1:7411** while the script waits:
 - when a provider requests tools, **Tool requests** shows the call ID, name,
   and argument hash. Raw arguments and application-side execution details are
   not part of this trace.
+- **Flow** — one chronological view of model calls and explicitly instrumented
+  app-side memory/tool work. This demo records a memory lookup and a tool step
+  with counts and IDs only; it does not store their content.
 
 Press Enter in the terminal to exit.
 

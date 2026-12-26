@@ -120,6 +120,7 @@
   <nav>
     <button id="tab-traces" class="active">Traces</button>
     <button id="tab-tasks">Tasks</button>
+    <button id="tab-flow">Flow</button>
     <button id="tab-sessions">Sessions</button>
     <button id="tab-dag">DAG</button>
     <button id="tab-stats">Stats</button>
@@ -138,6 +139,7 @@
   </section>
   <section id="detail"><div id="empty2" class="muted" style="padding:40px 20px;text-align:center">Select a trace.</div></section>
   <section id="tasks" class="view" style="display:none"></section>
+  <section id="flow" class="view" style="display:none"></section>
   <section id="sessions" class="view" style="display:none"></section>
   <section id="dag" class="view" style="display:none"></section>
   <section id="stats" class="view" style="display:none"></section>
@@ -149,7 +151,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const api = (p) => fetch(p).then((r) => r.json());
 
-const state = { traces: new Map(), order: [], sel: null, selSpan: null, mode: "?" };
+const state = { traces: new Map(), order: [], sel: null, selSpan: null, mode: "?", flowRootRunId: null };
 
 /* ---------- boot ---------- */
 async function boot() {
@@ -438,6 +440,67 @@ async function loadTasks() {
 }
 
 /* ---------- sessions view (F-OBS-10) ---------- */
+async function loadFlow() {
+  let taskData, operationData;
+  try { [taskData, operationData] = await Promise.all([api("/api/tasks"), api("/api/operations")]); }
+  catch { $("#flow").innerHTML = '<p class="muted">Flow data unavailable.</p>'; return; }
+  const tasks = taskData.tasks || [];
+  const taskByRun = new Map(tasks.map((task) => [task.rootRunId, task]));
+  const runIds = [...new Set([...(operationData.rootRunIds || []), ...tasks.map((task) => task.rootRunId)])];
+  if (!runIds.length) {
+    $("#flow").innerHTML = '<h2>Agent flow</h2><p class="muted">No flow records yet. Pass a shared <code>metadata.runId</code> to gateway calls and record app-side tool or memory work with <code>inspector.startOperation()</code>.</p>';
+    return;
+  }
+  if (!state.flowRootRunId || !runIds.includes(state.flowRootRunId)) state.flowRootRunId = runIds[0];
+  const selectedTask = taskByRun.get(state.flowRootRunId);
+  const operationsResponse = await api("/api/operations?rootRunId=" + encodeURIComponent(state.flowRootRunId));
+  const traceIds = selectedTask?.traceIds || [];
+  const traces = (await Promise.all(traceIds.map(async (id) => {
+    try { return await api("/api/traces/" + encodeURIComponent(id)); } catch { return null; }
+  }))).filter(Boolean);
+  const rows = [];
+  for (const trace of traces) {
+    const summary = trace.summary || {};
+    const start = (trace.events || []).find((event) => event.type === "trace.start");
+    const end = (trace.events || []).find((event) => event.type === "trace.end");
+    const at = start?.data?.wallTimeUtc || summary.wallTimeUtc || "";
+    const usage = summary.usage || end?.data?.usage || {};
+    const tokens = usage.totalTokens ?? usage.total ?? "—";
+    const traceEndAt = at ? new Date(new Date(at).getTime() + Number(summary.latencyMs || 0)).toISOString() : "";
+    rows.push({ at, kind: "LLM call", name: `${summary.provider || "provider"}/${summary.model || "model"}`,
+      status: summary.status || "?", duration: summary.latencyMs == null ? "—" : `${summary.latencyMs}ms`,
+      details: `${summary.providerCallCount || 1} provider attempt(s) · ${tokens} tokens · $${Number(summary.costUsd || 0).toFixed(6)}`,
+      traceId: summary.traceId });
+    for (const call of end?.data?.toolCalls || summary.toolCalls || []) {
+      rows.push({ at: end?.data?.wallTimeUtc || traceEndAt || at, kind: "Tool request", name: call.name || "tool",
+        status: "requested", duration: "—",
+        details: `${call.toolCallId || "call id unavailable"} · args hash ${call.argumentsHash || "unavailable"}`,
+        traceId: summary.traceId });
+    }
+  }
+  for (const operation of operationsResponse.operations || []) {
+    const detail = [operation.toolCallId && `call ${operation.toolCallId}`, operation.store && `store ${operation.store}`,
+      operation.resultCount != null && `${operation.resultCount} result(s)`, operation.queryTokens != null && `${operation.queryTokens} query tokens`,
+      operation.cacheHit != null && `cache ${operation.cacheHit ? "hit" : "miss"}`, operation.costUsd != null && `$${Number(operation.costUsd).toFixed(6)}`,
+      operation.errorType && operation.errorType].filter(Boolean).join(" · ");
+    rows.push({ at: operation.startedAtUtc || "", kind: operation.kind, name: operation.name,
+      status: operation.status || "?", duration: operation.durationUs == null ? "running" :
+        (operation.durationUs >= 1000 ? `${(operation.durationUs / 1000).toFixed(1)}ms` : `${operation.durationUs}µs`),
+      details: detail || "—", traceId: operation.traceId });
+  }
+  rows.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const taskLabel = selectedTask ? `${selectedTask.outcome} · ${selectedTask.callCount} model call(s) · $${Number(selectedTask.totalCostUsd || 0).toFixed(6)}` : "No provider trace yet";
+  $("#flow").innerHTML = `<h2 style="margin-bottom:10px">Agent flow</h2>
+    <div class="viewbar"><label class="muted">root run</label><select id="flow-run">${runIds.map((id) => `<option value="${esc(id)}" ${id === state.flowRootRunId ? "selected" : ""}>${esc(id)}</option>`).join("")}</select><span class="muted">${esc(taskLabel)}</span></div>
+    <p class="muted">Chronological view of model calls, model-requested tools, and application operations. Content and raw tool data are not included.</p>
+    ${rows.length ? `<table class="grid"><tr><th>time</th><th>step</th><th>name</th><th>status</th><th>duration</th><th>details</th></tr>${rows.map((row) => `<tr>
+      <td>${row.at ? esc(new Date(row.at).toLocaleTimeString()) : "—"}</td><td>${esc(row.kind)}</td><td>${esc(row.name)}</td>
+      <td><span class="tag ${esc(row.status)}">${esc(row.status)}</span></td><td>${esc(row.duration)}</td><td>${row.traceId ? `<button class="btn flow-trace" data-trace="${esc(row.traceId)}">${esc(row.details)}</button>` : esc(row.details)}</td></tr>`).join("")}</table>` : '<p class="muted">No operations or provider traces recorded for this run.</p>'}`;
+  $("#flow-run").onchange = (event) => { state.flowRootRunId = event.target.value; loadFlow(); };
+  for (const button of document.querySelectorAll(".flow-trace")) button.onclick = () => { showTab("traces"); select(button.dataset.trace); };
+}
+
+/* ---------- sessions view (F-OBS-10) ---------- */
 async function loadSessions() {
   let d; try { d = await api("/api/sessions"); } catch { return; }
   const sessions = d.sessions || [];
@@ -562,7 +625,7 @@ async function loadPipeline() {
 }
 
 /* ---------- tabs & filters ---------- */
-const TABS = { traces: null, tasks: loadTasks, sessions: loadSessions, dag: loadDag, stats: loadStats, pipeline: loadPipeline };
+const TABS = { traces: null, tasks: loadTasks, flow: loadFlow, sessions: loadSessions, dag: loadDag, stats: loadStats, pipeline: loadPipeline };
 function showTab(name) {
   for (const tab of Object.keys(TABS)) {
     $("#tab-" + tab).classList.toggle("active", tab === name);

@@ -18,6 +18,9 @@ persisted audit store.
 Since v0.11.0 it also adds **Cost Intelligence**: attribution dimensions,
 spend grouping, retry overhead, cache savings, and scoped budget events.
 
+The unreleased **Agent Flow** view joins model calls with explicitly
+instrumented tool, memory, and approval operations under a shared root run ID.
+
 It is **off by default** — dev mode does *not* enable it implicitly.
 
 ## Quickstart
@@ -61,6 +64,9 @@ Open **http://127.0.0.1:7411** and send a request through the gateway. You get:
 
 - a **live trace list** (SSE) with status, latency, cost, PII and cache badges,
 - a **waterfall** per trace — every interceptor span with its duration, plus the provider call,
+- **Provider calls** with per-attempt usage basis, token counts, model version, attempt ID, duration, and pricing assessment,
+- **Tool requests** with model-returned tool-call IDs, names, and argument hashes; raw arguments are omitted,
+- an **Agent Flow** timeline combining model calls, model-requested tools, and app-side operations recorded by the application,
 - the **redaction diff** — original vs redacted text, side by side, per PII match,
 - **decision records** — what the cache, cost router, or your own interceptor decided,
 - a **pipeline view** with ordering lints (e.g. *"audit registered before pii_guard — audit will hash unredacted prompts"*).
@@ -94,6 +100,8 @@ is set, all requests require `Authorization: Bearer <token>`.
 | `GET /api/pipeline` | chain composition + ordering lints |
 | `GET /api/traces?limit=N&q=` | trace summaries, chronological; `q` matches trace-id or content-hash prefixes |
 | `GET /api/traces/{id}` | one assembled trace: summary + ordered events |
+| `GET /api/operations` | recent root run IDs with app-side operation records available |
+| `GET /api/operations?rootRunId=<id>` | content-free tool, memory, and approval operations for one run |
 | `GET /api/dag?root=<id>` or `?session_id=<id>` | agent call graph with subtree cost/latency/status rollups <Badge type="tip" text="v0.7.0" /> |
 | `GET /api/sessions` | sessions with trace counts, errors, agents, cost, duration <Badge type="tip" text="v0.7.0" /> |
 | `GET /api/stats?group_by=&since=` | RED aggregates: rate, error %, latency p50/p95/p99, tokens, cost, average cost/request, retry count, retry overhead, cache savings, cache hit-rate, PII counts <Badge type="tip" text="v0.11.0" /> |
@@ -111,6 +119,37 @@ The event contract is canonical JSON Schema:
 Cross-SDK parity is enforced by shared
 [event-sequence test vectors](https://github.com/manojmallick/gavio/tree/main/test-vectors/inspector)
 that all three suites run.
+
+## Agent Flow: tool and memory work <Badge type="tip" text="unreleased" />
+
+The Flow tab combines model calls with application-side work in chronological
+order. Gavio does not run or automatically instrument tools or memory stores:
+wrap the operation in a span and finish it with a status and safe counters.
+Use the same root run ID on the operation and on gateway requests
+(`metadata.runId` in JavaScript and Java, `metadata.run_id` in Python).
+
+```typescript
+const span = gw.inspector!.startOperation({
+  rootRunId: runId,
+  kind: 'memory',
+  name: 'context.lookup',
+  agentId: 'researcher',
+  store: 'briefing-memory',
+})
+try {
+  const records = await memory.search(query)
+  span.finish({ status: 'ok', resultCount: records.length, queryTokens: 18 })
+} catch (error) {
+  span.finish({ status: 'error', errorType: error instanceof Error ? error.name : 'Error' })
+  throw error
+}
+```
+
+The operation contract is [`AgentOperation.schema.json`](https://github.com/manojmallick/gavio/blob/main/spec/AgentOperation.schema.json).
+The API and UI store status, duration, IDs, store alias, result/token counts,
+cache hit, optional app-reported cost, and error type. Tool arguments, results,
+prompts, and memory text are not captured. Each Inspector process retains up
+to 1,000 root runs and 100 operations per run in memory.
 
 ## Agent call graphs & sessions <Badge type="tip" text="v0.7.0" />
 

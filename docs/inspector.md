@@ -40,6 +40,7 @@ Or without a code change: `GAVIO_INSPECT=1` (plus `GAVIO_INSPECT_PORT` /
 - A waterfall per trace — every interceptor span with duration + the provider call
 - Provider-call diagnostics per attempt, including usage basis and input/output/total tokens, model version, attempt ID, provider duration, and structured cost assessment with rate-card components when available
 - Tool requests returned by the model, with the tool-call ID, tool name, and a hash of the arguments
+- Agent Flow — app-side tool, memory, and approval spans joined with model calls by root run
 - PII redaction diffs (original vs redacted, side by side)
 - Decision records — cache, cost-router, or your own `ctx.inspect(key, value)`
 - Pipeline view with ordering lints (e.g. audit registered before pii_guard)
@@ -76,6 +77,47 @@ and argument hashes. Raw arguments are omitted. Gavio records the model request
 at this point, while your application performs the tool execution, so status,
 result, and duration are unavailable unless your application records them
 separately.
+
+## Agent Flow: tool and memory work
+
+Use the **Flow** tab to see model calls, model-requested tools, and application
+operations in one chronological view. Application code records a tool, memory,
+or approval span explicitly. Gavio does not run or automatically instrument
+your tools or memory store.
+
+Use the same root run ID on the operation and on each gateway call. Gateway
+calls use `metadata.runId` in JavaScript and Java, or `metadata={"run_id": ...}`
+in Python. Then wrap actual app-side work:
+
+```typescript
+const span = gw.inspector!.startOperation({
+  rootRunId: runId,
+  kind: 'memory',
+  name: 'context.lookup',
+  agentId: 'researcher',
+  store: 'briefing-memory',
+})
+try {
+  const records = await memory.search(query)
+  span.finish({ status: 'ok', resultCount: records.length, queryTokens: 18 })
+} catch (error) {
+  span.finish({ status: 'error', errorType: error instanceof Error ? error.name : 'Error' })
+  throw error
+}
+```
+
+Python uses `gw.inspector.start_operation(root_run_id=..., kind=..., name=...)`
+and `span.finish("ok", result_count=..., query_tokens=...)`. Java uses
+`inspector.startOperation(new InspectorOperationSpan.Start(...))` and finishes
+with `new InspectorOperationSpan.Finish(InspectorOperationSpan.Status.OK, ...)`.
+
+`GET /api/operations` lists recent run IDs. Add
+`?rootRunId=<id>` to retrieve that run's operation records. The API and Flow
+view include status, duration, identifiers, store alias, result/token counts,
+cache hit, optional app-reported cost, and error type. They never accept or
+store tool arguments, tool results, prompts, or memory text. Operation storage
+is bounded to 1,000 recent runs and 100 operations per run in each Inspector
+process; it is in-memory and is cleared when that process exits.
 
 ## Agentic & production mode (v0.7.0)
 

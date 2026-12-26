@@ -28,14 +28,17 @@ from .cost_reconciliation import build_cost_reconciliation_report
 from .emitter import TraceEmitter
 from .export import export_trace, sanitize_messages
 from .inspector import Inspector
+from .operations import AgentOperationBuffer, InspectorOperationSpan
 from .server import InspectorServer
 from .store import open_store, verify_chain_records
 
 __all__ = [
     "Inspector",
+    "AgentOperationBuffer",
     "InspectorBus",
     "InspectorConfig",
     "InspectorServer",
+    "InspectorOperationSpan",
     "RingBuffer",
     "TraceEmitter",
     "build_dag",
