@@ -73,10 +73,18 @@ class ProviderAdapter(ABC):
         usage: TokenUsage,
         model_version: str,
         started_at: float,
+        *,
+        usage_basis: str = "provider-reported",
     ) -> GavioResponse:
         """Build an embedding response — empty content, one vector per input."""
         response = self._build_response(
-            request, "", usage, model_version, started_at, operation="embedding"
+            request,
+            "",
+            usage,
+            model_version,
+            started_at,
+            operation="embedding",
+            usage_basis=usage_basis,
         )
         response.embeddings = vectors
         return response
@@ -144,7 +152,7 @@ class ProviderAdapter(ABC):
             else self._pricing.estimate(request.model, usage)
         )
         assessment_data = assessment.to_dict()
-        if usage_basis == "estimated-from-text":
+        if usage_basis == "estimated-from-text" and assessment.status != "free":
             assessment_data["estimatedAmount"] = assessment_data.get("amount")
             assessment_data["status"] = "unknown"
             assessment_data["amount"] = None

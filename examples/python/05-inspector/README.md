@@ -16,6 +16,9 @@ Then open **http://127.0.0.1:7411** while the script waits:
 - **DAG** — the agent call graph built from `agent_id`/`parent_trace_id`, with
   subtree cost rollups
 - **Sessions** — traces grouped by `session_id` with per-session totals
+- open a trace — **Provider calls** shows each attempt's model version, attempt
+  ID, duration, input/output/total tokens, and usage basis. MockProvider labels
+  its token counts `estimated-from-text`, so its cost is a diagnostic estimate.
 
 Press Enter in the terminal to exit.
 

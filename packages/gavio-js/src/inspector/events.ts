@@ -200,6 +200,7 @@ export interface ProviderCallEndMeta {
   usage?: { promptTokens: number; completionTokens: number; totalTokens: number }
   costUsd?: number
   gavioCostAssessment?: Record<string, unknown>
+  usageBasis?: 'provider-reported' | 'estimated-from-text'
 }
 
 export function providerCallEndData(meta: ProviderCallEndMeta): Record<string, unknown> {
@@ -213,6 +214,7 @@ export function providerCallEndData(meta: ProviderCallEndMeta): Record<string, u
   if (meta.usage !== undefined) data['usage'] = meta.usage
   if (meta.costUsd !== undefined) data['costUsd'] = meta.costUsd
   if (meta.gavioCostAssessment !== undefined) data['gavioCostAssessment'] = meta.gavioCostAssessment
+  if (meta.usageBasis !== undefined) data['usageBasis'] = meta.usageBasis
   return data
 }
 

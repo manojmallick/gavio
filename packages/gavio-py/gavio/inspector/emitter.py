@@ -229,6 +229,9 @@ class TraceEmitter:
                 self.note_error("provider", None)
                 raise
             duration_us = (time.perf_counter_ns() - started) // 1000
+            usage_basis = response.metadata.get("usageBasis")
+            if usage_basis not in ("provider-reported", "estimated-from-text"):
+                usage_basis = None
             self._emit(
                 "provider.call.end",
                 events.provider_call_end_data(
@@ -240,6 +243,7 @@ class TraceEmitter:
                     usage=response.usage,
                     cost_usd=response.cost_usd,
                     cost_assessment=_metadata_assessment(response.metadata),
+                    usage_basis=usage_basis,
                 ),
             )
             return response

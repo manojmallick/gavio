@@ -69,7 +69,7 @@ public final class MockProvider extends AbstractProviderAdapter {
                 PricingProvider.estimateTokens(request.promptText()),
                 PricingProvider.estimateTokens(content));
         return CompletableFuture.completedFuture(
-                buildResponse(request, content, usage, modelVersion, started));
+                buildResponse(request, content, usage, modelVersion, started, null, "chat", "estimated-from-text"));
     }
 
     /** Deterministic 8-dim vector per message content (F-SEC-10). */
@@ -82,7 +82,8 @@ public final class MockProvider extends AbstractProviderAdapter {
         }
         TokenUsage usage = new TokenUsage(PricingProvider.estimateTokens(request.promptText()), 0);
         return CompletableFuture.completedFuture(
-                buildEmbedResponse(request, vectors, usage, modelVersion, started));
+                buildResponse(request, "", usage, modelVersion, started, null, "embedding", "estimated-from-text")
+                        .withEmbeddings(vectors));
     }
 
     /** Stable pseudo-embedding: sha256 bytes scaled to [0, 1) — same numbers as the Python SDK. */

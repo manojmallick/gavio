@@ -50,14 +50,28 @@ class MockProvider(ProviderAdapter):
             prompt_tokens=estimate_tokens(request.prompt_text()),
             completion_tokens=estimate_tokens(content),
         )
-        return self._build_response(request, content, usage, self._model_version, started)
+        return self._build_response(
+            request,
+            content,
+            usage,
+            self._model_version,
+            started,
+            usage_basis="estimated-from-text",
+        )
 
     async def embed(self, request: GavioRequest) -> GavioResponse:
         """Deterministic 8-dim vector per message content (F-SEC-10)."""
         started = time.monotonic()
         vectors = [_mock_vector(m.get("content", "")) for m in request.messages]
         usage = TokenUsage(prompt_tokens=estimate_tokens(request.prompt_text()))
-        return self._build_embed_response(request, vectors, usage, self._model_version, started)
+        return self._build_embed_response(
+            request,
+            vectors,
+            usage,
+            self._model_version,
+            started,
+            usage_basis="estimated-from-text",
+        )
 
     async def stream(self, request: GavioRequest) -> AsyncIterator[str]:
         for token in self._content_for(request).split(" "):

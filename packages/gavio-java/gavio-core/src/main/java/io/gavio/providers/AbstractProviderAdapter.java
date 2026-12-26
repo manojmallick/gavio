@@ -101,7 +101,7 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
         double costUsd = assessment.amountUsd() != null && "USD".equals(assessment.currency())
                 ? Double.parseDouble(assessment.amountUsd()) : pricing.estimate(request.model(), usage);
         Map<String, Object> assessmentData = new java.util.LinkedHashMap<>(assessment.toMap());
-        if ("estimated-from-text".equals(usageBasis)) {
+        if ("estimated-from-text".equals(usageBasis) && !"free".equals(assessment.status())) {
             assessmentData.put("estimatedAmount", assessment.amount());
             assessmentData.put("status", "unknown");
             assessmentData.put("amount", null);

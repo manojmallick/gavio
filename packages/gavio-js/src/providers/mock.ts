@@ -53,7 +53,9 @@ class MockProvider extends BaseProviderAdapter {
       estimateTokens(request.promptText()),
       estimateTokens(content),
     )
-    return this.buildResponse(request, content, usage, this.modelVersion, started)
+    return this.buildResponse(
+      request, content, usage, this.modelVersion, started, undefined, 'chat', 'estimated-from-text',
+    )
   }
 
   /** Deterministic 8-dim vector per message content (F-SEC-10). */
@@ -61,7 +63,7 @@ class MockProvider extends BaseProviderAdapter {
     const started = performance.now()
     const vectors = request.messages.map((m) => mockVector(m.content ?? ''))
     const usage = new TokenUsage(estimateTokens(request.promptText()))
-    return this.buildEmbedResponse(request, vectors, usage, this.modelVersion, started)
+    return this.buildEmbedResponse(request, vectors, usage, this.modelVersion, started, 'estimated-from-text')
   }
 
   async *stream(request: GavioRequest): AsyncIterable<string> {

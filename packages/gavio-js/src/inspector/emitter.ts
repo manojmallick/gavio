@@ -117,6 +117,10 @@ export class TraceEmitter {
   }
 
   providerCallEndOk(startedAt: bigint, response: GavioResponse): void {
+    const rawUsageBasis = response.metadata['usageBasis']
+    const usageBasis = rawUsageBasis === 'provider-reported' || rawUsageBasis === 'estimated-from-text'
+      ? rawUsageBasis
+      : undefined
     this.emit(
       'provider.call.end',
       providerCallEndData({
@@ -128,6 +132,7 @@ export class TraceEmitter {
         usage: response.usage.toJSON(),
         costUsd: response.costUsd,
         gavioCostAssessment: assessmentFromMetadata(response.metadata),
+        usageBasis,
       }),
     )
   }

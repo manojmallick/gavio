@@ -11,6 +11,9 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ## [Unreleased]
 
+### Added
+- **Provider-call debugging details (F-DX-10).** Inspector trace details now show per-attempt token counts and usage basis, model version, attempt ID, provider duration, and structured pricing assessment with rate-card components when available. Mock provider usage is identified as estimated across Python, JavaScript, and Java.
+
 ## [4.0.0] — 2026-12-25
 
 ### Added

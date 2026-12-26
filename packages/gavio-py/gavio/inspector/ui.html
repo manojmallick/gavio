@@ -230,10 +230,18 @@ function buildSpans(events) {
   for (const ev of events) {
     const d = ev.data || {};
     if (ev.type.endsWith(".start") && ev.type.startsWith("interceptor")) open[ev.type.split(".")[1] + ":" + d.name] = ev;
-    if (ev.type === "provider.call.start") open["provider"] = ev;
+    if (ev.type === "provider.call.start") {
+      const attemptKey = d.attemptId || d.attempt || "default";
+      open["provider:" + attemptKey] = ev;
+    }
     if (ev.type.endsWith(".end")) {
       let key, cls, label;
-      if (ev.type === "provider.call.end") { key = "provider"; cls = "provider"; label = "provider call"; }
+      if (ev.type === "provider.call.end") {
+        const attemptKey = d.attemptId || d.attempt || "default";
+        key = "provider:" + attemptKey;
+        cls = "provider";
+        label = "provider call" + (d.attempt != null ? " #" + d.attempt : "");
+      }
       else { const phase = ev.type.split(".")[1]; key = phase + ":" + d.name; cls = phase === "after" ? "after" : "before"; label = `${d.name} (${phase})`; }
       const st = open[key]; if (!st) continue;
       spans.push({ label, cls, t0: st.tNs, t1: ev.tNs, end: ev });
@@ -242,6 +250,69 @@ function buildSpans(events) {
     if (ev.type === "trace.end") total = Math.max(total, ev.tNs);
   }
   return { spans, total };
+}
+function renderProviderDiagnostics(tr) {
+  const starts = tr.events.filter((ev) => ev.type === "provider.call.start");
+  const ends = tr.events.filter((ev) => ev.type === "provider.call.end");
+  const attempts = new Map();
+  const attemptKey = (data, fallback) => String(data.attemptId || data.attempt || fallback);
+  starts.forEach((ev, index) => {
+    const key = attemptKey(ev.data || {}, index + 1);
+    attempts.set(key, { start: ev.data || {}, end: null });
+  });
+  ends.forEach((ev, index) => {
+    const data = ev.data || {}, key = attemptKey(data, index + 1);
+    const prior = attempts.get(key) || { start: {}, end: null };
+    attempts.set(key, { ...prior, end: data });
+  });
+  if (!attempts.size) return `<h2>Provider call diagnostics</h2><p class="muted">No provider attempt has been recorded.</p>`;
+
+  const rows = [...attempts.values()].sort((a, b) =>
+    Number(a.end?.attempt ?? a.start?.attempt ?? 0) - Number(b.end?.attempt ?? b.start?.attempt ?? 0));
+  const tokenCount = (value) => Number.isInteger(value) && value >= 0 ? value.toLocaleString() : "—";
+  const amountText = (value, currency) => value == null ? "unavailable" : `${esc(currency || "USD")} ${esc(value)}`;
+
+  let html = `<h2>Provider call diagnostics</h2>
+    <table class="grid"><tr><th>attempt / ID</th><th>status</th><th>model version</th><th>duration</th><th>usage basis</th><th>input tokens</th><th>output tokens</th><th>total tokens</th><th>runtime cost</th></tr>`;
+  for (const row of rows) {
+    const d = row.end || {}, usage = d.usage || {}, assessment = d.gavioCostAssessment || {};
+    const prompt = usage.promptTokens, completion = usage.completionTokens;
+    const total = usage.totalTokens ?? (prompt != null && completion != null ? prompt + completion : null);
+    const runtimeCost = d.costUsd == null ? "—" : `$${Number(d.costUsd).toFixed(8)}`;
+    const status = d.status || "in flight";
+    html += `<tr><td>${esc(d.attempt ?? row.start.attempt ?? "—")}<div class="muted">${esc(d.attemptId || row.start.attemptId || "—")}</div></td><td>${esc(status)}</td>
+      <td>${esc(d.modelVersion || "unavailable")}</td>
+      <td>${d.durationUs == null ? "—" : esc(d.durationUs) + "µs"}</td>
+      <td>${esc(d.usageBasis || "unavailable")}</td>
+      <td>${esc(tokenCount(prompt))}</td><td>${esc(tokenCount(completion))}</td><td>${esc(tokenCount(total))}</td>
+      <td>${runtimeCost}</td></tr>`;
+    if (!row.end) continue;
+
+    const assessmentStatus = assessment.status || "unavailable";
+    const assessmentAmount = assessment.estimatedAmount != null
+      ? `${amountText(assessment.estimatedAmount, assessment.currency)} (estimated)`
+      : amountText(assessment.amountUsd ?? assessment.amount, assessment.currency);
+    const components = Array.isArray(assessment.rateComponents) ? assessment.rateComponents : [];
+    html += `<tr><td colspan="9"><div class="chip">
+      <b>Pricing assessment · ${esc(assessmentStatus)}</b>
+      <dl class="kv" style="margin-top:8px">
+        <dt>assessment amount</dt><dd>${assessmentAmount}</dd>
+        <dt>matched model</dt><dd>${esc(assessment.matchedModel || "unavailable")}</dd>
+        <dt>rate card</dt><dd>${esc(assessment.rateCardId || "unavailable")}</dd>
+        <dt>source / verification</dt><dd>${esc(assessment.source || assessment.resolutionSource || "unavailable")} / ${esc(assessment.verification || "unavailable")}</dd>
+        <dt>reason</dt><dd>${esc(assessment.reason || "—")}</dd>
+      </dl>`;
+    if (components.length) {
+      html += `<table class="grid" style="margin-top:8px"><tr><th>component</th><th>tokens</th><th>rate per unit</th></tr>` +
+        components.map((component) => `<tr><td>${esc(component.component || "—")}</td>
+          <td>${esc(tokenCount(component.tokens))}</td>
+          <td>${component.ratePerUnit == null ? "unavailable" : `${esc(assessment.currency || "USD")} ${esc(component.ratePerUnit)} / ${esc(component.unitTokens ?? "—")} tokens`}</td></tr>`).join("") + `</table>`;
+    } else {
+      html += `<p class="muted" style="margin-top:8px">No rate components were recorded.</p>`;
+    }
+    html += `</div></td></tr>`;
+  }
+  return html + `</table>`;
 }
 function renderDetail() {
   const tr = state.sel && state.traces.get(state.sel);
@@ -253,10 +324,13 @@ function renderDetail() {
     <dt>trace id</dt><dd>${esc(s.traceId || "")}</dd>
     ${start?.data.parentTraceId ? `<dt>parent</dt><dd>${esc(start.data.parentTraceId)}</dd>` : ""}
     <dt>agent</dt><dd>${esc(s.agentId || "—")}</dd>
+    ${(s.sessionId || start?.data.sessionId) ? `<dt>session</dt><dd>${esc(s.sessionId || start.data.sessionId)}</dd>` : ""}
+    ${start?.data.rootRunId ? `<dt>root run</dt><dd>${esc(start.data.rootRunId)}</dd>` : ""}
     <dt>route</dt><dd>${esc(s.provider || "")}/${esc(s.model || "")}</dd>
     <dt>status</dt><dd>${esc(s.status || "?")} · ${s.latencyMs != null ? s.latencyMs + "ms" : ""} · ${s.costUsd != null ? "$" + Number(s.costUsd).toFixed(6) : ""}</dd>
     ${(s.piiEntityTypes || []).length ? `<dt>pii</dt><dd>${esc(s.piiEntityTypes.join(", "))}</dd>` : ""}
   </dl>`;
+  html += renderProviderDiagnostics(tr);
   if (err) html += `<h2>Error</h2><pre>${esc(err.data.errorType)} (${esc(err.data.origin)}${err.data.interceptorName ? " · " + esc(err.data.interceptorName) : ""})\n${esc(err.data.message)}</pre>`;
   html += `<h2>Waterfall</h2><div id="wf">` + spans.map((sp, i) => {
     const left = (sp.t0 / total) * 100, w = Math.max(((sp.t1 - sp.t0) / total) * 100, 0.4);
