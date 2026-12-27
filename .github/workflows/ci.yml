@@ -208,3 +208,62 @@ jobs:
       - name: Java harness
         working-directory: packages/gavio-java
         run: mvn -B -q -pl gavio-core test -Dtest=InspectorOverheadBench
+
+  cost-report-p5:
+    name: Cost report P5 (exact wheels + A/A control)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test P5 protocol and classification
+        run: python3 benchmarks/cost-report-p5/test_bench.py
+      - name: Download the published baseline wheel
+        run: |
+          python3 -m pip download --disable-pip-version-check --no-deps --only-binary=:all: \
+            --dest "$RUNNER_TEMP/p5-baseline" 'gavio==4.0.0'
+      - name: Build candidate wheel from this checkout
+        run: |
+          python3 -m pip wheel --disable-pip-version-check --no-deps \
+            --wheel-dir "$RUNNER_TEMP/p5-candidate" packages/gavio-py
+      - name: Run exact-wheel P5 benchmark
+        id: p5
+        shell: bash
+        run: |
+          set +e
+          python3 benchmarks/cost-report-p5/bench.py \
+            --baseline-wheel "$RUNNER_TEMP/p5-baseline/gavio-4.0.0-py3-none-any.whl" \
+            --candidate-wheel "$RUNNER_TEMP/p5-candidate/gavio-4.0.0-py3-none-any.whl" \
+            --out "$RUNNER_TEMP/cost-report-p5.json"
+          benchmark_status=$?
+          set -e
+          if [ -f "$RUNNER_TEMP/cost-report-p5.json" ]; then
+            python3 - "$RUNNER_TEMP/cost-report-p5.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          import sys
+
+          result = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(f"## Cost report P5: {result['classification']}\n")
+          print("| Rows | Missing tenant | P95 delta by run | Peak RSS growth by run |")
+          print("| ---: | ---: | --- | --- |")
+          for cell in result["cells"]:
+              p95 = ", ".join(
+                  f"{run['candidateP95DeltaMs']} ms ({run['candidateP95DeltaPercent']}%)"
+                  for run in cell["runs"]
+              )
+              rss = ", ".join(f"{run['peakRssGrowthPercent']}%" for run in cell["runs"])
+              print(f"| {cell['rows']} | {cell['missingDimensionsPercent']}% | {p95} | {rss} |")
+          print("\nThe JSON artifact contains wheel/input hashes, host details, warnings, and A/A controls.")
+          PY
+          fi
+          exit "$benchmark_status"
+      - name: Upload P5 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cost-report-p5-${{ github.run_id }}
+          path: ${{ runner.temp }}/cost-report-p5.json
+          if-no-files-found: warn
+          retention-days: 30
