@@ -401,31 +401,41 @@ def _inspect(args: argparse.Namespace) -> int:
 
 
 def _cost_report(args: argparse.Namespace) -> int:
+    from .inspector.analytics import _count_missing_group_values, _filter_and_validate, _parse_since
     from .inspector.store import load_records, summary_from_record
     from .interceptors.governance import BudgetPolicy, build_cost_governance_report
 
     try:
         records = load_records(args.audit)
         summaries = [_summary_from_jsonl_record(record, summary_from_record) for record in records]
+        # Normalize relative windows once so the report and warning share the same cutoff.
+        effective_since = _parse_since(args.since).isoformat() if args.since is not None else None
+        filtered_summaries = _filter_and_validate(summaries, args.group_by, effective_since)
         policies = _load_budget_policies(args.budget_policy, BudgetPolicy)
         report = build_cost_governance_report(
             summaries,
             policies=policies,
             group_by=args.group_by,
-            since=args.since,
+            since=effective_since,
             usage_elapsed_ratio=args.usage_elapsed_ratio,
         )
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"gavio cost report: {error}", file=sys.stderr)
         return 1
-    groups = report.get("groups")
-    if args.group_by and groups and set(groups) == {"unknown"}:
+    missing_count = _count_missing_group_values(filtered_summaries, args.group_by)
+    total_count = len(filtered_summaries)
+    if missing_count:
+        if missing_count == total_count:
+            coverage = f"none of the {total_count} records carry a '{args.group_by}' value"
+        else:
+            percentage = missing_count / total_count * 100
+            coverage = (
+                f"{missing_count} of {total_count} records ({percentage:.1f}%) lack "
+                f"a '{args.group_by}' value"
+            )
         print(
-            f"gavio cost report: warning: none of the {report['total']['requests']} records "
-            f"carry a '{args.group_by}' value, so everything is grouped under 'unknown'. "
-            "Records written by the jsonl:// audit sink do not include cost dimensions "
-            "(tenant, feature, user, ...); group by agent_id, model, provider or session_id, "
-            "or use records that have a cost_dimensions object.",
+            f"gavio cost report: warning: {coverage}. Records without the value are grouped "
+            "under 'unknown' and remain in the report total.",
             file=sys.stderr,
         )
     indent = 2 if args.pretty else None

@@ -359,6 +359,14 @@ def _filter_and_validate(
     ]
 
 
+def _count_missing_group_values(summaries: list[dict[str, Any]], group_by: str | None) -> int:
+    """Count absent grouping values without confusing them with the literal ``unknown``."""
+    if group_by is None:
+        return 0
+    field = _GROUP_BY_FIELDS[group_by]
+    return sum(summary.get(field) in (None, "") for summary in summaries)
+
+
 _DURATION_RE = re.compile(r"^(\d+(?:\.\d+)?)([smhdw])$")
 _DURATION_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
 

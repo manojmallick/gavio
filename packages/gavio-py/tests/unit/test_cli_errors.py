@@ -81,8 +81,152 @@ def test_cost_report_warns_when_dimension_is_missing(
     rc = cli_main(["cost", "report", "--audit", str(audit), "--group-by", "tenant"])
     captured = capsys.readouterr()
     assert rc == 0
-    assert "warning" in captured.err and "'tenant'" in captured.err
+    assert "warning" in captured.err
+    assert "none of the 2 records carry a 'tenant' value" in captured.err
     assert list(json.loads(captured.out)["groups"]) == ["unknown"]
+
+
+def test_cost_report_warns_for_partial_group_coverage_without_values_or_ids(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    audit = tmp_path / "partial.jsonl"
+    records = [
+        _summary(5) | {"traceId": "trace-acme", "tenant": "acme"},
+        _summary(120),
+        _summary(240) | {"tenant": ""},
+        _summary(360) | {"traceId": "trace-literal-unknown", "tenant": "unknown"},
+    ]
+    audit.write_text("\n".join(json.dumps(record) for record in records) + "\n", encoding="utf-8")
+
+    rc = cli_main(["cost", "report", "--audit", str(audit), "--group-by", "tenant"])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert rc == 0
+    assert "2 of 4 records (50.0%) lack a 'tenant' value" in captured.err
+    assert "trace-acme" not in captured.err
+    assert "acme" not in captured.err
+    assert "trace-literal-unknown" not in captured.err
+    assert report["total"]["requests"] == 4
+    assert list(report["groups"]) == ["acme", "unknown"]
+    assert report["groups"]["unknown"]["requests"] == 3
+
+
+def test_cost_report_treats_literal_unknown_as_present(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    audit = tmp_path / "literal-unknown.jsonl"
+    record = _summary(5) | {"tenant": "unknown"}
+    audit.write_text(json.dumps(record) + "\n", encoding="utf-8")
+
+    rc = cli_main(["cost", "report", "--audit", str(audit), "--group-by", "tenant"])
+    captured = capsys.readouterr()
+
+    assert rc == 0
+    assert captured.err == ""
+    assert list(json.loads(captured.out)["groups"]) == ["unknown"]
+
+
+def test_cost_report_does_not_warn_for_empty_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    audit = tmp_path / "empty.jsonl"
+    audit.write_text("", encoding="utf-8")
+
+    rc = cli_main(["cost", "report", "--audit", str(audit), "--group-by", "tenant"])
+    captured = capsys.readouterr()
+
+    assert rc == 0
+    assert captured.err == ""
+    report = json.loads(captured.out)
+    assert report["total"]["requests"] == 0
+    assert report["groups"] == {}
+
+
+def test_cost_report_warning_coverage_uses_since_filtered_records(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    audit = tmp_path / "since-partial.jsonl"
+    recent_missing = _summary(5)
+    old_complete = _summary(120) | {"tenant": "acme"}
+    audit.write_text(
+        "\n".join(json.dumps(record) for record in (recent_missing, old_complete)) + "\n",
+        encoding="utf-8",
+    )
+
+    rc = cli_main(
+        ["cost", "report", "--audit", str(audit), "--group-by", "tenant", "--since", "1h"]
+    )
+    captured = capsys.readouterr()
+
+    assert rc == 0
+    assert "none of the 1 records carry a 'tenant' value" in captured.err
+    assert json.loads(captured.out)["total"]["requests"] == 1
+
+    recent_complete = _summary(5) | {"tenant": "acme"}
+    old_missing = _summary(120)
+    audit.write_text(
+        "\n".join(json.dumps(record) for record in (recent_complete, old_missing)) + "\n",
+        encoding="utf-8",
+    )
+    rc = cli_main(
+        ["cost", "report", "--audit", str(audit), "--group-by", "tenant", "--since", "1h"]
+    )
+    captured = capsys.readouterr()
+
+    assert rc == 0
+    assert captured.err == ""
+    assert json.loads(captured.out)["total"]["requests"] == 1
+
+
+def test_cost_report_since_keeps_existing_scoped_budget_accounting(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    audit = tmp_path / "scoped-budget.jsonl"
+    records = [
+        _summary(5) | {"provider": "mock", "tenant": "acme"},
+        _summary(120) | {"provider": "mock", "tenant": "acme"},
+    ]
+    audit.write_text("\n".join(json.dumps(record) for record in records) + "\n", encoding="utf-8")
+    policies = tmp_path / "policies.json"
+    policies.write_text(
+        json.dumps(
+            {
+                "policies": [
+                    {
+                        "id": "tenant-acme",
+                        "scopeType": "tenant",
+                        "scopeValue": "acme",
+                        "window": "total",
+                        "limitUsd": 1.0,
+                        "hardLimitAction": "block",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    rc = cli_main(
+        [
+            "cost",
+            "report",
+            "--audit",
+            str(audit),
+            "--group-by",
+            "provider",
+            "--since",
+            "1h",
+            "--budget-policy",
+            str(policies),
+        ]
+    )
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert rc == 0
+    assert report["total"]["requests"] == 1
+    assert report["budgets"][0]["currentSpendUsd"] == 0.02
 
 
 def test_cost_report_does_not_warn_for_a_present_dimension(

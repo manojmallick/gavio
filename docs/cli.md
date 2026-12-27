@@ -120,7 +120,7 @@ With `--budget-policy` the report also has `budgets`, one entry per policy with 
 { "id": "agent-demo", "scope_type": "agent", "scope_value": "demo", "window": "monthly", "limit_usd": 50 }
 ```
 
-> **Check your dimensions.** Grouping by `tenant`, `feature`, `user`, `endpoint`, `environment`, `workflow` or `tool` only works if the records carry those values. Records written by the `jsonl://` audit sink do not include them, so `--group-by tenant` reports everything under `unknown` and prints a warning on stderr. Group by `agent_id`, `model`, `provider` or `session_id` for audit-sink files, or feed the command records that contain a `cost_dimensions` object.
+> **Check your dimensions.** Grouping by `tenant`, `feature`, `user`, `endpoint`, `environment`, `workflow` or `tool` only works if the records carry those values. Records written by the `jsonl://` audit sink do not include `costDimensions` by default, so tenant and other cost-dimension values are unavailable in those records. The command writes an aggregate warning to stderr when any included record lacks the requested grouping value. The warning reports missing-record coverage after `--since` filtering and does not print dimension values or record identifiers. Records without the value remain in the report's total and are grouped under `unknown`. A literal value `unknown` counts as a supplied value. Group by `agent_id`, `model`, `provider` or `session_id` for audit-sink files, or feed the command records that contain a `cost_dimensions` object.
 
 An unknown `--group-by` value lists the valid keys and exits with `1`.
 
