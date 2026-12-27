@@ -246,15 +246,25 @@ jobs:
 
           result = json.load(open(sys.argv[1], encoding="utf-8"))
           print(f"## Cost report P5: {result['classification']}\n")
-          print("| Rows | Missing tenant | P95 delta by run | Peak RSS growth by run |")
-          print("| ---: | ---: | --- | --- |")
+          print("| Rows | Missing tenant | P95 delta by run | A/A absolute p95 by run | Peak RSS growth by run | Flags |")
+          print("| ---: | ---: | --- | --- | --- | --- |")
           for cell in result["cells"]:
               p95 = ", ".join(
                   f"{run['candidateP95DeltaMs']} ms ({run['candidateP95DeltaPercent']}%)"
                   for run in cell["runs"]
               )
+              aa = ", ".join(f"{run['aaAbsoluteP95DeltaMs']} ms" for run in cell["runs"])
               rss = ", ".join(f"{run['peakRssGrowthPercent']}%" for run in cell["runs"])
-              print(f"| {cell['rows']} | {cell['missingDimensionsPercent']}% | {p95} | {rss} |")
+              flags_by_run = []
+              for run in cell["runs"]:
+                  flags = []
+                  if run["p95ThresholdExceeded"]:
+                      flags.append("p95")
+                  if run["memoryThresholdExceeded"]:
+                      flags.append("RSS")
+                  flags_by_run.append("+".join(flags) or "none")
+              flags = ", ".join(flags_by_run)
+              print(f"| {cell['rows']} | {cell['missingDimensionsPercent']}% | {p95} | {aa} | {rss} | {flags} |")
           print("\nThe JSON artifact contains wheel/input hashes, host details, warnings, and A/A controls.")
           PY
           fi
@@ -263,7 +273,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cost-report-p5-${{ github.run_id }}
+          name: cost-report-p5-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/cost-report-p5.json
           if-no-files-found: warn
           retention-days: 30
