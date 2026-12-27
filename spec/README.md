@@ -60,6 +60,7 @@ serialise to shapes valid against these schemas.
 | [`InspectorEvent.schema.json`](./InspectorEvent.schema.json) | One span event emitted by the gateway's InspectorBus; events sharing a `traceId` assemble into a trace. Content-bearing fields exist only in `full` or `redacted` capture modes |
 | [`PricingAssessment.schema.json`](./PricingAssessment.schema.json) | Exact modeled usage assessment with explicit pricing status, currency, requested and resolved model, rate-card digest and provenance, effective window, component rates, and cache-token breakdown |
 | [`CostReconciliationReport.schema.json`](./CostReconciliationReport.schema.json) | Task-scoped attempt totals over a supplied event window, with per-attempt model/rate-card evidence and explicit modeled-cost limitations |
+| [`CostAttributionReport.schema.json`](./CostAttributionReport.schema.json) | Versioned grouped cost attribution report over persisted runtime-event JSONL, with request and attempt coverage, modeled totals, unknown usage, replay/conflict counts, retries, refusals, and cache hits |
 | [`PiiMatch.schema.json`](./PiiMatch.schema.json) | A single detected PII entity |
 | [`InterceptorResult.schema.json`](./InterceptorResult.schema.json) | One interceptor's observable outcome |
 

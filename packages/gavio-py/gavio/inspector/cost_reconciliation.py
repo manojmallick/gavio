@@ -19,7 +19,8 @@ def build_cost_reconciliation_report(events: list[dict[str, Any]], task_id: str)
     """
     trace_tasks: dict[str, str] = {}
     task_traces: set[str] = set()
-    seen_events: set[str] = set()
+    seen_events: dict[str, dict[str, Any]] = {}
+    conflicting_event_ids: set[str] = set()
     attempts: dict[str, dict[str, Any]] = {}
     denied: set[str] = set()
     cache_hits: set[str] = set()
@@ -31,9 +32,18 @@ def build_cost_reconciliation_report(events: list[dict[str, Any]], task_id: str)
         if not trace_id or not isinstance(event_type, str):
             continue
         event_id = str(event.get("eventId") or f"{trace_id}:{event.get('seq')}:{event_type}")
-        if event_id in seen_events:
+        previous_event = seen_events.get(event_id)
+        if previous_event is not None:
+            if (
+                previous_event != event
+                and previous_event.get("type") in ("provider.call.start", "provider.call.end")
+                and event_type in ("provider.call.start", "provider.call.end")
+            ):
+                _mark_conflicting_delivery(attempts, previous_event)
+                _mark_conflicting_delivery(attempts, event)
+                conflicting_event_ids.add(event_id)
             continue
-        seen_events.add(event_id)
+        seen_events[event_id] = event
 
         if event_type == "trace.start":
             assigned_task = str(data.get("rootRunId") or trace_id)
@@ -49,8 +59,9 @@ def build_cost_reconciliation_report(events: list[dict[str, Any]], task_id: str)
 
         if event_type == "provider.call.start":
             attempt_id = str(data.get("attemptId") or f"{trace_id}:{data.get('attempt', 1)}")
+            attempt_key = _attempt_key(trace_id, attempt_id)
             item = attempts.setdefault(
-                attempt_id,
+                attempt_key,
                 {
                     "attemptId": attempt_id,
                     "traceId": trace_id,
@@ -67,8 +78,9 @@ def build_cost_reconciliation_report(events: list[dict[str, Any]], task_id: str)
             item["attempt"] = data.get("attempt", item.get("attempt"))
         elif event_type == "provider.call.end":
             attempt_id = str(data.get("attemptId") or f"{trace_id}:{data.get('attempt', 1)}")
+            attempt_key = _attempt_key(trace_id, attempt_id)
             item = attempts.setdefault(
-                attempt_id,
+                attempt_key,
                 {
                     "attemptId": attempt_id,
                     "traceId": trace_id,
@@ -100,7 +112,6 @@ def build_cost_reconciliation_report(events: list[dict[str, Any]], task_id: str)
                         item[evidence_key] = assessment[evidence_key]
                 item["source"] = assessment.get("source")
                 item["verification"] = assessment.get("verification")
-                item["reason"] = assessment.get("reason")
             _apply_assessment(item, state)
         elif event_type == "trace.end":
             if data.get("status") == "blocked":
@@ -144,7 +155,9 @@ def build_cost_reconciliation_report(events: list[dict[str, Any]], task_id: str)
         "conflictingAttempts": conflicts,
         "independentBillStatus": "unavailable",
         "taskCorrectness": "ungraded",
-        "attempts": [attempts[key] for key in sorted(attempts)],
+        "attempts": sorted(
+            attempts.values(), key=lambda item: (item["attemptId"], item["traceId"])
+        ),
         "nextAction": (
             "Resolve every unknown or conflicting dispatched attempt "
             "before treating the modeled subtotal as complete."
@@ -152,6 +165,24 @@ def build_cost_reconciliation_report(events: list[dict[str, Any]], task_id: str)
             else "Modeled usage is covered. An independent provider bill is still unavailable."
         ),
     }
+
+
+def _mark_conflicting_delivery(
+    attempts: dict[str, dict[str, Any]], event: dict[str, Any]
+) -> None:
+    """Exclude an attempt when one delivery ID carries conflicting end payloads."""
+    trace_id = str(event.get("traceId") or "")
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    attempt_id = str(data.get("attemptId") or f"{trace_id}:{data.get('attempt', 1)}")
+    item = attempts.get(_attempt_key(trace_id, attempt_id))
+    if item is not None:
+        item["status"] = "conflict"
+        item["amount"] = None
+        item["reason"] = "conflicting-event-id-payload"
+
+
+def _attempt_key(trace_id: str, attempt_id: str) -> str:
+    return f"{trace_id}\0{attempt_id}"
 
 
 def _assessment_state(value: Any) -> dict[str, Any]:

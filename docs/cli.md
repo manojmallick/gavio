@@ -10,7 +10,7 @@ gavio --help
 | Command | What it does |
 |---|---|
 | [`gavio inspect`](#gavio-inspect) | Serve the read-only Inspector dashboard over a saved audit file |
-| [`gavio cost report`](#gavio-cost-report) | Roll up spend, tokens, cache savings and PII counts from audit records |
+| [`gavio cost report`](#gavio-cost-report) | Report spend from audit records or grouped runtime-event JSONL |
 | [`gavio events convert`](#gavio-events-convert) | Convert runtime-event JSONL into OpenTelemetry-style spans |
 | [`gavio policy`](#gavio-policy) | List, verify and sign Policy Packs |
 | [`gavio eval run`](#gavio-eval-run) | Run a prompt eval suite as a CI gate |
@@ -80,17 +80,23 @@ With a token set, requests need an `Authorization: Bearer <token>` header; witho
 ```bash
 gavio cost report --audit audit.jsonl [--group-by KEY] [--since WHEN] \
                   [--budget-policy policy.json] [--usage-elapsed-ratio R] [--pretty]
+gavio cost report --events runtime-events.jsonl --group-by KEY [--since WHEN] [--pretty]
 ```
 
-Reads audit records and prints one JSON report on stdout. Use `--pretty` for indented output.
+Choose exactly one input. `--audit` reads one AuditRecord or per-trace summary
+per JSONL line and returns the existing Cost Governance v2 report. `--events`
+reads persisted runtime events with `schemaVersion: "1.0"` and returns the
+versioned [Cost Attribution v1 report](../spec/CostAttributionReport.schema.json).
+Both forms print one JSON report on stdout. Use `--pretty` for indented output.
 
 | Option | Meaning |
 |---|---|
-| `--audit PATH` | Required. JSONL audit or runtime summary file |
-| `--group-by KEY` | Group the report. One of `agent_id`, `endpoint`, `environment`, `feature`, `middleware_chain`, `model`, `provider`, `session_id`, `tenant`, `tool`, `user`, `workflow` |
-| `--since WHEN` | Only include records from this time on. An ISO 8601 timestamp (`2026-10-01T00:00:00Z`, `2026-10-01T00:00:00+02:00`; no zone means UTC) or a duration back from now: `30m`, `1h`, `7d`, `2w` (`s`, `m`, `h`, `d`, `w`). Anything else is rejected with a one-line error |
-| `--budget-policy PATH` | A budget policy JSON file: one policy object, a list, or `{"policies": [...]}`. Can be repeated |
-| `--usage-elapsed-ratio R` | Fraction of the budget window already elapsed, for the forecast: forecast = spend so far ÷ R. Default `1.0` (no extrapolation) |
+| `--audit PATH` | AuditRecord JSONL or per-trace summary JSONL; mutually exclusive with `--events` |
+| `--events PATH` | Runtime-event JSONL; requires `--group-by`, and cannot be combined with budget options |
+| `--group-by KEY` | One of `agent_id`, `endpoint`, `environment`, `feature`, `middleware_chain`, `model`, `provider`, `session_id`, `tenant`, `tool`, `user`, `workflow` |
+| `--since WHEN` | For `--audit`, filter records. For `--events`, keep whole traces whose `trace.start.data.wallTimeUtc` is at or after the cutoff; every trace needs that timestamp. Accepts ISO 8601 or a duration back from now: `30m`, `1h`, `7d`, `2w` (`s`, `m`, `h`, `d`, `w`) |
+| `--budget-policy PATH` | Audit input only. A policy object, list, or `{"policies": [...]}`; can be repeated |
+| `--usage-elapsed-ratio R` | Audit input only. Fraction of the budget window elapsed for forecast calculation; default `1.0` |
 
 The report has `groups` (requests, cost, average cost, tokens, latency p50/p95/p99, cache hits and savings, errors, retry overhead, PII counts per type), `topSpend` and `total`. Example, grouped by model:
 
@@ -120,7 +126,32 @@ With `--budget-policy` the report also has `budgets`, one entry per policy with 
 { "id": "agent-demo", "scope_type": "agent", "scope_value": "demo", "window": "monthly", "limit_usd": 50 }
 ```
 
-> **Check your dimensions.** Grouping by `tenant`, `feature`, `user`, `endpoint`, `environment`, `workflow` or `tool` only works if the records carry those values. Records written by the `jsonl://` audit sink do not include `costDimensions` by default, so tenant and other cost-dimension values are unavailable in those records. The command writes an aggregate warning to stderr when any included record lacks the requested grouping value. The warning reports missing-record coverage after `--since` filtering and does not print dimension values or record identifiers. Records without the value remain in the report's total and are grouped under `unknown`. A literal value `unknown` counts as a supplied value. Group by `agent_id`, `model`, `provider` or `session_id` for audit-sink files, or feed the command records that contain a `cost_dimensions` object.
+For `--events`, tenant, feature, user, endpoint, environment, workflow and tool
+come from `trace.start.data.costDimensions`. Agent and session come from the
+same event. Provider and model totals follow each actual `provider.call.start`
+attempt, so fallback spend stays under the provider and model that ran. A
+middleware chain comes from `trace.end.data.interceptorsFired`.
+
+Missing values are represented by JSON `null`, distinct from a literal value
+such as `"unknown"`. Unassigned known amounts remain in the total and in the
+null group. The report separates request and attempt coverage, exact known
+subtotals by currency, unknown and conflicting attempts, retries, pre-dispatch
+refusals, and cache hits. Replayed events with the same ID and payload count
+once; conflicting payloads are surfaced and identifiable affected attempt
+amounts are excluded. The report describes modeled usage from the supplied
+event window, not a provider invoice or full task history.
+
+`--events` reads an existing event file; it does not enable export. Protect the
+file and its retention: cost dimensions can contain pseudonymous identifiers,
+and the JSONL exporter can be configured to retain content-bearing fields
+instead of its metadata-only default. The default JSONL audit sink remains
+unchanged and does not persist `costDimensions` by default. Budget policies and
+forecasts are supported with `--audit`, not with `--events`.
+
+For `--audit`, records without the grouping value remain in the report total
+under the legacy `unknown` key. A literal `unknown` is also a supplied string
+there. The existing aggregate stderr warning does not print dimension values or
+record identifiers.
 
 An unknown `--group-by` value lists the valid keys and exits with `1`.
 

@@ -19,7 +19,8 @@ public final class CostReconciliationReport {
     public static Map<String, Object> build(List<Map<String, Object>> events, String taskId) {
         Map<String, String> traceTasks = new HashMap<>();
         Set<String> taskTraces = new HashSet<>();
-        Set<String> seenEvents = new HashSet<>();
+        Map<String, Map<String, Object>> seenEvents = new HashMap<>();
+        Set<String> conflictingEventIds = new HashSet<>();
         Map<String, Map<String, Object>> attempts = new HashMap<>();
         Set<String> denied = new HashSet<>();
         Set<String> cacheHits = new HashSet<>();
@@ -31,7 +32,18 @@ public final class CostReconciliationReport {
             if (traceId == null || type == null) continue;
             String eventId = string(event.get("eventId"));
             if (eventId == null) eventId = traceId + ":" + String.valueOf(event.get("seq")) + ":" + type;
-            if (!seenEvents.add(eventId)) continue;
+            Map<String, Object> previousEvent = seenEvents.get(eventId);
+            if (previousEvent != null) {
+                if (!previousEvent.equals(event)
+                        && isProviderAttemptEvent(previousEvent.get("type"))
+                        && isProviderAttemptEvent(type)) {
+                    markConflictingDelivery(attempts, previousEvent);
+                    markConflictingDelivery(attempts, event);
+                    conflictingEventIds.add(eventId);
+                }
+                continue;
+            }
+            seenEvents.put(eventId, event);
             if ("trace.start".equals(type)) {
                 String assignedTask = value(data.get("rootRunId"), traceId);
                 traceTasks.put(traceId, assignedTask);
@@ -44,13 +56,15 @@ public final class CostReconciliationReport {
 
             if ("provider.call.start".equals(type)) {
                 String attemptId = value(data.get("attemptId"), traceId + ":" + value(data.get("attempt"), "1"));
-                Map<String, Object> item = attempts.computeIfAbsent(attemptId, id -> newAttempt(id, traceId));
+                Map<String, Object> item = attempts.computeIfAbsent(attemptKey(traceId, attemptId),
+                        id -> newAttempt(attemptId, traceId));
                 item.put("provider", data.getOrDefault("provider", item.get("provider")));
                 item.put("model", data.getOrDefault("model", item.get("model")));
                 item.put("attempt", data.getOrDefault("attempt", item.get("attempt")));
             } else if ("provider.call.end".equals(type)) {
                 String attemptId = value(data.get("attemptId"), traceId + ":" + value(data.get("attempt"), "1"));
-                Map<String, Object> item = attempts.computeIfAbsent(attemptId, id -> newAttempt(id, traceId));
+                Map<String, Object> item = attempts.computeIfAbsent(attemptKey(traceId, attemptId),
+                        id -> newAttempt(attemptId, traceId));
                 Map<String, Object> assessment = objectMap(data.get("gavioCostAssessment"));
                 Map<String, Object> state = assessmentState(assessment);
                 item.put("providerStatus", data.get("status"));
@@ -63,7 +77,6 @@ public final class CostReconciliationReport {
                     }
                     item.put("source", assessment.get("source"));
                     item.put("verification", assessment.get("verification"));
-                    item.put("reason", assessment.get("reason"));
                 }
                 applyAssessment(item, state);
             } else if ("trace.end".equals(type)) {
@@ -95,7 +108,8 @@ public final class CostReconciliationReport {
         Set<String> attemptedTraces = new HashSet<>();
         attempts.values().forEach(item -> attemptedTraces.add(String.valueOf(item.get("traceId"))));
         List<Map<String, Object>> orderedAttempts = new ArrayList<>(attempts.values());
-        orderedAttempts.sort(Comparator.comparing(item -> String.valueOf(item.get("attemptId"))));
+        orderedAttempts.sort(Comparator.comparing((Map<String, Object> item) -> String.valueOf(item.get("attemptId")))
+                .thenComparing(item -> String.valueOf(item.get("traceId"))));
 
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("schemaVersion", "gavio.cost-reconciliation.v1");
@@ -118,6 +132,28 @@ public final class CostReconciliationReport {
                 ? "Resolve every unknown or conflicting dispatched attempt before treating the modeled subtotal as complete."
                 : "Modeled usage is covered. An independent provider bill is still unavailable.");
         return report;
+    }
+
+    private static void markConflictingDelivery(Map<String, Map<String, Object>> attempts,
+            Map<String, Object> event) {
+        String traceId = string(event.get("traceId"));
+        if (traceId == null) return;
+        Map<String, Object> data = objectMap(event.get("data"));
+        String attemptId = value(data.get("attemptId"),
+                traceId + ":" + value(data.get("attempt"), "1"));
+        Map<String, Object> item = attempts.get(attemptKey(traceId, attemptId));
+        if (item == null) return;
+        item.put("status", "conflict");
+        item.put("amount", null);
+        item.put("reason", "conflicting-event-id-payload");
+    }
+
+    private static boolean isProviderAttemptEvent(Object type) {
+        return "provider.call.start".equals(type) || "provider.call.end".equals(type);
+    }
+
+    private static String attemptKey(String traceId, String attemptId) {
+        return traceId + "\u0000" + attemptId;
     }
 
     private static Map<String, Object> newAttempt(String attemptId, String traceId) {
@@ -178,6 +214,9 @@ public final class CostReconciliationReport {
         if ("priced".equals(newStatus) || "free".equals(newStatus)
                 || (!"priced".equals(oldStatus) && !"free".equals(oldStatus))) {
             item.putAll(next);
+            if (("priced".equals(newStatus) || "free".equals(newStatus)) && !next.containsKey("reason")) {
+                item.put("reason", null);
+            }
         }
     }
 

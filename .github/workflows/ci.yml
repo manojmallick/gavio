@@ -33,9 +33,14 @@ jobs:
         with:
           node-version: "22"
       - name: Tests for the checks
-        run: node --test scripts/check-docs-truth.test.mjs scripts/gen-benchmark-results.test.mjs scripts/gen-inspector-docs.test.mjs benchmarks/eval-judge-evidence/generate.test.mjs
+        run: node --test scripts/check-docs-truth.test.mjs scripts/check-quickstart-truth.test.mjs scripts/gen-benchmark-results.test.mjs scripts/gen-inspector-docs.test.mjs benchmarks/eval-judge-evidence/generate.test.mjs
       - name: Docs agree with the package version and spec/
         run: node scripts/check-docs-truth.mjs
+      - name: Quickstart docs match tested example sources
+        run: node scripts/check-quickstart-truth.mjs
+      - name: Build the documentation site
+        run: npm ci && npm run docs:build
+        working-directory: docs-vp
       - name: benchmarks/RESULTS.md matches benchmarks/latest.json
         run: node scripts/gen-benchmark-results.mjs --check
       - name: Inspector budget docs match spec and harnesses
@@ -172,6 +177,10 @@ jobs:
         # reactor `mvn install` into an isolated local repository; see
         # examples/README.md "Run against the in-repo SDKs".
         run: node scripts/run-examples.mjs
+      - name: Cost Attribution P1 writer and consumer matrix
+        run: |
+          python3 -m pip install --quiet -e packages/gavio-py
+          node scripts/check-cost-attribution-matrix.mjs
 
   benchmarks:
     name: Inspector overhead benchmarks

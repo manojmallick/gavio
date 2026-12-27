@@ -122,6 +122,15 @@ function checkStatusAndMap(root, version, errors) {
     errors.push(`README.md:${lineOf(readme, status.index)}: status line says v${status[1]}, package is ${version}`)
   }
 
+  const navPath = 'docs-vp/.vitepress/config.mts'
+  const navConfig = read(root, navPath)
+  const navVersion = /text:\s*'v(\d+\.\d+\.\d+)'/.exec(navConfig)
+  if (navVersion === null) {
+    errors.push(`${navPath}: navigation must show the current package version`)
+  } else if (navVersion[1] !== version) {
+    errors.push(`${navPath}: navigation says v${navVersion[1]}, package is ${version}`)
+  }
+
   const rows = [...readme.matchAll(new RegExp(`^\\| \`(${SEMVER})\` \\|`, 'gm'))].map((m) => m[1])
   if (rows.length === 0) {
     errors.push('README.md: version map has no rows')

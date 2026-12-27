@@ -16,10 +16,14 @@ public final class CostGovernanceEvidenceDemo {
         List<Map<String, Object>> partialEvents = maps(fixture.get("partialEvents"));
         List<Map<String, Object>> finalEvents = new ArrayList<>(partialEvents);
         finalEvents.addAll(maps(fixture.get("lateEvents")));
+        List<Map<String, Object>> replayedEvents = new ArrayList<>(finalEvents);
+        replayedEvents.addAll(maps(fixture.get("lateEvents")));
         Map<String, Object> partial = CostReconciliationReport.build(partialEvents, taskId);
         Map<String, Object> complete = CostReconciliationReport.build(finalEvents, taskId);
+        Map<String, Object> replayed = CostReconciliationReport.build(replayedEvents, taskId);
         assertFields(partial, map(fixture.get("expectedPartial")));
         assertFields(complete, map(fixture.get("expectedFinal")));
+        assertFields(replayed, map(fixture.get("expectedFinal")));
 
         PricingProvider.RateCard demoCard = new PricingProvider.RateCard(
                 "DEV-01", "dev-model", "2", "8", 1_000_000, "USD", null,
@@ -32,24 +36,39 @@ public final class CostGovernanceEvidenceDemo {
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> attempts = (List<Map<String, Object>>) complete.get("attempts");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> partialAttempts = (List<Map<String, Object>>) partial.get("attempts");
+        Map<String, Object> unresolved = partialAttempts.stream()
+                .filter(item -> "trace-r6:1".equals(item.get("attemptId"))).findFirst()
+                .orElseThrow(() -> new IllegalStateException("A5 unresolved attempt was not reported"));
+        require("unknown".equals(unresolved.get("status")) && unresolved.get("amount") == null,
+                "A5 must remain visibly unresolved before correction");
+        require(complete.get("knownModeledSubtotalUsd").equals(replayed.get("knownModeledSubtotalUsd")),
+                "replaying the late A5 event changed the known subtotal");
         List<Map<String, Object>> retryAttempts = attempts.stream()
                 .filter(item -> "trace-r3".equals(item.get("traceId"))).toList();
-        System.out.println("Exact modeled usage: " + assessed.amount() + " " + assessed.currency() + " (synthetic card)");
-        System.out.println("Pricing evidence: requested " + assessed.requestedModel() + " -> resolved " + assessed.model()
-                + ", " + assessed.resolutionSource() + ", " + assessed.rateCardDigest());
-        System.out.println("Rate components: " + assessed.rateComponents().stream()
-                .map(part -> part.component() + "=" + part.tokens() + " @ " + part.ratePerUnit() + "/" + part.unitTokens())
-                .collect(java.util.stream.Collectors.joining(", ")));
-        System.out.println("Policy evidence: " + complete.get("deniedBeforeDispatch")
-                + " request blocked before dispatch, therefore no provider attempt is charged for it");
-        System.out.println("Routing evidence: " + retryAttempts.get(0).get("provider") + " "
-                + retryAttempts.get(0).get("providerStatus") + " -> " + retryAttempts.get(1).get("provider")
-                + " " + retryAttempts.get(1).get("providerStatus"));
-        System.out.println("Observability: " + partial.get("coverage") + " at "
-                + partial.get("knownModeledSubtotalUsd") + " USD -> " + complete.get("coverage") + " at "
-                + complete.get("knownModeledSubtotalUsd") + " USD after late usage");
-        System.out.println("Evidence limits: independent bill " + complete.get("independentBillStatus")
-                + ", task correctness " + complete.get("taskCorrectness"));
+        System.out.println("DEV-01 rates are fictional USD per 1M tokens. Uncached input 2, cache reads 0.5, cache writes 4, output 8.");
+        System.out.println("These values are invented for this deterministic example.");
+        System.out.println("Before correction, " + partial.get("requestCount") + " requests, "
+                + partial.get("providerAttempts") + " provider attempts, " + partial.get("retries") + " retry, "
+                + partial.get("localCacheHits") + " local cache hit, and " + partial.get("deniedBeforeDispatch")
+                + " refusal before dispatch.");
+        System.out.println("Known modeled subtotal is " + partial.get("knownModeledSubtotalUsd") + " USD with "
+                + String.valueOf(partial.get("coverage")).toUpperCase() + " coverage.");
+        System.out.println("Unresolved attempt " + unresolved.get("attemptId") + " is A5. Reason "
+                + unresolved.get("reason") + ".");
+        System.out.println("R5 was refused because unlisted-model has no rate entry. It caused no provider dispatch or charge. Model price remains unresolved.");
+        System.out.println("Retry attempt " + retryAttempts.get(0).get("attemptId") + " ended with "
+                + retryAttempts.get(0).get("providerStatus") + " at " + retryAttempts.get(0).get("amount")
+                + " USD. Attempt " + retryAttempts.get(1).get("attemptId") + " succeeded at "
+                + retryAttempts.get(1).get("amount") + " USD.");
+        System.out.println("Late A5 usage adds 0.000280000000 USD for 100 uncached input tokens and 10 output tokens.");
+        System.out.println("Corrected modeled subtotal is " + complete.get("knownModeledSubtotalUsd") + " USD with "
+                + String.valueOf(complete.get("coverage")).toUpperCase() + " coverage.");
+        System.out.println("Replaying the same late event keeps the total at " + replayed.get("knownModeledSubtotalUsd")
+                + " USD.");
+        System.out.println("Evidence boundaries remain. Independent provider bill status is " + complete.get("independentBillStatus")
+                + " and task correctness is " + complete.get("taskCorrectness") + ".");
     }
 
     private static void assertFields(Map<String, Object> actual, Map<String, Object> expected) {

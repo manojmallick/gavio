@@ -67,7 +67,7 @@ export default defineConfig({
     nav: [
       { text: 'Docs', link: '/guide/getting-started', activeMatch: '/guide/' },
       {
-        text: 'v3.3.0',
+        text: 'v4.0.0',
         items: [
           { text: 'Changelog', link: 'https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md' },
           { text: 'Releasing', link: 'https://github.com/manojmallick/gavio/blob/main/RELEASING.md' },
@@ -98,6 +98,7 @@ export default defineConfig({
           { text: 'Troubleshooting', link: '/guide/troubleshooting' },
           { text: 'Stability', link: '/guide/stability' },
           { text: 'Roadmap', link: '/guide/roadmap' },
+          { text: 'v4.0.1 and v4.1 status', link: '/guide/v4.0.1-v4.1-status' },
           { text: 'Learning Resources', link: '/guide/learning-resources' },
         ],
       },

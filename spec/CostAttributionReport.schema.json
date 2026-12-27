@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gavio.dev/spec/CostAttributionReport.schema.json",
+  "title": "Gavio Cost Attribution Report",
+  "description": "Dimension-grouped modeled cost over a supplied runtime-event JSONL window; not an independent provider invoice.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "evidenceScope",
+    "inputFormat",
+    "groupBy",
+    "coverage",
+    "eventCount",
+    "uniqueEventCount",
+    "replayedEventDeliveries",
+    "conflictingEventIds",
+    "requestCount",
+    "requestsWithGroupValue",
+    "requestsWithoutGroupValue",
+    "attemptsWithGroupValue",
+    "attemptsWithoutGroupValue",
+    "malformedDimensionValues",
+    "conflictingDimensionAssignments",
+    "providerAttempts",
+    "retries",
+    "deniedBeforeDispatch",
+    "localCacheHits",
+    "knownModeledSubtotalByCurrency",
+    "knownModeledSubtotalUsd",
+    "attributedKnownSubtotalByCurrency",
+    "unassignedKnownSubtotalByCurrency",
+    "unknownDispatchedAttempts",
+    "conflictingAttempts",
+    "independentBillStatus",
+    "taskCorrectness",
+    "groups",
+    "attempts",
+    "nextAction"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "gavio.cost-attribution.v1" },
+    "evidenceScope": { "const": "supplied-event-window" },
+    "inputFormat": { "const": "gavio.runtime-event.v1" },
+    "groupBy": {
+      "enum": [
+        "provider", "model", "agent_id", "session_id", "feature", "tenant",
+        "user", "endpoint", "environment", "workflow", "tool", "middleware_chain"
+      ]
+    },
+    "coverage": { "enum": ["complete", "partial"] },
+    "eventCount": { "type": "integer", "minimum": 0 },
+    "uniqueEventCount": { "type": "integer", "minimum": 0 },
+    "replayedEventDeliveries": { "type": "integer", "minimum": 0 },
+    "conflictingEventIds": { "type": "integer", "minimum": 0 },
+    "requestCount": { "type": "integer", "minimum": 0 },
+    "requestsWithGroupValue": { "type": "integer", "minimum": 0 },
+    "requestsWithoutGroupValue": { "type": "integer", "minimum": 0 },
+    "attemptsWithGroupValue": { "type": "integer", "minimum": 0 },
+    "attemptsWithoutGroupValue": { "type": "integer", "minimum": 0 },
+    "malformedDimensionValues": { "type": "integer", "minimum": 0 },
+    "conflictingDimensionAssignments": { "type": "integer", "minimum": 0 },
+    "providerAttempts": { "type": "integer", "minimum": 0 },
+    "retries": { "type": "integer", "minimum": 0 },
+    "deniedBeforeDispatch": { "type": "integer", "minimum": 0 },
+    "localCacheHits": { "type": "integer", "minimum": 0 },
+    "knownModeledSubtotalByCurrency": { "$ref": "#/$defs/currencyTotals" },
+    "knownModeledSubtotalUsd": { "$ref": "#/$defs/nullableAmount" },
+    "attributedKnownSubtotalByCurrency": { "$ref": "#/$defs/currencyTotals" },
+    "unassignedKnownSubtotalByCurrency": { "$ref": "#/$defs/currencyTotals" },
+    "unknownDispatchedAttempts": { "type": "integer", "minimum": 0 },
+    "conflictingAttempts": { "type": "integer", "minimum": 0 },
+    "independentBillStatus": { "const": "unavailable" },
+    "taskCorrectness": { "const": "ungraded" },
+    "groups": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/group" }
+    },
+    "attempts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/attempt" }
+    },
+    "nextAction": { "type": "string", "minLength": 1 }
+  },
+  "$defs": {
+    "amount": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{12}$"
+    },
+    "nullableAmount": {
+      "oneOf": [
+        { "$ref": "#/$defs/amount" },
+        { "type": "null" }
+      ]
+    },
+    "currencyTotals": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/amount" }
+    },
+    "nullableGroupValue": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "null" }
+      ]
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value", "requests", "providerAttempts", "retries", "deniedBeforeDispatch",
+        "localCacheHits", "knownModeledSubtotalByCurrency", "unknownDispatchedAttempts",
+        "conflictingAttempts"
+      ],
+      "properties": {
+        "value": { "$ref": "#/$defs/nullableGroupValue" },
+        "requests": { "type": "integer", "minimum": 0 },
+        "providerAttempts": { "type": "integer", "minimum": 0 },
+        "retries": { "type": "integer", "minimum": 0 },
+        "deniedBeforeDispatch": { "type": "integer", "minimum": 0 },
+        "localCacheHits": { "type": "integer", "minimum": 0 },
+        "knownModeledSubtotalByCurrency": { "$ref": "#/$defs/currencyTotals" },
+        "unknownDispatchedAttempts": { "type": "integer", "minimum": 0 },
+        "conflictingAttempts": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attemptId", "traceId", "groupValue", "provider", "model", "status",
+        "amount", "currency", "reason"
+      ],
+      "properties": {
+        "attemptId": { "type": "string", "minLength": 1 },
+        "traceId": { "type": "string", "minLength": 1 },
+        "groupValue": { "$ref": "#/$defs/nullableGroupValue" },
+        "provider": { "type": ["string", "null"] },
+        "model": { "type": ["string", "null"] },
+        "status": { "enum": ["pending", "priced", "free", "unknown", "conflict"] },
+        "amount": { "$ref": "#/$defs/nullableAmount" },
+        "currency": { "type": ["string", "null"] },
+        "reason": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

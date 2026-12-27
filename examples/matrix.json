@@ -324,6 +324,14 @@
       "python": { "path": "examples/python/41-loop-progress-governance" },
       "javascript": { "path": "examples/javascript/41-loop-progress-governance" },
       "java": { "path": "examples/java/41-loop-progress-governance" }
+    },
+    {
+      "id": "42",
+      "title": "Persisted Cost Attribution",
+      "needsKey": "no",
+      "python": { "path": "examples/python/42-cost-attribution-report" },
+      "javascript": { "path": "examples/javascript/42-cost-attribution-report" },
+      "java": { "path": "examples/java/42-cost-attribution-report" }
     }
   ]
 }

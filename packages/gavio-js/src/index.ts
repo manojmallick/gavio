@@ -27,6 +27,7 @@ export type { GatewayOptions, CompleteOptions, EmbedOptions } from './gateway.js
 
 export { Inspector } from './inspector/inspector.js'
 export { buildCostReconciliationReport } from './inspector/cost-reconciliation.js'
+export { buildCostAttributionReport } from './inspector/cost-attribution.js'
 export { InspectorBus } from './inspector/bus.js'
 export type { InspectorConfig, InspectorMode } from './inspector/config.js'
 export type { InspectorEvent } from './inspector/events.js'
