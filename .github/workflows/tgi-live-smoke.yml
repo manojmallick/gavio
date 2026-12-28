@@ -43,6 +43,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Use a Rust toolchain compatible with the pinned TGI dependencies
+        run: |
+          sed -i 's/1.85.1/1.91.1/g' tgi-source/rust-toolchain.toml tgi-source/Dockerfile_llamacpp
+          sed -i 's/cargo install cargo-chef --locked/cargo install cargo-chef --locked --version 0.1.79/' \
+            tgi-source/Dockerfile_llamacpp
+          grep -nE 'channel =|default-toolchain|cargo install cargo-chef' \
+            tgi-source/rust-toolchain.toml tgi-source/Dockerfile_llamacpp
+
       - name: Build TGI v3.3.7 llama.cpp CPU image
         run: >-
           docker build --platform linux/amd64

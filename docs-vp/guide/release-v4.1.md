@@ -133,11 +133,12 @@ node --test scripts/check-docs-truth.test.mjs
 Also run the full SDK test suites, example parity, and VitePress production
 build. Upload the machine-readable benchmark and conformance evidence to CI.
 
-The v4.1.0 stable gate currently fails for the expected pre-release reasons.
-All three SDKs still report version 4.0.0, and the changelog has no dated
-4.1.0 section or `v4.1.0...HEAD` compare link. Create those changes only in
-the release-preparation PR after the feature scope is accepted, then rerun the
-gate.
+The hosted stable-release job passes against the current 4.0.0 manifests. The
+explicit v4.1.0 invocation still fails for expected pre-release reasons. All
+three SDKs report version 4.0.0, and the changelog has no dated 4.1.0 section
+or `v4.1.0...HEAD` compare link. Create those changes only in the
+release-preparation PR after the feature scope is accepted, then rerun the
+v4.1.0 gate.
 
 ### 5. Prepare and publish the release
 
