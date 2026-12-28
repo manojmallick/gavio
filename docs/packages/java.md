@@ -70,7 +70,7 @@ implementation("io.github.manojmallick:gavio-interceptor-pii:4.0.0")
 | `gavio-provider-azure` | `AzureOpenAiAdapter` |
 | `gavio-provider-openrouter` | `OpenRouterAdapter` |
 | `gavio-provider-ollama` | `OllamaAdapter` (local, free) |
-| `gavio-provider-mistral` (v4.1 candidate) | `MistralAdapter` |
+| `gavio-provider-mistral` (merged for unreleased v4.1) | `MistralAdapter` |
 | `gavio-testing` | `GavioTestKit`, `MockProvider`, `GavioAssertions` |
 
 ---
@@ -435,13 +435,13 @@ var guard = PiiGuard.builder()
 | Discovery Engine / Vertex AI Search | `DISCOVERY_ENGINE` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` |
 | OpenRouter | `OPENROUTER` | `OPENROUTER_API_KEY` |
 | Ollama | `OLLAMA` | — (local; `OLLAMA_HOST`) |
-| Mistral La Plateforme (v4.1 candidate) | `MISTRAL` | `MISTRAL_API_KEY` |
+| Mistral La Plateforme (merged for unreleased v4.1) | `MISTRAL` | `MISTRAL_API_KEY` |
 | Mock | dev mode / `MockProvider` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; OpenRouter was added
 in **v0.13.0** (add the matching `gavio-provider-*` artifact).
 
-The Mistral candidate uses native `/v1/chat/completions` and supports the
+The merged Mistral adapter uses native `/v1/chat/completions` and supports the
 official `global`, `eu`, and `us` inference hosts. Only official EU/US hosts
 declare inference jurisdiction. Global and arbitrary custom base URLs remain
 unknown for residency. Complete calls support function tools and provider

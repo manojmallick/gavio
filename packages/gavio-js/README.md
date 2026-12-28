@@ -67,7 +67,7 @@ Bedrock requires an explicit model ID and uses `AWS_BEARER_TOKEN_BEDROCK` plus
 credential-chain or SigV4 support, and rejects streaming, images, and Prompt
 Management ARNs.
 
-The v4.1 Mistral candidate uses the native Chat Completions endpoint and reads
+The merged, unreleased v4.1 Mistral adapter uses the native Chat Completions endpoint and reads
 `MISTRAL_API_KEY` by default. Select the official inference host with
 `mistralAdapter({ region: 'global' | 'eu' | 'us' })` from `gavio/providers`.
 Only the official EU and US hosts declare inference jurisdiction. Global and
@@ -372,7 +372,7 @@ Every feature is an interceptor you compose explicitly — no hidden magic.
   `Gateway.fromConfig()` construction (`F-DX-05`).
 - **Providers** — OpenAI, Anthropic, Gemini, Azure OpenAI, Discovery Engine /
   Vertex AI Search, OpenRouter, Ollama, AWS Bedrock Converse, Mistral La
-  Plateforme (v4.1 candidate), Mock.
+  Plateforme (merged for unreleased v4.1), Mock.
 
 See the [documentation site](https://manojmallick.github.io/gavio), the
 [JavaScript guide](../../docs/packages/javascript.md), the runnable
