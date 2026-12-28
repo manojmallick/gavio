@@ -30,7 +30,7 @@ def main() -> None:
     bundle = build_production_trust_bundle(
         bundle_id="trust-prod-support-2026-07-12",
         generated_at="2026-07-12T12:00:00Z",
-        release={"version": "4.0.0", "tag": "v4.0.0", "commit": "local-example"},
+        release={"version": "4.1.0", "tag": "v4.1.0", "commit": "local-example"},
         runtime={
             "environment": "production",
             "policySource": "project:prod-support",

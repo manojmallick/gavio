@@ -11,12 +11,16 @@ estimate cap that excludes the expensive route. The fallback case allows one
 attempt per route. Circuit thresholds are set above the number of measured
 requests so the test keeps measuring fallback rather than a warmed circuit.
 
-Run from the repository root after building the JavaScript SDK and installing
-the Java reactor modules:
+Run from the repository root. Build the candidate JavaScript SDK and install
+the Java reactor locally first so the benchmark resolves v4.1.0 before it is
+published:
 
 ```bash
+npm --prefix packages/gavio-js ci
+npm --prefix packages/gavio-js run build
+mvn -f packages/gavio-java/pom.xml install -DskipTests
 PYTHONPATH=packages/gavio-py python3.11 benchmarks/policy-routing/bench.py
-cd benchmarks/policy-routing && npm install --package-lock=false && npm run bench
+(cd benchmarks/policy-routing && npm install --package-lock=false && npm run bench)
 mvn -f benchmarks/policy-routing/pom.xml compile exec:java
 ```
 

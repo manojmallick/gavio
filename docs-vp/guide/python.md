@@ -173,11 +173,30 @@ PiiGuard(scanners=policy_pack_scanners(core_policy_pack(), fintech, custom))
 | Gemini | `"gemini"` / `Provider.GEMINI` | `GEMINI_API_KEY` | e.g. `gemini-2.0-flash` |
 | Azure OpenAI | `"azure_openai"` / `Provider.AZURE_OPENAI` | `AZURE_OPENAI_API_KEY` + `AZURE_OPENAI_ENDPOINT` | your deployment name |
 | Discovery Engine / Vertex AI Search | `"discovery_engine"` / `Provider.DISCOVERY_ENGINE` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` | `discovery_engine` (default label) |
+| OpenRouter | `"openrouter"` / `Provider.OPENROUTER` | `OPENROUTER_API_KEY` | `openai/gpt-4o` (default) |
 | Ollama | `"ollama"` / `Provider.OLLAMA` | — (local; `OLLAMA_HOST`) | any pulled model, e.g. `llama3.2` — cost $0 |
+| AWS Bedrock Converse | `"bedrock"` / `Provider.BEDROCK` | `AWS_BEARER_TOKEN_BEDROCK`, `AWS_REGION` | explicit Bedrock model ID |
+| Mistral La Plateforme (v4.1.0 candidate) | `"mistral"` / `Provider.MISTRAL` | `MISTRAL_API_KEY` | e.g. `mistral-small-latest` |
+| vLLM (v4.1.0 candidate) | `"vllm"` / `Provider.VLLM` | optional `VLLM_BASE_URL`, `VLLM_API_KEY` | model served by vLLM |
+| TGI (v4.1.0 candidate) | `"tgi"` / `Provider.TGI` | optional `TGI_BASE_URL`, `TGI_API_KEY` | model served by TGI |
 | Mock | `"mock"` / dev mode | — | `mock` |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; every adapter uses
 stdlib HTTP (no vendor SDK).
+
+Bedrock uses bearer API-key authentication and non-streaming Converse requests.
+It does not use the AWS IAM credential chain or SigV4. The vLLM and TGI adapters
+use OpenAI-compatible Chat Completions. Complete calls support tools. Text
+streaming rejects tools and reports estimated usage. Endpoint regions are
+operator declared. Live evidence covers only the pinned CPU/model pairs in the
+[provider matrix](provider-matrix.md).
+
+Bedrock uses bearer API-key authentication and non-streaming Converse requests.
+It does not use the AWS IAM credential chain or SigV4. The vLLM and TGI adapters
+use OpenAI-compatible Chat Completions. Complete calls support tools. Text
+streaming rejects tools and reports estimated usage. Endpoint regions are
+operator declared. Live evidence covers only the pinned CPU/model pairs in the
+[provider matrix](provider-matrix.md).
 
 ### Google Discovery Engine / Vertex AI Search (F-ADP-05)
 
@@ -436,7 +455,7 @@ from gavio import build_production_trust_bundle, verify_production_trust_bundle
 bundle = build_production_trust_bundle(
     bundle_id="trust-prod-support-2026-07-12",
     generated_at="2026-07-12T12:00:00Z",
-    release={"version": "4.0.0", "tag": "v4.0.0"},
+    release={"version": "4.1.0", "tag": "v4.1.0"},
     runtime={
         "environment": "production",
         "policySource": "project:prod-support",

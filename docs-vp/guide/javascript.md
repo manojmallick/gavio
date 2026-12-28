@@ -224,10 +224,22 @@ const guard = piiGuard({ scanners: policyPackScanners(corePolicyPack(), fintech,
 | Gemini | `'gemini'` | `GEMINI_API_KEY` |
 | Azure OpenAI | `'azure_openai'` | `AZURE_OPENAI_API_KEY` + `AZURE_OPENAI_ENDPOINT` |
 | Discovery Engine / Vertex AI Search | `'discovery_engine'` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` |
+| OpenRouter | `'openrouter'` | `OPENROUTER_API_KEY` |
 | Ollama | `'ollama'` | — (local; `OLLAMA_HOST`) |
+| AWS Bedrock Converse | `'bedrock'` | `AWS_BEARER_TOKEN_BEDROCK`, `AWS_REGION` |
+| Mistral La Plateforme (v4.1.0 candidate) | `'mistral'` | `MISTRAL_API_KEY` |
+| vLLM (v4.1.0 candidate) | `'vllm'` | optional `VLLM_BASE_URL`, `VLLM_API_KEY` |
+| TGI (v4.1.0 candidate) | `'tgi'` | optional `TGI_BASE_URL`, `TGI_API_KEY` |
 | Mock | dev mode / `mockProvider()` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**.
+
+Bedrock uses bearer API-key authentication and non-streaming Converse requests.
+It does not use the AWS IAM credential chain or SigV4. The vLLM and TGI adapters
+use OpenAI-compatible Chat Completions. Complete calls support tools. Text
+streaming rejects tools and reports estimated usage. Endpoint regions are
+operator declared. Live evidence covers only the pinned CPU/model pairs in the
+[provider matrix](provider-matrix.md).
 
 ### Google Discovery Engine / Vertex AI Search (F-ADP-05)
 
@@ -490,7 +502,7 @@ import { buildProductionTrustBundle, verifyProductionTrustBundle } from 'gavio'
 const bundle = buildProductionTrustBundle({
   bundleId: 'trust-prod-support-2026-07-12',
   generatedAt: '2026-07-12T12:00:00Z',
-  release: { version: '4.0.0', tag: 'v4.0.0' },
+  release: { version: '4.1.0', tag: 'v4.1.0' },
   runtime: {
     environment: 'production',
     policySource: 'project:prod-support',

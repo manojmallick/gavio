@@ -11,11 +11,15 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ## [Unreleased]
 
+## [4.1.0] — 2026-12-28
+
 ### Added
 - **AWS Bedrock Converse adapter (F-ADP-04).** Adds dependency-free non-streaming Converse adapters for Python, JavaScript, and Java, with bearer API-key auth, tool and usage mapping, request-aware direct/geographic/global inference-profile residency, and offline scripted-transport vectors. IAM credential-chain, SigV4, streaming, images, live AWS compatibility, and provider billing evidence are outside the merged implementation's demonstrated scope.
-- **Mistral La Plateforme adapter (F-ADP-06).** Adds native Chat Completions adapters for Python, JavaScript, and Java with bearer authentication, function calls, provider usage, text SSE streaming, timeout and cancellation handling, and fail-closed EU/US endpoint declarations. Streaming tool calls are rejected and stream usage remains estimated by the shared string-only stream APIs. No Mistral price catalog or live-provider evidence is included.
-- **Self-hosted vLLM and TGI adapters (F-ADP-07 candidate).** Adds OpenAI-compatible Chat Completions adapters, text streaming, complete-call tools, operator-declared endpoint regions, and shared scripted vectors in Python, JavaScript, and Java. Narrow CPU smokes passed with vLLM v0.36.0 on ARM64 and TGI v3.3.7 on x86_64, each using Qwen2.5-0.5B-Instruct. The TGI check ran through Python example 45. These exact engine/model/platform results do not establish broad compatibility. Stream usage remains estimated, and local compute pricing remains unknown without operator rate data.
-- **Policy routing and bounded fallback (F-ROUTE-01/02 candidate).** Adds deterministic weighted route selection with capability, residency, and caller-estimated-cost filters, bounded transient retry, ordered fallback, per-route process-local circuits, and Inspector route-attempt metadata across the three SDKs. Shared selection vectors and scripted fault-injection tests cover timeout, rate limit, server, authentication, and circuit behavior. Route estimates do not reserve or establish billed cost. Local synthetic benchmarks are not provider throughput evidence.
+- **Mistral La Plateforme adapter (F-ADP-06).** Adds native Chat Completions adapters for Python, JavaScript, and Java with bearer authentication, function calls, provider usage, text SSE streaming, timeout and cancellation handling, and fail-closed EU/US endpoint declarations. Provider registration was fixed in PR #194. Streaming tool calls are rejected and stream usage remains estimated by the shared string-only stream APIs. No Mistral price catalog or live-provider or billing evidence is included.
+- **Self-hosted vLLM and TGI adapters (F-ADP-07).** Adds OpenAI-compatible Chat Completions adapters, text streaming, complete-call tools, operator-declared endpoint regions, and shared scripted vectors in Python, JavaScript, and Java. Narrow CPU smokes passed with vLLM v0.36.0 on ARM64 and TGI v3.3.7 on x86_64, each using Qwen2.5-0.5B-Instruct. The TGI check ran through Python example 45. These exact engine/model/platform results do not establish broad compatibility. Stream usage remains estimated, and local compute pricing remains unknown without operator rate data.
+- **Policy routing and bounded fallback (F-ROUTE-01/02).** Adds deterministic weighted route selection with capability, residency, and caller-estimated-cost filters, bounded transient retry, ordered fallback, per-route process-local circuits, and Inspector route-attempt metadata across the three SDKs. Shared selection vectors and scripted fault-injection tests cover timeout, rate limit, server, authentication, and circuit behavior. Route estimates do not reserve or establish billed cost. Local synthetic benchmarks are not provider throughput evidence.
+- **Persisted cost attribution report (B1).** Adds grouped reporting from runtime-event JSONL with dispatched-attempt, fallback, missing-coverage, and conflict evidence. The three SDK report builders pass the local 8-fixture, 3×3 producer/consumer matrix. This leaves the audit schema and hash-chain inputs unchanged and does not reconcile provider invoices.
+- **Provider conformance baseline (B2).** Records the accepted six-path inference-provider inventory and shared local adapter conformance baseline across Python, JavaScript, and Java. Discovery Engine remains separately classified as search and grounding.
 - **Cost-report attribution diagnostics.** The Python CLI reports how many included records lack a requested grouping dimension. Warnings are aggregate stderr output. Budget calculations, JSON report output, audit records, and hash-chain inputs are unchanged.
 - **Provider-call debugging details (F-DX-10).** Inspector trace details now show per-attempt token counts and usage basis, model version, attempt ID, provider request ID and HTTP status when available, provider duration, and structured pricing assessment with rate-card components when available. Retry diagnostics include failure type, status, request ID, retry decision, and chosen backoff. Mock provider usage is identified as estimated across Python, JavaScript, and Java. Request-ID capture covers built-in JSON HTTP requests. Built-in HTTP provider adapters do not currently implement streaming.
 - **Tool request visibility (F-DX-10).** Inspector trace details show model-requested tool IDs and names with an argument hash. Application-side tool execution remains outside the recorded request unless the application instruments it.
@@ -1826,7 +1830,8 @@ Advanced features. Multimodal, cost optimisation, right to erasure, dashboard.
 
 ---
 
-[Unreleased]: https://github.com/manojmallick/gavio/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/manojmallick/gavio/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/manojmallick/gavio/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/manojmallick/gavio/compare/v3.3.0...v4.0.0
 [3.2.1]: https://github.com/manojmallick/gavio/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/manojmallick/gavio/compare/v3.1.0...v3.2.0
@@ -1865,7 +1870,6 @@ Advanced features. Multimodal, cost optimisation, right to erasure, dashboard.
 [0.3.0]: https://github.com/manojmallick/gavio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/manojmallick/gavio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/manojmallick/gavio/releases/tag/v0.1.0
-[Unreleased]: https://github.com/manojmallick/gavio/compare/v3.3.0...HEAD
 [3.3.0]: https://github.com/manojmallick/gavio/compare/v3.2.2...v3.3.0
 [3.2.2]: https://github.com/manojmallick/gavio/compare/v3.2.1...v3.2.2
 [3.2.1]: https://github.com/manojmallick/gavio/compare/v3.2.0...v3.2.1

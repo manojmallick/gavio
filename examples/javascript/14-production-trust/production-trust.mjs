@@ -22,7 +22,7 @@ const second = new AuditRecord({
 const bundle = buildProductionTrustBundle({
   bundleId: 'trust-prod-support-2026-07-12',
   generatedAt: '2026-07-12T12:00:00Z',
-  release: { version: '4.0.0', tag: 'v4.0.0', commit: 'local-example' },
+  release: { version: '4.1.0', tag: 'v4.1.0', commit: 'local-example' },
   runtime: {
     environment: 'production',
     policySource: 'project:prod-support',

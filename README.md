@@ -253,11 +253,13 @@ pipeline in reverse order:
 
 ## Version map
 
-> **Status:** v4.0.0 is the current stable package line, published on 2026-12-25.
+> **Status:** v4.1.0 release candidate metadata and install examples are prepared.
+> v4.0.0 remains the latest published package line, released on 2026-12-25.
 
 | Version | Focus | Release detail |
 |---|---|---|
 | `4.0.0` | Accounting and governance evidence | [Changelog](./CHANGELOG.md). Prior release detail lives in the same reference |
+| `4.1.0` | Provider coverage, routing, cost attribution, Inspector Flow | [Changelog](./CHANGELOG.md) · [release plan](./docs/release-v4.1.md) |
 
 Planned work and evidence gates are maintained in the [roadmap](./docs/roadmap.md).
 
@@ -270,9 +272,9 @@ implementation and evidence boundaries linked from the relevant guides.
 
 | Language | Command | Docs |
 |---|---|---|
-| **Python** 3.10+ | `pip install gavio==4.0.0` | [packages/gavio-py](./packages/gavio-py/README.md) · [docs/packages/python.md](./docs/packages/python.md) |
-| **JavaScript** (Node 18+) | `npm install gavio@4.0.0` | [packages/gavio-js](./packages/gavio-js/README.md) · [docs/packages/javascript.md](./docs/packages/javascript.md) |
-| **Java** 17+ (Maven) | `io.github.manojmallick:gavio-core:4.0.0` plus interceptor artifacts as needed | [packages/gavio-java](./packages/gavio-java/README.md) · [docs/packages/java.md](./docs/packages/java.md) |
+| **Python** 3.10+ | `pip install gavio==4.1.0` | [packages/gavio-py](./packages/gavio-py/README.md) · [docs/packages/python.md](./docs/packages/python.md) |
+| **JavaScript** (Node 18+) | `npm install gavio@4.1.0` | [packages/gavio-js](./packages/gavio-js/README.md) · [docs/packages/javascript.md](./docs/packages/javascript.md) |
+| **Java** 17+ (Maven) | `io.github.manojmallick:gavio-core:4.1.0` plus interceptor artifacts as needed | [packages/gavio-java](./packages/gavio-java/README.md) · [docs/packages/java.md](./docs/packages/java.md) |
 
 ---
 
@@ -347,7 +349,7 @@ optional extras include `gavio[redis]`, `gavio[presidio]`, `gavio[otel]`,
 `gavio[elasticsearch]`, `gavio[pgvector]`, and `gavio[ocr]`.
 
 ```bash
-pip install gavio==4.0.0
+pip install gavio==4.1.0
 ```
 
 → **[Full Python guide](./docs/packages/python.md)** · [package README](./packages/gavio-py/README.md)
@@ -359,7 +361,7 @@ with per-subpath `exports` for tree-shaking. Native `fetch`, `node:crypto`.
 Node 18+, Deno, Bun.
 
 ```bash
-npm install gavio@4.0.0
+npm install gavio@4.1.0
 ```
 
 → **[Full JavaScript guide](./docs/packages/javascript.md)** · [package README](./packages/gavio-js/README.md)
@@ -379,17 +381,17 @@ Quickstart stack:
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-core</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-pii</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-audit</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
 </dependency>
 ```
 
@@ -466,7 +468,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | Dev-time visualizer — live traces (SSE), waterfalls, PII diffs, pipeline lints, embedded UI | `F-DX-09/10` | 0.6.0 |
 | Agent call graphs + session views (`/api/dag`, `/api/sessions`) | `F-OBS-10` | 0.7.0 |
 | Root-run TaskRecords — per-task outcome, cost, tokens, call latency, tool counts, retries; `/api/tasks`, Tasks tab, and Python cost report | `F-AGT-01` | 3.3.0 |
-| Agent Flow — app-side tool, memory, and approval spans joined with model calls by root run; `/api/operations`, Flow tab, content-free `AgentOperation` records | `F-DX-10` | Unreleased |
+| Agent Flow — app-side tool, memory, and approval spans joined with model calls by root run; `/api/operations`, Flow tab, content-free `AgentOperation` records | `F-DX-10` | v4.1.0 candidate |
 | Trace replay & edit-resend (full capture mode only) | `F-DX-11` | 0.7.0 |
 | Read-only production dashboard — RED stats, hash-chain verifier, `gavio inspect --store` | `F-DX-08` | 0.7.0 |
 | Export any trace as a PII-sanitized `GavioTestKit` test / test vector | `F-DX-12` | 0.7.0 |
@@ -502,9 +504,11 @@ gated by the same [shared test vectors](./test-vectors/).
 | **Providers** — OpenAI · Anthropic · Gemini · Azure OpenAI · Ollama · Mock (all stdlib HTTP, no vendor SDKs) | — | 0.1–0.2 |
 | **Google Vertex AI Search / Discovery Engine adapter** — answer/search modes with grounding metadata in all three SDKs | `F-ADP-05` | 3.3.0 |
 | **OpenRouter provider adapter** — direct OpenAI-compatible integration with attribution headers | `F-ADP-02` | 0.13.0 |
-| **Mistral La Plateforme adapter** — native Chat Completions, function calls, text streaming, and official EU/US inference endpoint declarations | `F-ADP-06` | Merged in PR #188; broader v4.1 release gates remain open |
-| **Self-hosted vLLM and TGI adapters** — OpenAI-compatible chat completions and text streaming, tool calls on complete, operator-declared endpoint regions | `F-ADP-07` | Merged in PR #197; v4.1 remains unreleased; hosted checks pass; narrow vLLM v0.36.0 ARM64 and TGI v3.3.7 x86_64 CPU smokes passed with Qwen2.5-0.5B-Instruct; support claims remain limited to tested pairs |
-| **Policy routing and bounded fallback** — deterministic weighted selection, capability/residency/estimated-cost filters, transient retries, circuit breaking, and Inspector attempt records | `F-ROUTE-01/02` | Merged in PR #197; v4.1 remains unreleased; shared vectors, local fault-injection tests, and hosted checks pass |
+| **AWS Bedrock Converse adapter** — bearer-key non-streaming calls, request-aware region policy, tool and usage mapping | `F-ADP-04` | Merged in PR #186; live AWS and billing evidence remain open |
+| **Mistral La Plateforme adapter** — native Chat Completions, function calls, text streaming, and official EU/US inference endpoint declarations | `F-ADP-06` | v4.1.0 candidate; live-provider and billing evidence remain open |
+| **Self-hosted vLLM and TGI adapters** — OpenAI-compatible chat completions and text streaming, tool calls on complete, operator-declared endpoint regions | `F-ADP-07` | v4.1.0 candidate; narrow vLLM v0.36.0 ARM64 and TGI v3.3.7 x86_64 CPU smokes passed with Qwen2.5-0.5B-Instruct; claims remain limited to tested pairs |
+| **Policy routing and bounded fallback** — deterministic weighted selection, capability/residency/estimated-cost filters, transient retries, circuit breaking, and Inspector attempt records | `F-ROUTE-01/02` | v4.1.0 candidate; shared vectors and local fault-injection checks pass |
+| Persisted cost attribution from runtime-event JSONL | B1 | v4.1.0 candidate; modeled event-window data, not invoice reconciliation |
 
 Conformance-tested across all three SDKs on every push and PR
 ([`ci.yml`](./.github/workflows/ci.yml) runs Python 3.10–3.12, Node 18/20/22,

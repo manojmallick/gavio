@@ -111,13 +111,13 @@ cd examples/java/01-quickstart
 mvn -q compile exec:java
 ```
 
-Most language-specific package examples target the `4.0.0` package line. The
+Language-specific package examples target the `4.1.0` candidate package line. The
 persisted cost attribution example (`42`), Bedrock Converse example (`43`),
 Mistral Chat example (`44`), self-hosted adapter example (`45`), and policy
 routing example (`46`) use v4.1 candidate APIs and run from a source checkout
 with the candidate SDKs built. Mistral and self-hosted streaming report estimated
 usage because the shared stream API returns text only. The integration trust
-examples run from this repository branch and the current package line.
+examples run from this repository branch and the candidate SDKs.
 
 ## Example matrix
 
@@ -148,8 +148,8 @@ python3.11 scripts/check-strict-budget-journal-interop.py
 
 ## Run against the in-repo SDKs
 
-Example manifests depend on the **published** packages (`gavio>=4.0.0`,
-`gavio@^4.0.0`, Maven `gavio-*:4.0.0`). CI also runs examples against this
+Example manifests depend on the **published** packages (`gavio>=4.1.0`,
+`gavio@^4.1.0`, Maven `gavio-*:4.1.0`). CI also runs examples against this
 repository's SDKs through [`scripts/run-examples.mjs`](../scripts/run-examples.mjs):
 
 | SDK | Override |

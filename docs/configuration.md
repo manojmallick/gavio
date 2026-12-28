@@ -15,7 +15,10 @@ Set the variable that matches your provider and Gavio reads it when the gateway 
 | Discovery Engine / Vertex AI Search | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` | `https://discoveryengine.googleapis.com` |
 | OpenRouter | `OPENROUTER_API_KEY`, optional `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` |
 | Ollama (local) | none. Optional `OLLAMA_HOST` | `http://localhost:11434` |
+| AWS Bedrock Converse | `AWS_BEARER_TOKEN_BEDROCK`, `AWS_REGION` (or `AWS_DEFAULT_REGION`); both can be supplied in code | `https://bedrock-runtime.{region}.amazonaws.com` |
 | Mistral La Plateforme | `MISTRAL_API_KEY`, optional in-code `region` / `baseUrl` | `https://api.mistral.ai/v1` (`global`), `https://api.eu.mistral.ai/v1`, or `https://api.us.mistral.ai/v1` |
+| vLLM | optional `VLLM_BASE_URL`, `VLLM_API_KEY` | `http://localhost:8000` |
+| TGI | optional `TGI_BASE_URL`, `TGI_API_KEY` | `http://localhost:8080` |
 | Mock (dev mode) | none | in process |
 
 Dev mode (`.dev_mode(True)` / `devMode: true`) uses the mock provider and needs no key or network. Never commit keys; keep them in your environment or a secret manager.
@@ -27,6 +30,14 @@ custom base URLs remain region-unknown. Regional inference availability varies
 by model and feature. These declarations describe inference routing and do not
 establish regional location for account, API-key, billing, or usage-analytics
 data. See [the provider matrix](./provider-matrix.md) for the evidence boundary.
+
+Bedrock uses bearer API-key authentication and non-streaming Converse requests.
+It does not use the AWS IAM credential chain or SigV4. vLLM and TGI use the
+OpenAI-compatible `/v1/chat/completions` endpoint. Region declarations for
+self-hosted endpoints are operator supplied. Complete calls support tools,
+while text streams reject tools and report estimated token usage. Live
+compatibility evidence is limited to the exact CPU/model pairs in the
+[provider matrix](./provider-matrix.md).
 
 ### Discovery Engine / Vertex AI Search (F-ADP-05)
 

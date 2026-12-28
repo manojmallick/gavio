@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.manojmallick.benchmarks</groupId>
   <artifactId>gavio-policy-routing-benchmark</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -14,12 +14,12 @@
     <dependency>
       <groupId>io.github.manojmallick</groupId>
       <artifactId>gavio-core</artifactId>
-      <version>4.0.0</version>
+      <version>4.1.0</version>
     </dependency>
     <dependency>
       <groupId>io.github.manojmallick</groupId>
       <artifactId>gavio-interceptor-reliability</artifactId>
-      <version>4.0.0</version>
+      <version>4.1.0</version>
     </dependency>
   </dependencies>
   <build>

@@ -10,9 +10,10 @@ This is one serial local run of the synthetic policy-router benchmark. Each
 SDK used 500 warmup requests and 5,000 measured requests per case, with the
 same route fixture, seed, request key, and operator cost estimate. There was no
 provider or network call. The values describe in-process policy-routing
-overhead on this host. They are not provider latency or throughput, production
-capacity, failure-rate, savings, or billing evidence. Compare results only
-with runs on the same host and runtime configuration.
+overhead for the Gavio 4.1.0 candidate on this host. They are not provider
+latency or throughput, production capacity, failure-rate, savings, or billing
+evidence. Compare results only with runs on the same host and runtime
+configuration.
 
 ## Measured latency
 
@@ -20,12 +21,12 @@ Latency is reported in microseconds per request.
 
 | SDK | Case | p50 | p95 | Mean | Requests / second |
 |---|---|---:|---:|---:|---:|
-| Python | Weighted primary success | 30.000 | 78.458 | 37.912 | 26,124.47 |
-| Python | Rate-limit fallback | 49.250 | 177.667 | 69.072 | 14,430.80 |
-| JavaScript | Weighted primary success | 4.792 | 6.917 | 5.442 | 172,565.53 |
-| JavaScript | Rate-limit fallback | 15.375 | 20.083 | 16.527 | 59,149.14 |
-| Java | Weighted primary success | 18.250 | 51.708 | 26.055 | 38,380.02 |
-| Java | Rate-limit fallback | 16.333 | 32.834 | 18.286 | 54,687.99 |
+| Python | Weighted primary success | 25.833 | 27.000 | 26.110 | 37,956.35 |
+| Python | Rate-limit fallback | 34.250 | 100.459 | 40.132 | 24,831.39 |
+| JavaScript | Weighted primary success | 4.791 | 7.041 | 5.375 | 174,430.02 |
+| JavaScript | Rate-limit fallback | 15.625 | 19.166 | 16.657 | 58,699.46 |
+| Java | Weighted primary success | 9.458 | 32.083 | 14.691 | 68,070.31 |
+| Java | Rate-limit fallback | 8.542 | 15.166 | 10.409 | 96,069.55 |
 
 ## Case behavior
 

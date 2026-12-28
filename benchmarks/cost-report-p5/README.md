@@ -47,7 +47,7 @@ python3 -m pip download --no-deps --only-binary=:all: --dest /tmp/gavio-p5-basel
 python3 -m pip wheel --no-deps --wheel-dir /tmp/gavio-p5-candidate packages/gavio-py
 python3 benchmarks/cost-report-p5/bench.py \
   --baseline-wheel /tmp/gavio-p5-baseline/gavio-4.0.0-py3-none-any.whl \
-  --candidate-wheel /tmp/gavio-p5-candidate/gavio-4.0.0-py3-none-any.whl \
+  --candidate-wheel /tmp/gavio-p5-candidate/gavio-4.1.0-py3-none-any.whl \
   --out /tmp/cost-report-p5.json
 ```
 
