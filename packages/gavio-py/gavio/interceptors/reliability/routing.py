@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from math import isfinite
-from typing import Any, Iterable
+from typing import Any
 
 from ...context import InterceptorContext
 from ...exceptions import (
@@ -15,6 +16,8 @@ from ...exceptions import (
     ProviderUnavailableError,
     RateLimitError,
     ServerError,
+)
+from ...exceptions import (
     TimeoutError as GavioTimeoutError,
 )
 from ...providers import ProviderAdapter
@@ -68,7 +71,9 @@ def fnv1a32(value: str) -> int:
     return result
 
 
-def weighted_route_index(seed: str, request_key: str, candidates: Iterable[RouteCandidate]) -> tuple[int, int, int]:
+def weighted_route_index(
+    seed: str, request_key: str, candidates: Iterable[RouteCandidate]
+) -> tuple[int, int, int]:
     """Return ``(hash, bucket, selected index)`` after sorting route ids."""
     ordered = sorted(candidates, key=lambda candidate: candidate.route_id)
     total = sum(candidate.weight for candidate in ordered)
@@ -149,7 +154,12 @@ class PolicyRouter(ExecutorPolicy):
         for candidate in self.candidates:
             missing = sorted(required - candidate.capabilities)
             if missing:
-                excluded.append({"routeId": candidate.route_id, "reason": "missing_capability:" + ",".join(missing)})
+                excluded.append(
+                    {
+                        "routeId": candidate.route_id,
+                        "reason": "missing_capability:" + ",".join(missing),
+                    }
+                )
                 continue
             regions = candidate.adapter.endpoint_regions_for(request)
             residency = evaluate_residency(request.residency, regions)
@@ -159,10 +169,14 @@ class PolicyRouter(ExecutorPolicy):
             if self.max_estimated_cost_usd is not None:
                 estimate = candidate.estimated_cost_usd
                 if estimate is None:
-                    excluded.append({"routeId": candidate.route_id, "reason": "estimated_cost_unknown"})
+                    excluded.append(
+                        {"routeId": candidate.route_id, "reason": "estimated_cost_unknown"}
+                    )
                     continue
                 if estimate > self.max_estimated_cost_usd:
-                    excluded.append({"routeId": candidate.route_id, "reason": "estimated_cost_over_limit"})
+                    excluded.append(
+                        {"routeId": candidate.route_id, "reason": "estimated_cost_over_limit"}
+                    )
                     continue
             if self._circuit_is_open(candidate.route_id):
                 excluded.append({"routeId": candidate.route_id, "reason": "circuit_open"})
@@ -172,11 +186,16 @@ class PolicyRouter(ExecutorPolicy):
         if not eligible:
             ctx.inspect("routing", {"status": "no_eligible_route", "excludedRoutes": excluded})
             raise ConfigurationError(
-                "PolicyRouter has no route satisfying capability, residency, budget, and circuit constraints"
+                "PolicyRouter has no route satisfying capability, residency, budget, "
+                "and circuit constraints"
             )
 
         configured_key = request.metadata.get("routingKey")
-        request_key = configured_key.strip() if isinstance(configured_key, str) and configured_key.strip() else request.trace_id
+        request_key = (
+            configured_key.strip()
+            if isinstance(configured_key, str) and configured_key.strip()
+            else request.trace_id
+        )
         hash_value, bucket, primary_index = weighted_route_index(self.seed, request_key, eligible)
         ordered = sorted(eligible, key=lambda candidate: candidate.route_id)
         primary = ordered[primary_index]
@@ -221,7 +240,8 @@ class PolicyRouter(ExecutorPolicy):
                     last_error = error
                     self._record_failure(candidate.route_id)
                     retrying_same_route = (
-                        attempt < self.max_attempts_per_route and not self._circuit_is_open(candidate.route_id)
+                        attempt < self.max_attempts_per_route
+                        and not self._circuit_is_open(candidate.route_id)
                     )
                     retrying_fallback = not retrying_same_route and any(
                         not self._circuit_is_open(next_candidate.route_id)
@@ -230,12 +250,14 @@ class PolicyRouter(ExecutorPolicy):
                     retrying = retrying_same_route or retrying_fallback
                     if retrying:
                         ctx.retry_count += 1
-                    ctx.record_retry_cause({
-                        "attempt": attempt,
-                        "errorType": type(error).__name__,
-                        "retrying": retrying,
-                        "routeId": candidate.route_id,
-                    })
+                    ctx.record_retry_cause(
+                        {
+                            "attempt": attempt,
+                            "errorType": type(error).__name__,
+                            "retrying": retrying,
+                            "routeId": candidate.route_id,
+                        }
+                    )
                     if self._circuit_is_open(candidate.route_id):
                         break
         assert last_error is not None
@@ -266,7 +288,9 @@ class PolicyRouter(ExecutorPolicy):
 
 
 def _is_retryable(error: Exception) -> bool:
-    if isinstance(error, (GavioTimeoutError, RateLimitError, ServerError, ProviderUnavailableError)):
+    if isinstance(
+        error, (GavioTimeoutError, RateLimitError, ServerError, ProviderUnavailableError)
+    ):
         return True
     if not isinstance(error, ProviderError):
         return False

@@ -23,8 +23,8 @@ from ..exceptions import (
 )
 from ..pricing import PricingProvider
 from ..request import GavioRequest
-from ..response import GavioResponse
 from ..residency import EndpointRegion, normalize_endpoint_regions
+from ..response import GavioResponse
 from ._http import cancellation_kwargs, post_json
 from .base import ProviderAdapter
 from .openai import from_provider_response as _from_chat_completion
@@ -107,7 +107,9 @@ def _iter_sse_events(
         if error.code == 429:
             raise RateLimitError(f"429 from {engine}: {detail}", status_code=error.code) from error
         if error.code >= 500:
-            raise ServerError(f"{error.code} from {engine}: {detail}", status_code=error.code) from error
+            raise ServerError(
+                f"{error.code} from {engine}: {detail}", status_code=error.code
+            ) from error
         raise ProviderUnavailableError(
             f"{error.code} from {engine}: {detail}", status_code=error.code
         ) from error
@@ -128,7 +130,9 @@ def _parse_sse_data(data: str, engine: str) -> dict[str, Any] | None:
         raise ProviderUnavailableError(f"{engine} streaming event must be a JSON object")
     if event.get("error"):
         error = event["error"]
-        detail = error.get("message", "provider error") if isinstance(error, dict) else "provider error"
+        detail = (
+            error.get("message", "provider error") if isinstance(error, dict) else "provider error"
+        )
         raise ProviderError(f"{engine} stream error: {detail}")
     return event
 
@@ -167,7 +171,9 @@ class _SelfHostedAdapter(ProviderAdapter):
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ConfigurationError("timeout_seconds must be a positive finite number")
         env_prefix = engine.upper()
-        selected_url = base_url or os.environ.get(f"{env_prefix}_BASE_URL") or _DEFAULT_BASE_URLS[engine]
+        selected_url = (
+            base_url or os.environ.get(f"{env_prefix}_BASE_URL") or _DEFAULT_BASE_URLS[engine]
+        )
         self.engine = engine
         self.base_url = _base_url(selected_url, engine)
         self.api_key = api_key if api_key is not None else os.environ.get(f"{env_prefix}_API_KEY")

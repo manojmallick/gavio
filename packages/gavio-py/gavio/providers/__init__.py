@@ -18,8 +18,8 @@ from .mock import MockProvider
 from .ollama import OllamaAdapter
 from .openai import OpenAIAdapter
 from .openrouter import OpenRouterAdapter
-from .vllm_tgi import TGIAdapter, VLLMAdapter
 from .region_aware import RegionAwareAdapter, with_endpoint_regions
+from .vllm_tgi import TGIAdapter, VLLMAdapter
 
 __all__ = [
     "Provider",

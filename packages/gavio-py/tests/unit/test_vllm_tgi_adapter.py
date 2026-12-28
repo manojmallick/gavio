@@ -24,8 +24,7 @@ from gavio.providers.vllm_tgi import from_provider_response, to_provider_payload
 
 VECTORS = json.loads(
     (
-        Path(__file__).parents[4]
-        / "test-vectors/provider-adapters/v4.1-fadp07-self-hosted.json"
+        Path(__file__).parents[4] / "test-vectors/provider-adapters/v4.1-fadp07-self-hosted.json"
     ).read_text()
 )
 TOKEN = "fixture-self-hosted-secret"
@@ -65,9 +64,12 @@ class _Server:
                 self.send_header("x-request-id", "self-hosted-fixture-request")
                 if owner.stream:
                     self.send_header("Content-Type", "text/event-stream")
-                    body = "".join(
-                        f"data: {json.dumps(event)}\n\n" for event in VECTORS["streamEvents"]
-                    ) + "data: [DONE]\n\n"
+                    body = (
+                        "".join(
+                            f"data: {json.dumps(event)}\n\n" for event in VECTORS["streamEvents"]
+                        )
+                        + "data: [DONE]\n\n"
+                    )
                 else:
                     self.send_header("Content-Type", "application/json")
                     body = json.dumps(owner.response)
@@ -108,7 +110,9 @@ class _Server:
         self.server.server_close()
 
 
-def _request(vector: dict[str, Any] | None = None, provider: Provider = Provider.VLLM, **overrides: Any) -> GavioRequest:
+def _request(
+    vector: dict[str, Any] | None = None, provider: Provider = Provider.VLLM, **overrides: Any
+) -> GavioRequest:
     source = vector or VECTORS["request"]
     return GavioRequest(
         messages=source["messages"],
@@ -160,7 +164,9 @@ def test_complete_http_auth_and_missing_usage_are_not_fabricated(
     engine: str, provider: Provider
 ) -> None:
     with _Server() as server:
-        response = asyncio.run(_adapter(engine, server.base_url).complete(_request(provider=provider)))
+        response = asyncio.run(
+            _adapter(engine, server.base_url).complete(_request(provider=provider))
+        )
     assert response.content == VECTORS["expectedResponse"]["content"]
     assert response.metadata["usageBasis"] == "provider-reported"
     assert response.metadata["providerRequestId"] == "self-hosted-fixture-request"
@@ -169,7 +175,9 @@ def test_complete_http_auth_and_missing_usage_are_not_fabricated(
     assert server.auth == f"Bearer {TOKEN}"
 
     with _Server(response=VECTORS["missingUsageResponse"]) as server:
-        response = asyncio.run(_adapter(engine, server.base_url).complete(_request(provider=provider)))
+        response = asyncio.run(
+            _adapter(engine, server.base_url).complete(_request(provider=provider))
+        )
     assert response.metadata["usageBasis"] == "unknown"
     assert response.metadata["gavioCostAssessment"]["reason"] == "provider-usage-unavailable"
 
@@ -189,7 +197,9 @@ def test_local_server_can_run_without_key_and_health_is_a_real_http_check(engine
 
 
 @pytest.mark.parametrize("engine,provider", [("vllm", Provider.VLLM), ("tgi", Provider.TGI)])
-def test_text_streaming_and_stream_tools_reject_before_dispatch(engine: str, provider: Provider) -> None:
+def test_text_streaming_and_stream_tools_reject_before_dispatch(
+    engine: str, provider: Provider
+) -> None:
     with _Server(stream=True) as server:
         adapter = _adapter(engine, server.base_url)
 
@@ -200,9 +210,12 @@ def test_text_streaming_and_stream_tools_reject_before_dispatch(engine: str, pro
         assert server.body["stream"] is True
         assert server.auth == f"Bearer {TOKEN}"
         assert content == VECTORS["expectedStream"]["content"]
-        assert adapter.build_stream_response(_request(provider=provider), content, 0.0).metadata[
-            "usageBasis"
-        ] == VECTORS["expectedStream"]["usageBasis"]
+        assert (
+            adapter.build_stream_response(_request(provider=provider), content, 0.0).metadata[
+                "usageBasis"
+            ]
+            == VECTORS["expectedStream"]["usageBasis"]
+        )
 
         with pytest.raises(ConfigurationError, match="streaming tool-call deltas"):
             asyncio.run(collect(_request(VECTORS["toolRequest"], provider=provider)))
@@ -211,7 +224,11 @@ def test_text_streaming_and_stream_tools_reject_before_dispatch(engine: str, pro
 
 @pytest.mark.parametrize("engine,provider", [("vllm", Provider.VLLM), ("tgi", Provider.TGI)])
 def test_http_errors_timeout_and_pre_dispatch_cancellation(engine: str, provider: Provider) -> None:
-    for status, error_type in [(401, ProviderUnavailableError), (429, RateLimitError), (500, ServerError)]:
+    for status, error_type in [
+        (401, ProviderUnavailableError),
+        (429, RateLimitError),
+        (500, ServerError),
+    ]:
         with _Server(status=status) as server:
             with pytest.raises(error_type):
                 asyncio.run(_adapter(engine, server.base_url).complete(_request(provider=provider)))
@@ -245,9 +262,9 @@ def test_region_declarations_are_operator_owned_and_url_is_not_geography(
         base_url="https://llm.internal.example/v1",
         endpoint_regions=[{"id": "corp:eu-west-1", "jurisdiction": "eu"}],
     )
-    assert [region.to_dict() for region in declared.endpoint_regions] == VECTORS["endpointCases"][1][
-        "declaredRegions"
-    ]
+    assert [region.to_dict() for region in declared.endpoint_regions] == VECTORS["endpointCases"][
+        1
+    ]["declaredRegions"]
     assert adapter_type(api_key="", base_url="http://127.0.0.1:8080/v1").endpoint_regions == ()
     with pytest.raises(ConfigurationError, match="base_url must not be empty"):
         adapter_type(api_key="", base_url=" ")

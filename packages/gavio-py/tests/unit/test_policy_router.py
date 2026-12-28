@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from gavio.exceptions import ConfigurationError, ProviderError, RateLimitError, ServerError, TimeoutError
+from gavio.exceptions import (
+    ConfigurationError,
+    ProviderError,
+    RateLimitError,
+    ServerError,
+    TimeoutError,
+)
 from gavio.gateway import Gateway
 from gavio.interceptors.reliability import PolicyRouter, RouteCandidate, weighted_route_index
 from gavio.providers.base import ProviderAdapter
@@ -13,7 +19,6 @@ from gavio.request import GavioRequest
 from gavio.residency import EndpointRegion
 from gavio.response import GavioResponse
 from gavio.types import Provider, TokenUsage
-
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -61,10 +66,14 @@ def test_shared_weighted_routing_vectors_match_all_sdk_contract() -> None:
     vectors = json.loads((ROOT / "test-vectors/routing/v4.1-policy-routing.json").read_text())
     for case in vectors["cases"]:
         candidates = [
-            RouteCandidate(route["routeId"], RouteAdapter("mock"), "fixture", weight=route["weight"])
+            RouteCandidate(
+                route["routeId"], RouteAdapter("mock"), "fixture", weight=route["weight"]
+            )
             for route in case["routes"]
         ]
-        hash_value, bucket, index = weighted_route_index(case["seed"], case["requestKey"], candidates)
+        hash_value, bucket, index = weighted_route_index(
+            case["seed"], case["requestKey"], candidates
+        )
         ordered = sorted(candidates, key=lambda route: route.route_id)
         assert f"{hash_value:08x}" == case["expectedHash"]
         assert bucket == case["expectedBucket"]
@@ -82,7 +91,12 @@ async def test_router_selects_weighted_candidate_and_gateway_dispatches_that_ada
         ],
         seed="selection-test",
     )
-    request = GavioRequest(messages=[{"role": "user", "content": "hello"}], model="initial", provider=Provider.MOCK, trace_id="trace-001")
+    request = GavioRequest(
+        messages=[{"role": "user", "content": "hello"}],
+        model="initial",
+        provider=Provider.MOCK,
+        trace_id="trace-001",
+    )
     response, ctx = await execute_request(Gateway(primary, "initial", [router]), request)
     assert response.content in {"mock:model-a", "mock:model-b"}
     assert len(primary.calls) + len(secondary.calls) == 1
@@ -96,9 +110,20 @@ async def test_router_applies_tool_budget_and_residency_constraints_before_dispa
     us = RouteAdapter("mock", regions=(EndpointRegion(id="us-east", jurisdiction="us"),))
     router = PolicyRouter(
         [
-            RouteCandidate("eu-tools", eu, "eu-model", frozenset({"tools"}), 1, estimated_cost_usd=0.01),
-            RouteCandidate("us-tools", us, "us-model", frozenset({"tools"}), 100, estimated_cost_usd=0.02),
-            RouteCandidate("eu-cheap-no-tools", RouteAdapter("mock"), "cheap", frozenset(), 50, estimated_cost_usd=0.001),
+            RouteCandidate(
+                "eu-tools", eu, "eu-model", frozenset({"tools"}), 1, estimated_cost_usd=0.01
+            ),
+            RouteCandidate(
+                "us-tools", us, "us-model", frozenset({"tools"}), 100, estimated_cost_usd=0.02
+            ),
+            RouteCandidate(
+                "eu-cheap-no-tools",
+                RouteAdapter("mock"),
+                "cheap",
+                frozenset(),
+                50,
+                estimated_cost_usd=0.001,
+            ),
         ],
         max_estimated_cost_usd=0.015,
     )
@@ -132,7 +157,12 @@ async def test_router_retries_transient_failures_then_falls_back_in_priority_ord
         seed="retry-test",
         max_attempts_per_route=2,
     )
-    request = GavioRequest(messages=[{"role": "user", "content": "hello"}], model="initial", provider=Provider.MOCK, trace_id="trace-retry")
+    request = GavioRequest(
+        messages=[{"role": "user", "content": "hello"}],
+        model="initial",
+        provider=Provider.MOCK,
+        trace_id="trace-retry",
+    )
     response, ctx = await execute_request(Gateway(primary, "initial", [router]), request)
     assert response.content == "mock:f"
     assert len(primary.calls) == 2
@@ -140,11 +170,15 @@ async def test_router_retries_transient_failures_then_falls_back_in_priority_ord
     assert ctx.retry_count == 2
     assert [cause["retrying"] for cause in ctx.retry_causes] == [True, True]
     assert [attempt["routeId"] for attempt in ctx.state["gavio:routing-decision"]["attempts"]] == [
-        "a-primary", "a-primary", "z-fallback"
+        "a-primary",
+        "a-primary",
+        "z-fallback",
     ]
 
 
-@pytest.mark.parametrize("failure", [TimeoutError("timed out"), ServerError("server error", status_code=503)])
+@pytest.mark.parametrize(
+    "failure", [TimeoutError("timed out"), ServerError("server error", status_code=503)]
+)
 @pytest.mark.asyncio
 async def test_router_falls_back_after_timeout_and_server_failures(failure: Exception) -> None:
     primary = RouteAdapter("mock", failure=failure)
@@ -173,7 +207,12 @@ async def test_router_never_falls_back_after_authentication_failure() -> None:
         [RouteCandidate("a-primary", primary, "p"), RouteCandidate("z-fallback", fallback, "f")],
         seed="auth-test",
     )
-    request = GavioRequest(messages=[{"role": "user", "content": "hello"}], model="initial", provider=Provider.MOCK, trace_id="trace-auth")
+    request = GavioRequest(
+        messages=[{"role": "user", "content": "hello"}],
+        model="initial",
+        provider=Provider.MOCK,
+        trace_id="trace-auth",
+    )
     with pytest.raises(ProviderError):
         await execute_request(Gateway(primary, "initial", [router]), request)
     assert len(primary.calls) == 1
@@ -206,7 +245,9 @@ async def test_router_opens_a_per_route_circuit_after_the_configured_failures() 
     _, ctx = await execute_request(gateway, second)
     assert primary.calls == ["p"]
     assert fallback.calls == ["f", "f"]
-    assert {"routeId": "a-primary", "reason": "circuit_open"} in ctx.state["gavio:routing-decision"]["excludedRoutes"]
+    assert {"routeId": "a-primary", "reason": "circuit_open"} in ctx.state[
+        "gavio:routing-decision"
+    ]["excludedRoutes"]
 
 
 @pytest.mark.asyncio
@@ -217,7 +258,9 @@ async def test_router_fails_closed_when_no_candidate_satisfies_estimated_budget(
         max_estimated_cost_usd=0.01,
     )
     gateway = Gateway(adapter, "m", [router])
-    request = GavioRequest(messages=[{"role": "user", "content": "hello"}], model="m", provider=Provider.MOCK)
+    request = GavioRequest(
+        messages=[{"role": "user", "content": "hello"}], model="m", provider=Provider.MOCK
+    )
     with pytest.raises(ConfigurationError, match="no route satisfying"):
         await execute_request(gateway, request)
     assert not adapter.calls

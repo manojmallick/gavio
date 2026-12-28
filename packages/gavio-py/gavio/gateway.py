@@ -295,7 +295,9 @@ class Gateway:
             else:
                 provider_call = active_adapter.complete
             if emitter is not None:
-                return await emitter.wrap_provider_call(active_adapter.provider_name, provider_call, ctx)(request)
+                return await emitter.wrap_provider_call(
+                    active_adapter.provider_name, provider_call, ctx
+                )(request)
             return await provider_call(request)
 
         executor: Executor = base
