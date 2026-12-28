@@ -56,6 +56,6 @@ Start here, then dive into the language you use.
 - [Cost reconciliation schema](../spec/CostReconciliationReport.schema.json) — task-scoped, attempt-level modeled cost report
 - [OTel mapping](./otel-mapping.md) — InspectorEvent → OpenTelemetry spans · [Grafana dashboard](./grafana/gavio-dashboard.json)
 - [CHANGELOG](../CHANGELOG.md) — release history + feature IDs
-- [Examples](../examples/) — runnable Python, JavaScript, and Java projects, including v4 cost evidence, the unreleased v4.1 persisted attribution and Bedrock candidates, strict reservations, shared journals, and progress-aware loop governance
+- [Examples](../examples/) — runnable Python, JavaScript, and Java projects, including v4 cost evidence, unreleased v4.1 persisted attribution, Bedrock, and Mistral examples, strict reservations, shared journals, and progress-aware loop governance
 - [RELEASING](../RELEASING.md) — how releases are cut
 - [CONTRIBUTING](../CONTRIBUTING.md) — contribution guide

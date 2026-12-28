@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "1.0.0",
+  "feature": "F-ADP-06",
+  "provider": "mistral",
+  "description": "Offline conformance vectors for Mistral native Chat Completions, tools, usage, stream text, and endpoint declarations.",
+  "request": {
+    "model": "mistral-small-latest",
+    "provider": "mistral",
+    "messages": [
+      { "role": "system", "content": "Use concise answers." },
+      { "role": "user", "content": "Hello" }
+    ],
+    "options": { "temperature": 0.2, "max_tokens": 128 }
+  },
+  "expectedRequest": {
+    "model": "mistral-small-latest",
+    "messages": [
+      { "role": "system", "content": "Use concise answers." },
+      { "role": "user", "content": "Hello" }
+    ],
+    "temperature": 0.2,
+    "max_tokens": 128
+  },
+  "successResponse": {
+    "id": "chatcmpl-mistral-fixture",
+    "model": "mistral-large-latest",
+    "choices": [
+      {
+        "index": 0,
+        "message": { "role": "assistant", "content": "Hello there." },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": { "prompt_tokens": 11, "completion_tokens": 6, "total_tokens": 17 }
+  },
+  "expectedResponse": {
+    "content": "Hello there.",
+    "finishReason": "stop",
+    "promptTokens": 11,
+    "completionTokens": 6,
+    "modelVersion": "mistral-large-latest",
+    "usageBasis": "provider-reported"
+  },
+  "missingUsageResponse": {
+    "id": "chatcmpl-mistral-no-usage",
+    "model": "mistral-large-latest",
+    "choices": [
+      { "index": 0, "message": { "role": "assistant", "content": "Hello there." }, "finish_reason": "stop" }
+    ]
+  },
+  "toolRequest": {
+    "model": "mistral-large-latest",
+    "provider": "mistral",
+    "messages": [
+      { "role": "user", "content": "What's the weather in Paris?" }
+    ],
+    "options": { "temperature": 0.2, "max_tokens": 128 },
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "inputSchema": {
+          "type": "object",
+          "properties": { "city": { "type": "string" } },
+          "required": ["city"]
+        }
+      }
+    ],
+    "toolChoice": "auto"
+  },
+  "expectedToolRequest": {
+    "model": "mistral-large-latest",
+    "messages": [
+      { "role": "user", "content": "What's the weather in Paris?" }
+    ],
+    "temperature": 0.2,
+    "max_tokens": 128,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "get_weather",
+          "description": "Get the current weather for a city",
+          "parameters": {
+            "type": "object",
+            "properties": { "city": { "type": "string" } },
+            "required": ["city"]
+          }
+        }
+      }
+    ],
+    "tool_choice": "auto"
+  },
+  "toolResponse": {
+    "id": "chatcmpl-mistral-tool-fixture",
+    "model": "mistral-large-latest",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call-weather-1",
+              "type": "function",
+              "function": { "name": "get_weather", "arguments": "{\"city\":\"Paris\"}" }
+            }
+          ]
+        },
+        "finish_reason": "tool_calls"
+      }
+    ],
+    "usage": { "prompt_tokens": 19, "completion_tokens": 9, "total_tokens": 28 }
+  },
+  "expectedToolResponse": {
+    "content": "",
+    "finishReason": "tool_calls",
+    "promptTokens": 19,
+    "completionTokens": 9,
+    "toolCalls": [
+      { "id": "call-weather-1", "name": "get_weather", "arguments": { "city": "Paris" } }
+    ]
+  },
+  "finishReasonCases": [
+    { "native": "stop", "expected": "stop" },
+    { "native": "length", "expected": "length" },
+    { "native": "model_length", "expected": "length" },
+    { "native": "tool_calls", "expected": "tool_calls" },
+    { "native": "unrecognized-provider-reason", "expected": "other" }
+  ],
+  "streamEvents": [
+    { "choices": [{ "index": 0, "delta": { "content": "Hello " } }] },
+    { "choices": [{ "index": 0, "delta": { "content": "there." } }] },
+    { "choices": [], "usage": { "prompt_tokens": 11, "completion_tokens": 6, "total_tokens": 17 } }
+  ],
+  "expectedStream": {
+    "content": "Hello there.",
+    "usageBasis": "estimated-from-text",
+    "providerFinalUsageIsPresentButNotExposedByCurrentStringStreamContract": true
+  },
+  "endpointCases": [
+    { "region": "global", "baseUrl": "https://api.mistral.ai/v1", "declaredRegions": [] },
+    { "region": "eu", "baseUrl": "https://api.eu.mistral.ai/v1", "declaredRegions": [{ "id": "mistral:eu", "jurisdiction": "eu" }] },
+    { "region": "us", "baseUrl": "https://api.us.mistral.ai/v1", "declaredRegions": [{ "id": "mistral:us", "jurisdiction": "us" }] },
+    { "region": "eu", "baseUrl": "http://127.0.0.1:8080/v1", "declaredRegions": [] }
+  ]
+}

@@ -15,9 +15,18 @@ Set the variable that matches your provider and Gavio reads it when the gateway 
 | Discovery Engine / Vertex AI Search | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` | `https://discoveryengine.googleapis.com` |
 | OpenRouter | `OPENROUTER_API_KEY`, optional `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` |
 | Ollama (local) | none. Optional `OLLAMA_HOST` | `http://localhost:11434` |
+| Mistral La Plateforme (v4.1 candidate) | `MISTRAL_API_KEY`, optional in-code `region` / `baseUrl` | `https://api.mistral.ai/v1` (`global`), `https://api.eu.mistral.ai/v1`, or `https://api.us.mistral.ai/v1` |
 | Mock (dev mode) | none | in process |
 
 Dev mode (`.dev_mode(True)` / `devMode: true`) uses the mock provider and needs no key or network. Never commit keys; keep them in your environment or a secret manager.
+
+For Mistral, use `region="global"`, `"eu"`, or `"us"` in Python and Java,
+or `region: 'global' | 'eu' | 'us'` in JavaScript. Only the exact official EU
+and US hosts declare inference jurisdiction. The global host and arbitrary
+custom base URLs remain region-unknown. Regional inference availability varies
+by model and feature. These declarations describe inference routing and do not
+establish regional location for account, API-key, billing, or usage-analytics
+data. See [the provider matrix](./provider-matrix.md) for the evidence boundary.
 
 ### Discovery Engine / Vertex AI Search (F-ADP-05)
 

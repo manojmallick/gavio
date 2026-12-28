@@ -29,6 +29,7 @@ public final class ChatCompletionsWire {
     private static final Map<String, FinishReason> FINISH_REASONS = Map.of(
             "stop", FinishReason.STOP,
             "length", FinishReason.LENGTH,
+            "model_length", FinishReason.LENGTH,
             "tool_calls", FinishReason.TOOL_CALLS,
             "content_filter", FinishReason.CONTENT_FILTER);
 

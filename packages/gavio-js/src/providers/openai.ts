@@ -33,6 +33,7 @@ const DEFAULT_BASE_URL = 'https://api.openai.com/v1'
 const FINISH_REASONS: Record<string, FinishReason> = {
   stop: FinishReason.STOP,
   length: FinishReason.LENGTH,
+  model_length: FinishReason.LENGTH,
   tool_calls: FinishReason.TOOL_CALLS,
   content_filter: FinishReason.CONTENT_FILTER,
 }

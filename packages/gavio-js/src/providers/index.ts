@@ -10,6 +10,7 @@ import type { ProviderAdapter } from './base.js'
 import { discoveryEngineAdapter } from './discovery-engine.js'
 import { geminiAdapter } from './gemini.js'
 import { mockProvider } from './mock.js'
+import { mistralAdapter } from './mistral.js'
 import { ollamaAdapter } from './ollama.js'
 import { openaiAdapter } from './openai.js'
 import { openrouterAdapter } from './openrouter.js'
@@ -45,6 +46,12 @@ export type {
 } from './discovery-engine.js'
 export { ollamaAdapter } from './ollama.js'
 export type { OllamaAdapterOptions } from './ollama.js'
+export { mistralAdapter } from './mistral.js'
+export type { MistralAdapterOptions, MistralRegion } from './mistral.js'
+export {
+  fromProviderResponse as mistralFromProviderResponse,
+  toProviderPayload as mistralToProviderPayload,
+} from './mistral.js'
 export { Provider } from '../types.js'
 
 // Pure request/response translators (F-ADP-03): no network, one pair per provider wire format.
@@ -92,6 +99,8 @@ export function buildAdapter(
       return azureOpenaiAdapter(opts)
     case Provider.BEDROCK:
       return bedrockAdapter(opts)
+    case Provider.MISTRAL:
+      return mistralAdapter(opts)
     case Provider.DISCOVERY_ENGINE:
       return discoveryEngineAdapter(opts)
     case Provider.OPENROUTER:

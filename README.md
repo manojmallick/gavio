@@ -211,6 +211,7 @@ pipeline in reverse order:
           │                                             │ Gemini · Azure ·     │        │
           │                                             │ Discovery Engine ·   │        │
           │                                             │ OpenRouter · Ollama ·│        │
+          │                                             │ Bedrock · Mistral ·  │        │
           │                                             │ Mock                 │        │
           │                                             └──────────┬──────────┘        │
           │           Guardrails ◀─ RiskScorer ◀─ PiiRestore ◀─────┘                   │
@@ -319,10 +320,12 @@ compared side by side.
 | 41 | Loop Progress Governance — allow declared progress, stop stalled repeated actions, record a blocked decision, and recover | [py](./examples/python/41-loop-progress-governance/) | [js](./examples/javascript/41-loop-progress-governance/) | [java](./examples/java/41-loop-progress-governance/) | no |
 | 42 | Persisted Cost Attribution — group exact modeled spend by dispatched provider attempt and preserve fallback and missing-coverage evidence | [py](./examples/python/42-cost-attribution-report/) | [js](./examples/javascript/42-cost-attribution-report/) | [java](./examples/java/42-cost-attribution-report/) | no |
 | 43 | AWS Bedrock Converse — offline payload preview, explicit live-call opt-in, token usage, request ID, and residency policy | [py](./examples/python/43-bedrock-converse/) | [js](./examples/javascript/43-bedrock-converse/) | [java](./examples/java/43-bedrock-converse/) | optional |
+| 44 | Mistral Chat and Token Accounting — offline native payload preview, explicit live-call opt-in, token usage, cost assessment, request ID, text streaming, and region caveats | [py](./examples/python/44-mistral-chat/) | [js](./examples/javascript/44-mistral-chat/) | [java](./examples/java/44-mistral-chat/) | optional |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
-set; otherwise it falls back to the mock provider. All other examples run with
-no API key and no network.
+set; otherwise it falls back to the mock provider. Examples 43 and 44 remain
+offline unless their explicit live-call opt-ins are set. All other examples run
+with no API key and no network.
 
 ---
 
@@ -494,6 +497,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | **Providers** — OpenAI · Anthropic · Gemini · Azure OpenAI · Ollama · Mock (all stdlib HTTP, no vendor SDKs) | — | 0.1–0.2 |
 | **Google Vertex AI Search / Discovery Engine adapter** — answer/search modes with grounding metadata in all three SDKs | `F-ADP-05` | 3.3.0 |
 | **OpenRouter provider adapter** — direct OpenAI-compatible integration with attribution headers | `F-ADP-02` | 0.13.0 |
+| **Mistral La Plateforme adapter** — native Chat Completions, function calls, text streaming, and official EU/US inference endpoint declarations | `F-ADP-06` | v4.1 candidate |
 
 Conformance-tested across all three SDKs on every push and PR
 ([`ci.yml`](./.github/workflows/ci.yml) runs Python 3.10–3.12, Node 18/20/22,

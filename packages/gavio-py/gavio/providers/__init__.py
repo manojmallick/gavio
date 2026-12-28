@@ -13,6 +13,7 @@ from .base import ProviderAdapter
 from .bedrock import BedrockAdapter
 from .discovery_engine import DiscoveryEngineAdapter
 from .gemini import GeminiAdapter
+from .mistral import MistralAdapter
 from .mock import MockProvider
 from .ollama import OllamaAdapter
 from .openai import OpenAIAdapter
@@ -28,6 +29,7 @@ __all__ = [
     "GeminiAdapter",
     "AzureOpenAIAdapter",
     "BedrockAdapter",
+    "MistralAdapter",
     "DiscoveryEngineAdapter",
     "OllamaAdapter",
     "OpenRouterAdapter",
@@ -46,6 +48,7 @@ _REGISTRY: dict[Provider, AdapterFactory] = {
     Provider.GEMINI: GeminiAdapter,
     Provider.AZURE_OPENAI: AzureOpenAIAdapter,
     Provider.BEDROCK: BedrockAdapter,
+    Provider.MISTRAL: MistralAdapter,
     Provider.DISCOVERY_ENGINE: DiscoveryEngineAdapter,
     Provider.OPENROUTER: OpenRouterAdapter,
     Provider.OLLAMA: OllamaAdapter,

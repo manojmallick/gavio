@@ -28,6 +28,7 @@ class Provider(str, Enum):
     OLLAMA = "ollama"
     DISCOVERY_ENGINE = "discovery_engine"
     BEDROCK = "bedrock"
+    MISTRAL = "mistral"
     COHERE = "cohere"
     MOCK = "mock"
 

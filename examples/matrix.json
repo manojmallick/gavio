@@ -340,6 +340,14 @@
       "python": { "path": "examples/python/43-bedrock-converse" },
       "javascript": { "path": "examples/javascript/43-bedrock-converse" },
       "java": { "path": "examples/java/43-bedrock-converse" }
+    },
+    {
+      "id": "44",
+      "title": "Mistral Chat and Token Accounting",
+      "needsKey": "optional",
+      "python": { "path": "examples/python/44-mistral-chat" },
+      "javascript": { "path": "examples/javascript/44-mistral-chat" },
+      "java": { "path": "examples/java/44-mistral-chat" }
     }
   ]
 }
