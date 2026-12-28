@@ -109,11 +109,13 @@ export class TraceEmitter {
     this.emit('interceptor.after.end', interceptorEndDataWithDiff(meta, diff))
   }
 
-  providerCallStart(provider: string, model: string): void {
+  providerCallStart(provider: string, model: string, routing?: Record<string, unknown>): void {
     this.providerAttempt += 1
-    this.emit('provider.call.start', providerCallStartData(
+    const data = providerCallStartData(
       provider, model, this.providerAttempt, `${this.traceId}:${this.providerAttempt}`,
-    ))
+    )
+    if (routing !== undefined) data['routing'] = routing
+    this.emit('provider.call.start', data)
   }
 
   providerCallEndOk(startedAt: bigint, response: GavioResponse): void {
@@ -183,6 +185,8 @@ export class TraceEmitter {
       interceptorsFired: ctx.interceptorsFired,
     }
     if (ctx.piiEntityTypes.length > 0) meta.piiEntityTypes = ctx.piiEntityTypes
+    const routing = ctx.state['gavio:routing-decision']
+    if (typeof routing === 'object' && routing !== null) meta.routing = routing as Record<string, unknown>
     const data = this.mode === 'metadata'
       ? traceEndData(meta)
       : traceEndDataWithContent(meta, response.content)

@@ -15,6 +15,7 @@ import type { TraceEmitter } from './inspector/emitter.js'
 import { pipelineLints } from './inspector/server.js'
 import type { PipelineInfo } from './inspector/server.js'
 import { StreamBuffer } from './interceptors/reliability/stream-buffer.js'
+import { ACTIVE_ADAPTER_KEY, ROUTING_DECISION_KEY } from './interceptors/reliability/router.js'
 import { PricingProvider } from './pricing.js'
 import { buildAdapter } from './providers/index.js'
 import type { ProviderAdapter } from './providers/base.js'
@@ -338,7 +339,7 @@ export class Gateway {
       sessionId: opts.sessionId ?? null,
       residency: opts.residency ?? null,
       options: opts.options ?? {},
-      metadata: opts.metadata ?? {},
+      metadata: { ...(opts.metadata ?? {}), call_type: 'stream' },
     })
     const ctx = this.contextForRequest(request)
 
@@ -407,27 +408,11 @@ export class Gateway {
     const regular = interceptors.filter((i) => !isExecutorPolicy(i))
     const chain = new InterceptorChain(regular)
 
-    const adapterCall = call ?? ((request: GavioRequest) => adapter.complete(request))
-    let providerExecutor: Executor = adapterCall
-    if (emitter !== undefined) {
-      const inner = providerExecutor
-      providerExecutor = async (request) => {
-        emitter.providerCallStart(request.provider, request.model)
-        const startedAt = emitter.now()
-        try {
-          const response = await inner(request)
-          emitter.providerCallEndOk(startedAt, response)
-          return response
-        } catch (error) {
-          emitter.providerCallEndError(startedAt, error)
-          throw error
-        }
-      }
-    }
     let executor: Executor = async (request) => {
+      const activeAdapter = (ctx.state[ACTIVE_ADAPTER_KEY] as ProviderAdapter | undefined) ?? adapter
       enforceResidency(
         request.residency,
-        adapter.endpointRegionsFor?.(request) ?? adapter.endpointRegions ?? [],
+        activeAdapter.endpointRegionsFor?.(request) ?? activeAdapter.endpointRegions ?? [],
         ctx,
       )
       if (request.signal?.aborted) {
@@ -436,7 +421,26 @@ export class Gateway {
       }
       ctx.state['gavio:provider-dispatch-count'] =
         Number(ctx.state['gavio:provider-dispatch-count'] ?? 0) + 1
-      return providerExecutor(request)
+      const providerCall = activeAdapter === adapter
+        ? call ?? ((req: GavioRequest) => adapter.complete(req))
+        : (req: GavioRequest) => activeAdapter.complete(req)
+      if (emitter === undefined) return providerCall(request)
+      const route = ctx.state[ROUTING_DECISION_KEY] as Record<string, unknown> | undefined
+      emitter.providerCallStart(request.provider, request.model, route === undefined ? undefined : {
+        routeId: ctx.state['gavio:routing-route'],
+        selectedRoute: route['selectedRoute'],
+        selectionReason: route['selectionReason'],
+        requestKeyHash: route['requestKeyHash'],
+      })
+      const startedAt = emitter.now()
+      try {
+        const response = await providerCall(request)
+        emitter.providerCallEndOk(startedAt, response)
+        return response
+      } catch (error) {
+        emitter.providerCallEndError(startedAt, error)
+        throw error
+      }
     }
     // Wrap so the first-registered policy ends up outermost.
     for (let i = policies.length - 1; i >= 0; i--) {

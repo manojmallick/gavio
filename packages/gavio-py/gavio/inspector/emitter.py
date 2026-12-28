@@ -84,6 +84,11 @@ class TraceEmitter:
         data["retryCount"] = ctx.retry_count
         if ctx.retry_causes:
             data["retryCauses"] = list(ctx.retry_causes)
+        routing = ctx.state.get("gavio:routing-decision")
+        if isinstance(routing, dict):
+            data["routing"] = {
+                key: value for key, value in routing.items() if key != "attempts"
+            } | {"attempts": list(routing.get("attempts", []))}
         if response.tool_calls:
             data["toolCalls"] = [
                 {
@@ -207,17 +212,29 @@ class TraceEmitter:
 
     # ---- provider call --------------------------------------------------------------
 
-    def wrap_provider_call(self, provider_name: str, inner: Executor) -> Executor:
+    def wrap_provider_call(
+        self, provider_name: str, inner: Executor, ctx: InterceptorContext | None = None
+    ) -> Executor:
         """Wrap the innermost executor with provider.call.start/end events."""
 
         async def wrapped(request: GavioRequest) -> GavioResponse:
             self._attempt += 1
+            start_data = events.provider_call_start_data(
+                provider_name, request.model, self._attempt,
+                attempt_id=f"{self._trace_id}:{self._attempt}",
+            )
+            routing = ctx.state.get("gavio:routing-decision") if ctx is not None else None
+            route_id = ctx.state.get("gavio:routing-route") if ctx is not None else None
+            if isinstance(routing, dict):
+                start_data["routing"] = {
+                    "routeId": route_id,
+                    "selectedRoute": routing.get("selectedRoute"),
+                    "selectionReason": routing.get("selectionReason"),
+                    "requestKeyHash": routing.get("requestKeyHash"),
+                }
             self._emit(
                 "provider.call.start",
-                events.provider_call_start_data(
-                    provider_name, request.model, self._attempt,
-                    attempt_id=f"{self._trace_id}:{self._attempt}",
-                ),
+                start_data,
             )
             started = time.perf_counter_ns()
             try:

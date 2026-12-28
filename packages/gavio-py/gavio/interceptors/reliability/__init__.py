@@ -15,6 +15,7 @@ from .loop_guard import (
 )
 from .policy import ExecutorPolicy
 from .retry import RetryInterceptor
+from .routing import PolicyRouter, RouteCandidate, fnv1a32, weighted_route_index
 from .stream_buffer import StreamBuffer
 from .timeout import TimeoutPolicy
 
@@ -26,6 +27,10 @@ __all__ = [
     "CircuitBreaker",
     "CircuitState",
     "LoadBalancer",
+    "PolicyRouter",
+    "RouteCandidate",
+    "fnv1a32",
+    "weighted_route_index",
     "LoopGuard",
     "LoopGuardDecision",
     "LoopGuardPolicy",

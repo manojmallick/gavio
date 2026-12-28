@@ -234,6 +234,7 @@ export interface TraceEndMeta {
   cacheType?: string | null
   interceptorsFired: string[]
   piiEntityTypes?: string[]
+  routing?: Record<string, unknown>
 }
 
 /** Metadata mode (and every error path) — no content parameter exists here. */
@@ -249,6 +250,7 @@ export function traceEndData(meta: TraceEndMeta): Record<string, unknown> {
   if (meta.cacheHit !== undefined) data['cacheHit'] = meta.cacheHit
   if (meta.cacheType !== undefined) data['cacheType'] = meta.cacheType
   if (meta.piiEntityTypes !== undefined) data['piiEntityTypes'] = [...meta.piiEntityTypes]
+  if (meta.routing !== undefined) data['routing'] = meta.routing
   return data
 }
 

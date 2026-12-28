@@ -1,0 +1,12 @@
+{
+  "name": "gavio-example-policy-routing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node policy-routing.mjs"
+  },
+  "dependencies": {
+    "gavio": "file:../../../packages/gavio-js"
+  },
+  "version": "0.0.0"
+}

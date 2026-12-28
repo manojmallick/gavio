@@ -1,12 +1,12 @@
 # Provider capability matrix (v4.1 working evidence)
 
-The six-path B2 baseline merged in PR #184 at `355b8f9`. Bedrock F-ADP-04 merged in [PR #186](https://github.com/manojmallick/gavio/pull/186), closing issue #185. Mistral F-ADP-06 merged in [PR #188](https://github.com/manojmallick/gavio/pull/188), closing issue #187. This page tracks offline evidence only and does not certify live compatibility, billing, or processing geography.
+The six-path B2 baseline merged in PR #184 at `355b8f9`. Bedrock F-ADP-04 merged in [PR #186](https://github.com/manojmallick/gavio/pull/186), closing issue #185. Mistral F-ADP-06 merged in [PR #188](https://github.com/manojmallick/gavio/pull/188), closing issue #187. The working-tree candidate adds F-ADP-07 self-hosted adapters and F-ROUTE-01/02 policy routing in all three SDKs. Candidate code and local tests are not merged or hosted-CI evidence. A narrow local live smoke passed with the vLLM v0.36.0 ARM64 CPU image and Qwen2.5-0.5B-Instruct through all three SDKs. TGI has no live runtime evidence. Neither result establishes provider billing or processing geography.
 
 ## Count under review
 
-The merged B2 baseline has six maintained inference paths—OpenAI, Anthropic, Gemini, Azure OpenAI, OpenRouter, and Ollama—plus the separate Discovery Engine search/grounding adapter. Merged Bedrock is the seventh inference path and merged Mistral is the eighth. OpenRouter counts as its own path because Gavio maintains a dedicated integration with its own authentication, model namespace, endpoint, and attribution headers. Generic OpenAI-compatible URLs do not count as separate paths. vLLM and TGI are one planned self-hosted compatibility path.
+The merged B2 baseline has six maintained inference paths—OpenAI, Anthropic, Gemini, Azure OpenAI, OpenRouter, and Ollama—plus the separate Discovery Engine search/grounding adapter. Merged Bedrock is the seventh inference path and merged Mistral is the eighth. OpenRouter counts as its own path because Gavio maintains a dedicated integration with its own authentication, model namespace, endpoint, and attribution headers. Generic OpenAI-compatible URLs do not count as separate paths. vLLM and TGI form one self-hosted compatibility path, with engine evidence reported separately.
 
-The old path count omitted the existing OpenRouter integration. The v4.1 target remains nine inference paths after one vLLM/TGI compatibility path is implemented. Discovery Engine remains separate. B2 review, Bedrock, and Mistral implementation are merged. Their tests use local scripted HTTP and do not establish live service behavior. No Mistral request has been made.
+The old path count omitted the existing OpenRouter integration. The working-tree vLLM/TGI candidate adds the ninth path, pending merge and hosted CI. Discovery Engine remains separate. B2 review, Bedrock, and Mistral implementation are merged. Their tests use local scripted HTTP and do not establish live service behavior. The exact vLLM smoke does not establish support beyond the tested image/model pair. No Mistral or TGI live request has been made.
 
 | Integration | Maintainer | SDKs | Current status | Counted? | Key evidence or limitation |
 |---|---|---|---|---:|---|
@@ -19,7 +19,7 @@ The old path count omitted the existing OpenRouter integration. The v4.1 target 
 | Discovery Engine / Vertex AI Search | Google Cloud | Python, JS, Java | Tested offline | No; separate retrieval path | Shared three-SDK vectors; token use is estimated, not provider-reported |
 | AWS Bedrock | AWS | Python, JS, Java | Merged PR #186; local F-ADP-04 tests | Yes | Bearer API keys only; local tests; no live evidence |
 | Mistral La Plateforme | Mistral AI | Python, JS, Java | Merged PR #188; offline F-ADP-06 fixtures | Yes | Text streaming, function calls on complete, official EU/US declarations; no live evidence or bundled rate card |
-| vLLM / TGI | vLLM project / Hugging Face | Not present | Not implemented | Planned, one path | No adapter or conformance fixtures; keep engine variants in evidence |
+| vLLM / TGI | vLLM project / Hugging Face | Python, JS, Java | Working-tree candidate; scripted shared vectors and local tests; narrow live vLLM CPU smoke | Candidate, one path | vLLM smoke passed with image `vllm/vllm-openai-cpu:v0.36.0-arm64` and Qwen2.5-0.5B-Instruct. TGI has no live runtime evidence. Neither result establishes broad model compatibility, billing, or geography |
 | Cohere | Cohere | Enum only | Unsupported in this snapshot | No | No registered adapter |
 | Mock | Gavio | Python, JS, Java | Tested offline | No | Local development/test behavior only |
 
@@ -29,6 +29,8 @@ The old path count omitted the existing OpenRouter integration. The v4.1 target 
 
 - Gavio's Bedrock adapter does not implement streaming even though AWS Converse has a streaming API. The adapter rejects streaming before dispatch.
 - The Mistral adapter reads streamed text deltas but rejects tool-bearing streams. Mistral can include token usage in the final SSE event, yet Gavio's shared string-only stream interface cannot expose it, so streamed usage is explicitly estimated from text.
+- The working-tree vLLM/TGI adapters share the Chat Completions mapper for complete calls and text streams. Tool-bearing streams reject before dispatch, and stream usage is estimated because the string-only stream interface cannot expose final provider usage. A narrow smoke passed on the vLLM v0.36.0 ARM64 CPU image with Qwen2.5-0.5B-Instruct, with complete calls in all three SDKs and a JavaScript text-stream call. TGI remains unvalidated live, and the vLLM result is not a broad compatibility guarantee.
+- Policy routing uses declared capabilities and endpoint regions plus optional caller-supplied cost estimates. Weighted selection is deterministic for the same seed and request key. Retries cover transient timeout, rate-limit, server, and unavailable errors. Authentication failures do not fall back. Cost estimates only constrain route choice and do not reserve or prove spend. Per-route circuit state is process-local.
 - Caller-selected models are not covered by an exhaustive, version-pinned model catalogue. Azure uses an operator deployment name; Ollama uses a local model tag; OpenRouter uses a provider/model identifier.
 - Current inference adapters distinguish missing provider usage through an `unknown` cost assessment. Backward-compatible numeric token counters still read as zero when provider usage is absent, so callers should use the structured assessment.
 - The merged inference adapters have normalized non-streaming tool translators. Ollama only accepts automatic tool choice. Streaming tool-call deltas are unsupported.
@@ -45,6 +47,8 @@ Mistral uses its native `/v1/chat/completions` endpoint with bearer authenticati
 
 ## Twelve offline case slots
 
+The working-tree self-hosted fixture is [`v4.1-fadp07-self-hosted.json`](https://github.com/manojmallick/gavio/blob/main/test-vectors/provider-adapters/v4.1-fadp07-self-hosted.json). The routing selection vectors are [`v4.1-policy-routing.json`](https://github.com/manojmallick/gavio/blob/main/test-vectors/routing/v4.1-policy-routing.json). Both have local Python, JavaScript, and Java test coverage, pending hosted CI.
+
 For every accepted inference path, use local scripted transports and fabricated data across all three SDKs:
 
 1. `complete.success` — normalize a successful request and response.
@@ -60,7 +64,7 @@ For every accepted inference path, use local scripted transports and fabricated 
 11. `request.timeout` — enforce a local deadline and count dispatches.
 12. `request.cancel` — represent cancellation without erasing uncertain spend.
 
-The B2 baseline implements all 12 named groups across six paths. The Bedrock fixture separately tests successful Converse mapping, tool round trip, absent usage, unsupported capability dispatch, direct and profile residency, authentication/configuration, error mapping, timeout, and cancellation. Mistral local tests cover request/response mapping, tools, usage, finish reasons, streamed text, timeout, cancellation, and endpoint declarations in all three SDKs. No AWS or Mistral request was sent.
+The B2 baseline implements all 12 named groups across six paths. The Bedrock fixture separately tests successful Converse mapping, tool round trip, absent usage, unsupported capability dispatch, direct and profile residency, authentication/configuration, error mapping, timeout, and cancellation. Mistral local tests cover request/response mapping, tools, usage, finish reasons, streamed text, timeout, cancellation, and endpoint declarations in all three SDKs. The vLLM/TGI candidate and routing vectors have local coverage, with the separate vLLM smoke noted above. No AWS, Mistral, or TGI live request and no provider-bill reconciliation is recorded.
 
 ## Cancellation behavior
 

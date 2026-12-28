@@ -42,6 +42,8 @@ implemented per SDK, so you can compare the APIs side by side.
 | 42 | **Persisted Cost Attribution** — group exact modeled spend by dispatched provider attempt and preserve fallback, missing-coverage, and invoice boundaries | [py](./python/42-cost-attribution-report/) | [js](./javascript/42-cost-attribution-report/) | [java](./java/42-cost-attribution-report/) | no |
 | 43 | **AWS Bedrock Converse** — offline payload preview, explicit live-call opt-in, token usage, request ID, and residency policy | [py](./python/43-bedrock-converse/) | [js](./javascript/43-bedrock-converse/) | [java](./java/43-bedrock-converse/) | optional |
 | 44 | **Mistral Chat and Token Accounting** — offline native payload preview, explicit live-call opt-in, token usage, cost assessment, request ID, text streaming, and region caveats | [py](./python/44-mistral-chat/) | [js](./javascript/44-mistral-chat/) | [java](./java/44-mistral-chat/) | optional |
+| 45 | **Self-hosted vLLM and TGI** — scripted local call, reported token usage, unknown self-hosted pricing, explicit live-call opt-in, and engine limits | [py](./python/45-self-hosted-vllm-tgi/) | [js](./javascript/45-self-hosted-vllm-tgi/) | [java](./java/45-self-hosted-vllm-tgi/) | no |
+| 46 | **Policy Routing and Fallback** — deterministic weighted selection, capability/region/estimated-cost filtering, transient retry, fallback, circuit status, and Inspector route attempts | [py](./python/46-policy-routing/) | [js](./javascript/46-policy-routing/) | [java](./java/46-policy-routing/) | no |
 
 Example 02 may use a real provider when `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set and otherwise falls back to the mock provider. Example
@@ -49,6 +51,10 @@ Example 02 may use a real provider when `ANTHROPIC_API_KEY` or
 and region configuration. Example 44 stays offline unless `GAVIO_MISTRAL_LIVE=1`
 is set with `MISTRAL_API_KEY`. Its inference endpoint is selected with
 `MISTRAL_REGION`. The other examples run without provider credentials.
+Example 45 uses a scripted local HTTP server by default. Set
+`GAVIO_SELF_HOSTED_LIVE=1` to call an already-running vLLM or TGI endpoint.
+Local API keys are optional. Example 46 uses scripted adapters and does not
+contact a provider.
 
 ## Feature coverage
 
@@ -79,6 +85,7 @@ smallest runnable project for one feature family.
 | Ecosystem integration metadata, adapter payloads, generated trust evidence, and sample production apps | `15` | `22` |
 | AWS Bedrock Converse request mapping, token accounting and model-profile residency | `43` | — |
 | Mistral native chat mapping, tool support, streamed text, token accounting, and official EU/US inference endpoint declarations | `44` | — |
+| Policy routing, residency and estimate filters, retry/fallback Inspector evidence | `46` | — |
 
 ## Run them
 
@@ -105,9 +112,10 @@ mvn -q compile exec:java
 ```
 
 Most language-specific package examples target the `4.0.0` package line. The
-persisted cost attribution example (`42`), Bedrock Converse example (`43`), and
-Mistral Chat example (`44`) use v4.1 candidate APIs and run from a source
-checkout with the candidate SDKs built. Mistral streaming reports estimated
+persisted cost attribution example (`42`), Bedrock Converse example (`43`),
+Mistral Chat example (`44`), self-hosted adapter example (`45`), and policy
+routing example (`46`) use v4.1 candidate APIs and run from a source checkout
+with the candidate SDKs built. Mistral and self-hosted streaming report estimated
 usage because the shared stream API returns text only. The integration trust
 examples run from this repository branch and the current package line.
 

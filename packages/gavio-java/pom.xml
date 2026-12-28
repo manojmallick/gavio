@@ -53,6 +53,7 @@
     <module>gavio-provider-openrouter</module>
     <module>gavio-provider-bedrock</module>
     <module>gavio-provider-mistral</module>
+    <module>gavio-provider-self-hosted</module>
     <module>gavio-provider-ollama</module>
     <module>gavio-provider-discovery-engine</module>
     <module>gavio-testing</module>
@@ -144,6 +145,11 @@
       <dependency>
         <groupId>io.github.manojmallick</groupId>
         <artifactId>gavio-provider-mistral</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.manojmallick</groupId>
+        <artifactId>gavio-provider-self-hosted</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

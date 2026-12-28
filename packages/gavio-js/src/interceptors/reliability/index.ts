@@ -10,6 +10,8 @@ export { circuitBreaker, CircuitState } from './circuit-breaker.js'
 export type { CircuitBreakerOptions } from './circuit-breaker.js'
 export { loadBalancer } from './load-balancer.js'
 export type { LoadBalancerOptions } from './load-balancer.js'
+export { policyRouter, fnv1a32, weightedRouteIndex } from './router.js'
+export type { PolicyRouterOptions, RouteCandidate } from './router.js'
 export { StreamBuffer } from './stream-buffer.js'
 export {
   loopGuard,

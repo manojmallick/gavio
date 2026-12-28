@@ -161,6 +161,22 @@ unknown for residency. Complete calls support function tools and
 provider-reported usage. Text streaming rejects tool-bearing requests and
 reports estimated token usage because the shared stream API returns text only.
 
+The v4.1 working-tree candidate adds the `gavio-provider-self-hosted` module
+with `VllmAdapter` and `TgiAdapter`. They use OpenAI-compatible Chat
+Completions, accept an optional bearer key and operator-declared endpoint
+regions, and report unknown cost when no local rate card exists. Complete
+calls support tools. Text streaming rejects tools and reports estimated usage.
+A narrow live smoke passed with the vLLM v0.36.0 ARM64 CPU image and
+Qwen2.5-0.5B-Instruct. TGI remains unvalidated live, and the vLLM smoke does
+not establish broad compatibility. See [example 45](../../examples/java/45-self-hosted-vllm-tgi/).
+
+The v4.1 `PolicyRouter` candidate selects routes using declared capability,
+residency, optional estimated-cost, and weighted-selection rules. It retries
+transient provider errors and records fallback attempts in Inspector. Cost
+estimates are filters, not billing or budget reservations. See the
+[routing contract](../../docs/interceptors.md#policy-routing-and-bounded-fallback-f-route-0102)
+and [example 46](../../examples/java/46-policy-routing/).
+
 Streaming buffers the provider stream (`F-REL-06`) so post-interceptors run on
 the complete response — the publisher emits the fully processed content:
 

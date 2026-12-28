@@ -115,6 +115,10 @@ public final class TraceEmitter {
         if (!ctx.piiEntityTypes().isEmpty()) {
             data.put("piiEntityTypes", List.copyOf(ctx.piiEntityTypes()));
         }
+        Object routing = ctx.state().get("gavio:routing-decision");
+        if (routing instanceof Map<?, ?>) {
+            data.put("routing", routing);
+        }
         if (captureContent()) {
             data.put("content", SecretMasker.mask(response.content()));
         }
@@ -279,12 +283,21 @@ public final class TraceEmitter {
 
     // ---- provider call ---------------------------------------------------
 
-    public void providerCallStart(GavioRequest request, int attempt) {
+    public void providerCallStart(GavioRequest request, int attempt, InterceptorContext ctx) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("provider", request.provider().value());
         data.put("model", request.model());
         data.put("attempt", attempt);
         data.put("attemptId", request.traceId() + ":" + attempt);
+        Object routing = ctx.state().get("gavio:routing-decision");
+        if (routing instanceof Map<?, ?> map) {
+            Map<String, Object> attemptRouting = new LinkedHashMap<>();
+            attemptRouting.put("routeId", ctx.state().get("gavio:routing-route"));
+            attemptRouting.put("selectedRoute", map.get("selectedRoute"));
+            attemptRouting.put("selectionReason", map.get("selectionReason"));
+            attemptRouting.put("requestKeyHash", map.get("requestKeyHash"));
+            data.put("routing", attemptRouting);
+        }
         emit("provider.call.start", data);
     }
 
