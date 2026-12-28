@@ -34,6 +34,23 @@ export class ProviderError extends GavioError {
   }
 }
 
+/** A provider request was cancelled before or after dispatch. */
+export class ProviderCancelledError extends GavioError {
+  readonly costAssessment: Record<string, unknown>
+
+  constructor(readonly providerDispatched: boolean) {
+    super(providerDispatched
+      ? 'provider request cancelled after dispatch; spend is unknown'
+      : 'provider request cancelled before dispatch')
+    this.costAssessment = {
+      status: providerDispatched ? 'unknown' : 'not-applicable',
+      amount: null,
+      amountUsd: null,
+      reason: providerDispatched ? 'provider-acceptance-unknown' : 'cancelled-before-provider-dispatch',
+    }
+  }
+}
+
 /**
  * The provider returned a tool call whose arguments are not a JSON object.
  *

@@ -33,6 +33,8 @@ export interface GavioRequestInit {
   toolChoice?: ToolChoice | null
   /** Restrict provider endpoint processing to the EU or an explicit region list (F-RES-01). */
   residency?: ResidencyRequirement | string[] | null
+  /** Abort this call using the platform-standard cancellation signal. */
+  signal?: AbortSignal | null
 }
 
 /**
@@ -55,6 +57,7 @@ export class GavioRequest {
   tools: ToolDefinition[] | null
   toolChoice: ToolChoice | null
   residency: ResidencyRequirement | null
+  signal: AbortSignal | null
 
   constructor(init: GavioRequestInit) {
     this.messages = init.messages
@@ -71,6 +74,7 @@ export class GavioRequest {
     this.tools = init.tools ?? null
     this.toolChoice = init.toolChoice ?? null
     this.residency = normalizeResidency(init.residency)
+    this.signal = init.signal ?? null
   }
 
   get temperature(): number {
@@ -121,6 +125,7 @@ export class GavioRequest {
           ? { ...this.toolChoice }
           : this.toolChoice,
       residency: this.residency,
+      signal: this.signal,
     })
   }
 }

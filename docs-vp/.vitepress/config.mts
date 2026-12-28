@@ -85,6 +85,7 @@ export default defineConfig({
           { text: 'Interceptors', link: '/guide/interceptors' },
           { text: 'Inspector', link: '/guide/inspector' },
           { text: 'Tool comparison', link: '/guide/tool-comparison' },
+          { text: 'Provider capability matrix', link: '/guide/provider-matrix' },
           { text: 'v4.0.0 release plan', link: '/guide/release-v4.0' },
           { text: 'Runtime Events', link: '/guide/runtime-events' },
           { text: 'Prompt Registry + Evals', link: '/guide/prompt-registry-evals' },

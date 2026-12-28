@@ -208,7 +208,10 @@ public final class GeminiAdapter extends AbstractProviderAdapter {
                 ToolCalling.normaliseFinishReason(
                         finish == null ? null : finish.toString(), FINISH_REASONS, toolCalls),
                 new TokenUsage(asInt(usage.get("promptTokenCount")), asInt(usage.get("candidatesTokenCount"))),
-                null, requestId, statusCode);
+                payload.get("modelVersion") instanceof String modelVersion ? modelVersion : null,
+                requestId, statusCode,
+                usage.containsKey("promptTokenCount") && usage.containsKey("candidatesTokenCount")
+                        ? "provider-reported" : "unknown");
     }
 
     /** Return an inclusive input/cache breakdown when cached content tokens are reported. */
@@ -235,7 +238,7 @@ public final class GeminiAdapter extends AbstractProviderAdapter {
         Map<String, Object> payload = toProviderPayload(request);
 
         String url = baseUrl + "/models/" + request.model() + ":generateContent?key=" + apiKey;
-        return HttpJson.postJson(url, payload, Map.of(), timeoutSeconds)
+        return HttpJson.postJson(url, payload, Map.of(), timeoutSeconds, request.cancellationToken())
                 .thenApply(data -> buildCompletionResponse(
                         request, fromProviderResponse(data), started, usageBreakdownFromResponse(data)));
     }

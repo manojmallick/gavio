@@ -1,0 +1,167 @@
+{
+  "featureId": "v4.1-B2",
+  "status": "offline-baseline",
+  "providerCallPolicy": "local-scripted-transport-only",
+  "acceptedPaths": [
+    "openai",
+    "anthropic",
+    "gemini",
+    "azure_openai",
+    "openrouter",
+    "ollama"
+  ],
+  "plannedPathsExcludedUntilImplemented": [
+    "bedrock",
+    "mistral",
+    "vllm-tgi"
+  ],
+  "scenarioIds": [
+    "complete.success",
+    "stream.delta",
+    "stream.terminal-usage",
+    "usage.absent",
+    "tools.roundtrip",
+    "capability.unsupported",
+    "pricing.metadata",
+    "region.missing",
+    "region.disallowed",
+    "error.mapping",
+    "request.timeout",
+    "request.cancel"
+  ],
+  "implementedScenarioIds": [
+    "complete.success",
+    "stream.delta",
+    "stream.terminal-usage",
+    "usage.absent",
+    "tools.roundtrip",
+    "capability.unsupported",
+    "pricing.metadata",
+    "region.missing",
+    "region.disallowed",
+    "error.mapping",
+    "request.timeout",
+    "request.cancel"
+  ],
+  "pendingScenarioIds": [],
+  "successCases": [
+    {
+      "provider": "openai",
+      "model": "gpt-4o-mini",
+      "response": {
+        "id": "chatcmpl-b2-openai",
+        "model": "gpt-4o-mini-2026-01-01",
+        "choices": [
+          {
+            "message": { "role": "assistant", "content": "offline answer" },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": { "prompt_tokens": 12, "completion_tokens": 5 }
+      },
+      "expected": {
+        "content": "offline answer",
+        "promptTokens": 12,
+        "completionTokens": 5,
+        "modelVersion": "gpt-4o-mini-2026-01-01"
+      }
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-3-5-haiku-latest",
+      "response": {
+        "id": "msg_b2_anthropic",
+        "model": "claude-3-5-haiku-2026-01-01",
+        "content": [{ "type": "text", "text": "offline answer" }],
+        "stop_reason": "end_turn",
+        "usage": { "input_tokens": 12, "output_tokens": 5 }
+      },
+      "expected": {
+        "content": "offline answer",
+        "promptTokens": 12,
+        "completionTokens": 5,
+        "modelVersion": "claude-3-5-haiku-2026-01-01"
+      }
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-2.0-flash",
+      "response": {
+        "modelVersion": "gemini-2.0-flash-001",
+        "candidates": [
+          {
+            "content": { "role": "model", "parts": [{ "text": "offline answer" }] },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": { "promptTokenCount": 12, "candidatesTokenCount": 5 }
+      },
+      "expected": {
+        "content": "offline answer",
+        "promptTokens": 12,
+        "completionTokens": 5,
+        "modelVersion": "gemini-2.0-flash-001"
+      }
+    },
+    {
+      "provider": "azure_openai",
+      "model": "gpt-4o-mini-deployment",
+      "response": {
+        "id": "chatcmpl-b2-azure",
+        "model": "gpt-4o-mini-2026-01-01",
+        "choices": [
+          {
+            "message": { "role": "assistant", "content": "offline answer" },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": { "prompt_tokens": 12, "completion_tokens": 5 }
+      },
+      "expected": {
+        "content": "offline answer",
+        "promptTokens": 12,
+        "completionTokens": 5,
+        "modelVersion": "gpt-4o-mini-2026-01-01"
+      }
+    },
+    {
+      "provider": "openrouter",
+      "model": "openai/gpt-4o-mini",
+      "response": {
+        "id": "gen-b2-openrouter",
+        "model": "openai/gpt-4o-mini-2026-01-01",
+        "choices": [
+          {
+            "message": { "role": "assistant", "content": "offline answer" },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": { "prompt_tokens": 12, "completion_tokens": 5 }
+      },
+      "expected": {
+        "content": "offline answer",
+        "promptTokens": 12,
+        "completionTokens": 5,
+        "modelVersion": "openai/gpt-4o-mini-2026-01-01"
+      }
+    },
+    {
+      "provider": "ollama",
+      "model": "llama3.2:3b",
+      "response": {
+        "model": "llama3.2:3b-q4_K_M",
+        "message": { "role": "assistant", "content": "offline answer" },
+        "done": true,
+        "done_reason": "stop",
+        "prompt_eval_count": 12,
+        "eval_count": 5
+      },
+      "expected": {
+        "content": "offline answer",
+        "promptTokens": 12,
+        "completionTokens": 5,
+        "modelVersion": "llama3.2:3b-q4_K_M"
+      }
+    }
+  ]
+}

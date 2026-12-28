@@ -2,7 +2,7 @@
 
 import { InterceptorContext } from './context.js'
 import type { ControlPlaneRuntimeConfig } from './control-plane.js'
-import { ConfigurationError, ProviderError } from './errors.js'
+import { ConfigurationError, ProviderCancelledError, ProviderError } from './errors.js'
 import type { GavioRuntimeExporter } from './exporters/index.js'
 import { auditInterceptor, isAuditInterceptor } from './interceptors/audit/index.js'
 import { isExecutorPolicy } from './interceptors/base.js'
@@ -74,6 +74,8 @@ export interface CompleteOptions {
   tools?: ToolDefinition[] | null
   /** `auto`, `none`, `required` or `{ name }`. Ignored when `tools` is empty (F-ADP-03). */
   toolChoice?: ToolChoice | null
+  /** Abort before dispatch or best-effort abort an in-flight provider call. */
+  signal?: AbortSignal | null
 }
 
 export interface EmbedOptions {
@@ -87,6 +89,8 @@ export interface EmbedOptions {
   metadata?: Record<string, unknown>
   /** Provider embedding options (dimensions, encoding format, etc.). */
   options?: Record<string, unknown>
+  /** Abort before dispatch or best-effort abort an in-flight provider call. */
+  signal?: AbortSignal | null
 }
 
 const DEFAULT_MODELS: Record<string, string> = {
@@ -237,6 +241,7 @@ export class Gateway {
       lineage: opts.lineage ?? null,
       tools: opts.tools ?? null,
       toolChoice: opts.toolChoice ?? null,
+      signal: opts.signal ?? null,
     })
     const ctx = this.contextForRequest(request)
 
@@ -268,6 +273,7 @@ export class Gateway {
       residency: opts.residency ?? null,
       options: opts.options ?? {},
       metadata: { ...(opts.metadata ?? {}), call_type: 'embedding' },
+      signal: opts.signal ?? null,
     })
     const ctx = this.contextForRequest(request)
 
@@ -420,6 +426,10 @@ export class Gateway {
     }
     let executor: Executor = async (request) => {
       enforceResidency(request.residency, adapter.endpointRegions ?? [], ctx)
+      if (request.signal?.aborted) {
+        const dispatched = Number(ctx.state['gavio:provider-dispatch-count'] ?? 0) > 0
+        throw new ProviderCancelledError(dispatched)
+      }
       ctx.state['gavio:provider-dispatch-count'] =
         Number(ctx.state['gavio:provider-dispatch-count'] ?? 0) + 1
       return providerExecutor(request)

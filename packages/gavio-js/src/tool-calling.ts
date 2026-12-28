@@ -218,6 +218,7 @@ export interface ProviderCompletionInit {
   modelVersion?: string | null
   providerRequestId?: string | null
   providerStatusCode?: number | null
+  usageBasis?: string
 }
 
 /** A provider response parsed into normalised parts (`fromProviderResponse`). */
@@ -230,6 +231,7 @@ export class ProviderCompletion {
   readonly modelVersion: string | null
   readonly providerRequestId: string | null
   readonly providerStatusCode: number | null
+  readonly usageBasis: string
 
   constructor(init: ProviderCompletionInit = {}) {
     this.content = init.content ?? ''
@@ -240,6 +242,7 @@ export class ProviderCompletion {
     this.modelVersion = init.modelVersion ?? null
     this.providerRequestId = init.providerRequestId ?? null
     this.providerStatusCode = init.providerStatusCode ?? null
+    this.usageBasis = init.usageBasis ?? 'provider-reported'
   }
 
   /** The spec (camelCase) shape used by the shared test vectors. */

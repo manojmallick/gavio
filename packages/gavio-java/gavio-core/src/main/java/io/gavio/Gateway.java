@@ -1,6 +1,7 @@
 package io.gavio;
 
 import io.gavio.GavioException.ConfigurationException;
+import io.gavio.GavioException.ProviderCancelledException;
 import io.gavio.inspector.Inspector;
 import io.gavio.inspector.TraceEmitter;
 import io.gavio.interceptors.Executor;
@@ -318,6 +319,11 @@ public final class Gateway {
         Executor instrumented = providerExecutor;
         Executor executor = request -> {
             ResidencyPolicy.enforce(request, adapter.endpointRegions(), ctx);
+            if (request.cancellationToken() != null && request.cancellationToken().isCancelled()) {
+                Object priorDispatches = ctx.state().get("gavio:provider-dispatch-count");
+                boolean dispatched = priorDispatches instanceof Number number && number.intValue() > 0;
+                throw new ProviderCancelledException(dispatched);
+            }
             Object value = ctx.state().get("gavio:provider-dispatch-count");
             int count = value instanceof Number number ? number.intValue() : 0;
             ctx.state().put("gavio:provider-dispatch-count", count + 1);

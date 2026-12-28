@@ -67,7 +67,8 @@ public final class OpenAiAdapter extends AbstractProviderAdapter {
         Map<String, String> headers = headers();
         Map<String, Object> payload = toProviderPayload(request);
 
-        return HttpJson.postJson(baseUrl + "/chat/completions", payload, headers, timeoutSeconds)
+        return HttpJson.postJson(baseUrl + "/chat/completions", payload, headers, timeoutSeconds,
+                        request.cancellationToken())
                 .thenApply(data -> buildCompletionResponse(
                         request, fromProviderResponse(data), started,
                         io.gavio.providers.ChatCompletionsWire.usageBreakdownFromResponse(data)));

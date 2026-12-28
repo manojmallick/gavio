@@ -10,7 +10,7 @@ from ..exceptions import ConfigurationError
 from ..pricing import PricingProvider
 from ..request import GavioRequest
 from ..response import GavioResponse
-from ._http import post_json
+from ._http import cancellation_kwargs, post_json
 from .base import ProviderAdapter
 from .openai import from_provider_response
 from .openai import to_provider_payload as _openai_payload
@@ -70,6 +70,7 @@ class AzureOpenAIAdapter(ProviderAdapter):
             to_provider_payload(request),
             {"api-key": self._api_key},
             timeout=self.timeout_seconds,
+            **cancellation_kwargs(request.cancellation_token),
         )
         return self._build_completion_response(request, from_provider_response(data), started)
 

@@ -20,7 +20,7 @@ from ..request import GavioRequest
 from ..response import GavioResponse
 from ..tool_calling import ProviderCompletion
 from ..types import FinishReason, Message, TokenUsage
-from ._http import post_json
+from ._http import cancellation_kwargs, post_json
 from .base import ProviderAdapter
 
 __all__ = [
@@ -163,6 +163,7 @@ def from_provider_response(payload: dict[str, Any], prompt_text: str = "") -> Pr
         ),
         provider_request_id=payload.get("__gavioProviderRequestId"),
         provider_status_code=payload.get("__gavioProviderStatusCode"),
+        usage_basis="estimated-from-text",
     )
 
 
@@ -258,6 +259,7 @@ class DiscoveryEngineAdapter(ProviderAdapter):
             payload,
             self.headers(token),
             timeout=self.timeout_seconds,
+            **cancellation_kwargs(request.cancellation_token),
         )
         response = self._build_completion_response(
             request,

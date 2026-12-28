@@ -1,5 +1,9 @@
 package io.gavio.providers.gemini;
 
+import io.gavio.CancellationToken;
+import io.gavio.GavioException.ProviderCancelledException;
+import io.gavio.providers.CancellationSupport;
+
 import io.gavio.GavioException.ProviderUnavailableException;
 import io.gavio.GavioException.RateLimitException;
 import io.gavio.GavioException.ServerException;
@@ -29,6 +33,15 @@ final class HttpJson {
 
     static CompletableFuture<Map<String, Object>> postJson(
             String url, Map<String, Object> payload, Map<String, String> headers, double timeoutSeconds) {
+        return postJson(url, payload, headers, timeoutSeconds, null);
+    }
+
+    static CompletableFuture<Map<String, Object>> postJson(
+            String url, Map<String, Object> payload, Map<String, String> headers, double timeoutSeconds,
+            CancellationToken cancellationToken) {
+        if (cancellationToken != null && cancellationToken.isCancelled()) {
+            return CompletableFuture.failedFuture(new ProviderCancelledException(false));
+        }
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -37,7 +50,8 @@ final class HttpJson {
                 .POST(HttpRequest.BodyPublishers.ofString(Json.write(payload)));
         headers.forEach(builder::header);
 
-        return CLIENT.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString())
+        CompletableFuture<Map<String, Object>> request =
+                CLIENT.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString())
                 .handle((response, error) -> {
                     if (error != null) {
                         Throwable cause = error.getCause() != null ? error.getCause() : error;
@@ -60,6 +74,7 @@ final class HttpJson {
                     parsed.put("__gavioProviderStatusCode", code);
                     return parsed;
                 });
+        return CancellationSupport.bestEffortCancel(request, cancellationToken);
     }
 
     private static String requestId(HttpResponse<?> response) {

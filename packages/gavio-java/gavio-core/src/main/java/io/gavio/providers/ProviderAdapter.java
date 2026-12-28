@@ -23,7 +23,7 @@ public interface ProviderAdapter {
     }
 
     default Flow.Publisher<String> stream(GavioRequest request) {
-        throw new UnsupportedOperationException(providerName() + " does not support streaming");
+        throw new GavioException.ProviderException(providerName() + " does not support streaming");
     }
 
     /** Build a response from a fully buffered stream (F-REL-06). */

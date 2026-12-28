@@ -1,6 +1,7 @@
 /** ProviderAdapter interface and shared response-building helpers. */
 
 import { PricingProvider, estimateTokens } from '../pricing.js'
+import { ProviderError } from '../errors.js'
 import type { UsageBreakdown } from '../pricing.js'
 import { GavioRequest } from '../request.js'
 import { GavioResponse } from '../response.js'
@@ -34,6 +35,12 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
 
   abstract get providerName(): string
   abstract complete(request: GavioRequest): Promise<GavioResponse>
+  async *stream(_request: GavioRequest): AsyncIterable<string> {
+    throw new ProviderError(`${this.providerName} does not support streaming`)
+  }
+  async embed(_request: GavioRequest): Promise<GavioResponse> {
+    throw new ProviderError(`${this.providerName} does not support embeddings`)
+  }
   abstract healthCheck(): Promise<boolean>
 
   get reportedModelVersion(): string | null {
@@ -90,6 +97,8 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
       completion.modelVersion ?? request.model,
       startedAt,
       completion.usageBreakdown ?? undefined,
+      'chat',
+      completion.usageBasis,
     )
     response.toolCalls = [...completion.toolCalls]
     response.finishReason = completion.finishReason
@@ -118,7 +127,12 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
       ? Number(assessment.amountUsd)
       : this.pricing.estimate(request.model, usage)
     const costAssessment: Record<string, unknown> = { ...assessment }
-    if (usageBasis === 'estimated-from-text' && assessment.status !== 'free') {
+    if (usageBasis === 'unknown') {
+      costAssessment['status'] = 'unknown'
+      costAssessment['amount'] = null
+      costAssessment['amountUsd'] = null
+      costAssessment['reason'] = 'provider-usage-unavailable'
+    } else if (usageBasis === 'estimated-from-text' && assessment.status !== 'free') {
       costAssessment['estimatedAmount'] = assessment.amount
       costAssessment['status'] = 'unknown'
       costAssessment['amount'] = null

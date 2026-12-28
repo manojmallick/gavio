@@ -136,7 +136,13 @@ A `ProviderAdapter` implements `complete(request) → response`, optional
 `stream(...)`, and `health_check()`. Gavio ships **OpenAI**, **Anthropic**, and
 **Mock** (v0.1.0), plus **Gemini**, **Azure OpenAI**, and **Ollama** (v0.2.0),
 **OpenRouter** (v0.13.0), and **Google Vertex AI Search / Discovery Engine**
-(`F-ADP-05`) — all over stdlib HTTP or native fetch, with no vendor SDK.
+(`F-ADP-05`) — all over stdlib HTTP or native fetch, with no vendor SDK. None
+of the current non-mock adapters implements provider-native streaming; see the
+[provider capability matrix](./provider-matrix.md) for per-path evidence.
+Provider response metadata records whether token usage is provider-reported,
+estimated from text, or unknown. Missing provider usage leaves the legacy
+numeric token fields at zero while the structured cost assessment is marked
+unknown with no amount.
 The legacy numeric cost estimate uses the bundled pricing table. The structured
 pricing assessment API resolves explicit rate cards and preserves unknown or
 ambiguous prices, cache token classes, currencies, and source labels. Inspector

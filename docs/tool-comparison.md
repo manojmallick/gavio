@@ -108,7 +108,7 @@ before that category returns to 4.
 | Release target | Main score changes | Target equal-weight mean |
 |---|---|---:|
 | v4.0.0 | Current conditional score. Provider breadth 2, routing 2, cost and budgets 3, ecosystem 3 | 3.4 / 5 |
-| v4.1 | Provider breadth 2 → 4 and routing 2 → 4, with eight maintained provider paths and tested routing/failover | 3.8 / 5 |
+| v4.1 | Conditional target: provider breadth 2 → 4 and routing 2 → 4, with a draft nine inference paths (six current plus three planned) and tested routing/failover; count awaits B2 review | 3.8 / 5 |
 | v4.2 | Cost and budgets 3 → 4, ecosystem 3 → 4, and evidence gates keep the other six categories at 4 | 4.0 / 5 |
 | v5.0 | Plugin SDK, conformance kit, registry, and outside maintainers sustain and extend the 4/5 floor | At least 4.0 / 5 |
 

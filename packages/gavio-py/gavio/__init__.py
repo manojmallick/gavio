@@ -9,6 +9,7 @@ See https://gavio.io for documentation. MIT licensed.
 
 from __future__ import annotations
 
+from .cancellation import CancellationToken
 from .context import InterceptorContext
 from .control_plane import ControlPlaneClient, ControlPlaneError, load_control_plane_config
 from .exceptions import (
@@ -20,6 +21,7 @@ from .exceptions import (
     MalformedToolCallError,
     McpGovernanceBlockedError,
     PiiBlockedError,
+    ProviderCancelledError,
     ProviderError,
     ProviderUnavailableError,
     RateLimitError,
@@ -215,6 +217,8 @@ __all__ = [
     "GavioError",
     "ConfigurationError",
     "ProviderError",
+    "ProviderCancelledError",
+    "CancellationToken",
     "ProviderUnavailableError",
     "RateLimitError",
     "ServerError",
