@@ -32,10 +32,14 @@ TGI Messages API from v1.4.0 and tool support from v1.4.3. TGI is in maintenance
 mode upstream. Scripted tests do not prove live compatibility with a specific
 engine version or model.
 
-## Observed local smoke
+## Observed live smokes
 
 The v4.1 candidate completed a live Java call against
 `vllm/vllm-openai-cpu:v0.36.0-arm64` with Qwen2.5-0.5B-Instruct. This narrow
-result does not validate TGI or other vLLM models and configurations. See the
-[v4.1 release plan](../../../docs/release-v4.1.md) for the image digest and
-the tested runtime limits.
+smoke used an ARM64 CPU image and does not validate other vLLM configurations.
+A separate hosted TGI v3.3.7 smoke passed through Python example 45 on x86_64
+with `Qwen/Qwen2.5-0.5B-Instruct` at revision
+`7ae557604adf67be50417f59c2c2f167def9a775`. The TGI smoke does not validate
+this Java example against TGI. See the [TGI run and evidence
+artifact](https://github.com/manojmallick/gavio/actions/runs/52350620177) and
+the [v4.1 release plan](../../../docs/release-v4.1.md) for exact limits.

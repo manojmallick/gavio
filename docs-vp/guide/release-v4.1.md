@@ -14,9 +14,11 @@ three SDKs, both new examples run, the example matrix passes, the serial
 routing benchmark runs, and the documentation audit/build pass. The full local
 Python (888), JavaScript (855), and Java reactor suites pass. A live vLLM
 v0.36.0 ARM64 CPU smoke test with Qwen2.5-0.5B-Instruct passes through all
-three SDKs, with a JavaScript text-stream smoke test as well. Hosted CI passed
-all checks on commit `79baf43`. PR #197 remains open and unmerged. TGI runtime
-evidence and external provider evidence remain open.
+three SDKs, with a JavaScript text-stream smoke test as well. Hosted CI and
+benchmark checks pass on commit `bbbb0cf` in [CI run 52350586097](https://github.com/manojmallick/gavio/actions/runs/52350586097)
+and [benchmark run 52350586008](https://github.com/manojmallick/gavio/actions/runs/52350586008).
+PR #197 remains open and unmerged. A narrow TGI live smoke also passed, while
+external provider evidence remains open.
 
 Do not create the `v4.1.0` tag until the implementation and release gates below
 are met, or the release scope is explicitly revised and documented. Track this
@@ -30,7 +32,7 @@ work in [issue #190](https://github.com/manojmallick/gavio/issues/190).
 | B2 provider inventory | Merged in PR #184 | Keep the accepted six-path baseline and separate Discovery Engine retrieval from inference-path counts |
 | `F-ADP-04` Bedrock | Merged in PR #186 | Preserve the non-streaming, bearer-key-only scope and the absence of live or billing evidence |
 | `F-ADP-06` Mistral | Merged in PR #188 | Preserve text-only streaming limits, estimated stream usage, and the absence of live or rate-card evidence |
-| `F-ADP-07` vLLM/TGI | Implemented in open PR #197; hosted checks pass; live smoke passes for vLLM v0.36.0 ARM64 CPU with Qwen2.5-0.5B-Instruct through Python, JavaScript, and Java | Merge PR #197, live evidence for TGI v3.3.7, and more supported configurations. The tested vLLM image is evidence for that exact CPU image/model pair, not blanket compatibility |
+| `F-ADP-07` vLLM/TGI | Implemented in open PR #197; hosted checks pass; narrow live smokes pass for vLLM v0.36.0 ARM64 CPU and TGI v3.3.7 x86_64 CPU with Qwen2.5-0.5B-Instruct | Merge PR #197 and keep compatibility claims tied to the exact tested engine, model, and CPU platform pairs below |
 | `F-ROUTE-01` policy routing | Implemented in open PR #197; shared weighted-selection vectors pass in all three SDKs and hosted checks pass | Merge PR #197 and final review of capability, residency, estimated-cost, UTF-8 ordering, and Inspector evidence |
 | `F-ROUTE-02` bounded fallback | Implemented in open PR #197; local tests cover 429, timeout, 5xx, auth rejection, bounded retries, fallback, circuit exclusion, and route filters; hosted checks pass | Merge PR #197 and preserve the demonstrated boundary that every dispatched attempt stays under the Gateway's request policies |
 
@@ -56,15 +58,25 @@ provider status and feature acceptance criteria are recorded in the
   assessment remained unknown. The endpoint region stayed undeclared. The
   exact image digest and invocation are recorded below. This smoke does not
   prove all models, templates, tool parsers, or production deployments.
-- TGI v3.3.7 is not live-validated. A prior local CPU backend build reached
-  3.0 GB free before it was stopped. The latest guarded attempt stopped at
-  5.0 GiB free during package setup, before compilation or a runtime call.
-  Keep TGI's evidence separate from vLLM. TGI remains in maintenance mode and
-  is documented separately from vLLM.
+- TGI v3.3.7 has one narrow live result from the opt-in
+  [TGI live smoke run 52350620177](https://github.com/manojmallick/gavio/actions/runs/52350620177).
+  The hosted workflow built the pinned TGI source commit
+  `dfb3fbe78e0d1d69251bd33065591c61bafdfaa8` as a CPU backend image with
+  local image ID `sha256:2c19b0d271eac369216bb6d7e5d7f010082e9d6a2058eb3a14c79b923b426534`,
+  then served `Qwen/Qwen2.5-0.5B-Instruct` at revision
+  `7ae557604adf67be50417f59c2c2f167def9a775` on `linux/amd64`. Example 45
+  returned non-empty assistant content and provider-reported usage of 29
+  prompt tokens and 11 completion tokens. Cost stayed unknown because no
+  operator rate card was configured. The uploaded artifact is
+  [`tgi-v3.3.7-cpu-live-smoke`](https://github.com/manojmallick/gavio/actions/runs/52350620177).
+  This result covers only that pinned CPU/model pair. Keep it separate from
+  vLLM evidence. TGI remains in maintenance mode and is documented separately.
 - An opt-in [TGI live smoke workflow](https://github.com/manojmallick/gavio/blob/main/.github/workflows/tgi-live-smoke.yml)
   now builds pinned TGI v3.3.7 CPU source and calls example 45 against a pinned
-  public model. It is triggered with the `tgi-live-smoke` PR label. No
-  successful run is recorded yet, so the TGI gate remains open.
+  public model. It is triggered with the `tgi-live-smoke` PR label. The
+  successful run and evidence artifact are linked above. Reruns rebuild the
+  source with Rust 1.91.1 because the pinned upstream Dockerfile's Rust 1.85.1
+  cannot compile the currently locked `cargo-chef` dependency.
 - The vLLM test used `vllm/vllm-openai-cpu:v0.36.0-arm64` with image digest
   `sha256:285fc0a44769c35eb97b5e8f024fd3d7226fa3a59c7fff2a3cfdad77e7838d12`,
   Qwen2.5-0.5B-Instruct, Docker Desktop on ARM64, a 1 GiB shared-memory mount,
@@ -116,11 +128,13 @@ the lockfile. Recheck it when upgrading VitePress.
 
 ### 4. Validate a release candidate
 
-The full CI matrix passed on PR #197 at commit `79baf43`, including Python 3.10–3.12,
-Node.js 18/20/22, Java 17/21, shared conformance vectors, examples, docs truth,
-production documentation build, stable release gate, and benchmark checks.
-See [the hosted CI run](https://github.com/manojmallick/gavio/actions/runs/52343181975)
-and [benchmark run](https://github.com/manojmallick/gavio/actions/runs/52343181914).
+The full CI matrix passed on PR #197 at commit `bbbb0cf`, including Python
+3.10–3.12, Node.js 18/20/22, Java 17/21, shared conformance vectors, examples,
+docs truth, production documentation build, stable release gate, and benchmark
+checks. See [the hosted CI run](https://github.com/manojmallick/gavio/actions/runs/52350586097)
+and [benchmark run](https://github.com/manojmallick/gavio/actions/runs/52350586008).
+The separate TGI live smoke passed in
+[run 52350620177](https://github.com/manojmallick/gavio/actions/runs/52350620177).
 
 The final release branch must pass at least these local checks:
 
@@ -185,9 +199,10 @@ implementation work.
 ## Release decision
 
 **Current decision — hold.** The candidate's local suites, examples, docs
-truth checks, docs build, dependency audit, and hosted CI pass. PR #197 remains
-open and unmerged. vLLM v0.36.0 has a narrow live smoke result. TGI v3.3.7
-live validation, v4.1 version/changelog preparation, and external
-Bedrock/Mistral evidence remain open. No provider billing evidence is
-available. Do not create the release tag until the remaining evidence arrives
-or the owner approves a clearly scoped release exception.
+truth checks, docs build, dependency audit, and latest hosted CI pass. PR #197
+is mergeable and remains open and unmerged. Narrow live CPU smokes passed for
+vLLM v0.36.0 on ARM64 and TGI v3.3.7 on x86_64 with the exact Qwen model pairs
+recorded above. The v4.1 version/changelog preparation and external
+Bedrock/Mistral live and billing evidence remain open. No provider billing
+evidence is available. Do not create the release tag until the remaining
+evidence arrives or the owner approves a clearly scoped release exception.

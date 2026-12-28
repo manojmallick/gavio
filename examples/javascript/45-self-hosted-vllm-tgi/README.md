@@ -33,10 +33,14 @@ configuration. Hugging Face documents TGI Messages API support from v1.4.0 and
 tool support from v1.4.3. The TGI project is in maintenance mode. Scripted
 tests do not establish a live engine version or model compatibility.
 
-## Observed local smoke
+## Observed live smokes
 
 The v4.1 candidate completed a live JavaScript call and text-stream smoke
 against `vllm/vllm-openai-cpu:v0.36.0-arm64` with Qwen2.5-0.5B-Instruct. This
-narrow result does not validate TGI or other vLLM models and configurations.
-See the [v4.1 release plan](../../../docs/release-v4.1.md) for the image
-digest and tested runtime limits.
+narrow smoke used an ARM64 CPU image and does not validate other vLLM
+configurations. A separate hosted TGI v3.3.7 smoke passed through Python
+example 45 on x86_64 with `Qwen/Qwen2.5-0.5B-Instruct` at revision
+`7ae557604adf67be50417f59c2c2f167def9a775`. The TGI smoke does not validate
+this JavaScript example against TGI. See the [TGI run and evidence
+artifact](https://github.com/manojmallick/gavio/actions/runs/52350620177) and
+the [v4.1 release plan](../../../docs/release-v4.1.md) for exact limits.

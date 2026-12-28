@@ -503,7 +503,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | **Google Vertex AI Search / Discovery Engine adapter** — answer/search modes with grounding metadata in all three SDKs | `F-ADP-05` | 3.3.0 |
 | **OpenRouter provider adapter** — direct OpenAI-compatible integration with attribution headers | `F-ADP-02` | 0.13.0 |
 | **Mistral La Plateforme adapter** — native Chat Completions, function calls, text streaming, and official EU/US inference endpoint declarations | `F-ADP-06` | Merged in PR #188; broader v4.1 release gates remain open |
-| **Self-hosted vLLM and TGI adapters** — OpenAI-compatible chat completions and text streaming, tool calls on complete, operator-declared endpoint regions | `F-ADP-07` | Open PR #197; hosted checks pass; narrow vLLM v0.36.0 ARM64 CPU smoke passed; TGI live validation remains pending |
+| **Self-hosted vLLM and TGI adapters** — OpenAI-compatible chat completions and text streaming, tool calls on complete, operator-declared endpoint regions | `F-ADP-07` | Open PR #197; hosted checks pass; narrow vLLM v0.36.0 ARM64 and TGI v3.3.7 x86_64 CPU smokes passed with Qwen2.5-0.5B-Instruct; support claims remain limited to tested pairs |
 | **Policy routing and bounded fallback** — deterministic weighted selection, capability/residency/estimated-cost filters, transient retries, circuit breaking, and Inspector attempt records | `F-ROUTE-01/02` | Open PR #197; shared vectors, local fault-injection tests, and hosted checks pass |
 
 Conformance-tested across all three SDKs on every push and PR

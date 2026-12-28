@@ -43,10 +43,15 @@ maintenance mode upstream, so this adapter lists it as a compatibility
 variant. The repository's scripted tests do not establish a tested engine
 version or live model compatibility.
 
-## Observed local smoke
+## Observed live smokes
 
 The v4.1 candidate completed a live Python call against
 `vllm/vllm-openai-cpu:v0.36.0-arm64` with Qwen2.5-0.5B-Instruct. This narrow
-result does not validate TGI or other vLLM models and configurations. See the
-[v4.1 release plan](../../../docs/release-v4.1.md) for the image digest and
-the tested runtime limits.
+smoke used an ARM64 CPU image and does not validate other vLLM configurations.
+A separate hosted smoke passed through this Python example against a TGI
+v3.3.7 llama.cpp CPU build on x86_64 with `Qwen/Qwen2.5-0.5B-Instruct` at
+revision `7ae557604adf67be50417f59c2c2f167def9a775`. TGI returned 29 prompt
+tokens and 11 completion tokens, while cost stayed unknown without an operator
+rate card. This is one tested pairing. See the [TGI run and evidence
+artifact](https://github.com/manojmallick/gavio/actions/runs/52350620177) and
+the [v4.1 release plan](../../../docs/release-v4.1.md) for exact limits.

@@ -95,8 +95,11 @@ from `gavio.providers`. They use OpenAI-compatible Chat Completions, accept an
 optional bearer key and operator-declared endpoint regions, and report unknown
 cost when no local rate card exists. Complete calls support tools. Text
 streaming rejects tools and reports estimated usage. A narrow live smoke passed
-with the vLLM v0.36.0 ARM64 CPU image and Qwen2.5-0.5B-Instruct. TGI remains
-unvalidated live, and the vLLM smoke does not establish broad compatibility.
+with the vLLM v0.36.0 ARM64 CPU image and Qwen2.5-0.5B-Instruct. A separate
+hosted smoke ran Python example 45 with TGI v3.3.7 on x86_64 and the pinned
+Qwen2.5-0.5B-Instruct revision. These exact pairs do not establish broad
+compatibility. See [example 45](../../examples/python/45-self-hosted-vllm-tgi/)
+and the [v4.1 release plan](../../docs/release-v4.1.md).
 See [example 45](../../examples/python/45-self-hosted-vllm-tgi/).
 
 The v4.1 `PolicyRouter` candidate selects routes using declared capability,
