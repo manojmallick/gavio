@@ -18,6 +18,7 @@ from .mock import MockProvider
 from .ollama import OllamaAdapter
 from .openai import OpenAIAdapter
 from .openrouter import OpenRouterAdapter
+from .vllm_tgi import TGIAdapter, VLLMAdapter
 from .region_aware import RegionAwareAdapter, with_endpoint_regions
 
 __all__ = [
@@ -30,6 +31,8 @@ __all__ = [
     "AzureOpenAIAdapter",
     "BedrockAdapter",
     "MistralAdapter",
+    "VLLMAdapter",
+    "TGIAdapter",
     "DiscoveryEngineAdapter",
     "OllamaAdapter",
     "OpenRouterAdapter",
@@ -49,6 +52,8 @@ _REGISTRY: dict[Provider, AdapterFactory] = {
     Provider.AZURE_OPENAI: AzureOpenAIAdapter,
     Provider.BEDROCK: BedrockAdapter,
     Provider.MISTRAL: MistralAdapter,
+    Provider.VLLM: VLLMAdapter,
+    Provider.TGI: TGIAdapter,
     Provider.DISCOVERY_ENGINE: DiscoveryEngineAdapter,
     Provider.OPENROUTER: OpenRouterAdapter,
     Provider.OLLAMA: OllamaAdapter,
