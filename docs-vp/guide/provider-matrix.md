@@ -1,12 +1,12 @@
-# Provider capability matrix (v4.1 B2 draft)
+# Provider capability matrix (v4.1 working evidence)
 
-This is the draft source and offline-test inventory for the v4.1 provider work. It records local repository evidence only; it is not a live compatibility or billing certification.
+The six-path B2 baseline merged in PR #184 at `355b8f9`. This page tracks offline evidence only and does not certify live compatibility, billing, or processing geography. The Bedrock F-ADP-04 implementation is tracked in issue [#185](https://github.com/manojmallick/gavio/issues/185).
 
 ## Count under review
 
-The current three-SDK registries contain six maintained inference paths—OpenAI, Anthropic, Gemini, Azure OpenAI, OpenRouter, and Ollama—plus the separate Discovery Engine search/grounding adapter. OpenRouter counts as its own path because Gavio maintains a dedicated integration with its own authentication, model namespace, endpoint, and attribution headers. Generic OpenAI-compatible URLs do not count as separate paths. vLLM and TGI are one planned self-hosted compatibility path.
+The merged B2 baseline has six maintained inference paths—OpenAI, Anthropic, Gemini, Azure OpenAI, OpenRouter, and Ollama—plus the separate Discovery Engine search/grounding adapter. This candidate adds Bedrock as a seventh inference path. OpenRouter counts as its own path because Gavio maintains a dedicated integration with its own authentication, model namespace, endpoint, and attribution headers. Generic OpenAI-compatible URLs do not count as separate paths. vLLM and TGI are one planned self-hosted compatibility path.
 
-The roadmap's original `five current + Bedrock + Mistral + vLLM/TGI = eight` count omitted the existing OpenRouter integration. This revision uses six implemented inference paths for the B2 fixture baseline. The v4.1 release target becomes nine paths after Bedrock, Mistral, and one vLLM/TGI compatibility path are implemented. Discovery Engine remains a separate retrieval integration. Python, JavaScript, and Java each pass 84 B2 test instances. The full JavaScript suite passes 808 tests with 6 skipped, and its typecheck, build, and package smoke pass. Cancellation is implemented before and after dispatch. Python's `urllib` worker may continue until its timeout after the caller is cancelled. No v4.1 exit gate is marked passed.
+The old path count omitted the existing OpenRouter integration. The v4.1 target remains nine inference paths after Bedrock, Mistral, and one vLLM/TGI compatibility path are implemented. Discovery Engine remains separate. B2 review is complete and merged. The separate Bedrock tests use local scripted HTTP and do not establish live service behavior.
 
 | Integration | Maintainer | SDKs | Current status | Counted? | Key evidence or limitation |
 |---|---|---|---|---:|---|
@@ -17,7 +17,7 @@ The roadmap's original `five current + Bedrock + Mistral + vLLM/TGI = eight` cou
 | OpenRouter | OpenRouter | Python, JS, Java | Tested offline | Yes | Dedicated adapter and attribution headers; reuses OpenAI wire shape |
 | Ollama `/api/chat` | Ollama | Python, JS, Java | Tested offline | Yes | Local shape tests; no live Ollama-server run is evidenced |
 | Discovery Engine / Vertex AI Search | Google Cloud | Python, JS, Java | Tested offline | No; separate retrieval path | Shared three-SDK vectors; token use is estimated, not provider-reported |
-| AWS Bedrock | AWS | Enum only | Blocked | Planned | No registered adapter or conformance fixtures |
+| AWS Bedrock | AWS | Python, JS, Java | Local F-ADP-04 tests | Candidate path | Bearer API keys only; local tests; no live evidence |
 | Mistral La Plateforme | Mistral AI | Not present | Blocked | Planned | No enum, adapter, or conformance fixtures |
 | vLLM / TGI | vLLM project / Hugging Face | Not present | Blocked | Planned, one path | No adapter or conformance fixtures; keep engine variants in evidence |
 | Cohere | Cohere | Enum only | Unsupported in this snapshot | No | No registered adapter |
@@ -25,18 +25,19 @@ The roadmap's original `five current + Bedrock + Mistral + vLLM/TGI = eight` cou
 
 “Tested offline” means at least some local mapper or adapter path has fixture evidence; it does not mean all 12 case slots pass.
 
-## Important capability gaps
+## Important capability gaps and boundaries
 
-- None of the current non-mock adapters implements provider-native streaming. The adapter base contract rejects it; the mock stream does not establish provider support.
+- Gavio's Bedrock adapter does not implement streaming even though AWS Converse has a streaming API. The adapter rejects streaming before dispatch.
 - Caller-selected models are not covered by an exhaustive, version-pinned model catalogue. Azure uses an operator deployment name; Ollama uses a local model tag; OpenRouter uses a provider/model identifier.
 - Current inference adapters distinguish missing provider usage through an `unknown` cost assessment. Backward-compatible numeric token counters still read as zero when provider usage is absent, so callers should use the structured assessment.
 - Six inference adapters have normalized non-streaming tool translators. Ollama only accepts automatic tool choice. Streaming tool-call deltas are unsupported.
 - Discovery Engine rejects requests containing tool declarations before dispatch so tool input cannot be silently lost.
-- Provider adapters declare no regions by default. The shared region-aware wrapper carries operator-supplied declarations, which do not prove actual processing geography.
+- Bedrock resolves residency per request. Direct model IDs use the configured Region, geographic profile prefixes provide a jurisdiction hint, and global, unclassified, custom-endpoint, or mismatched-ARN routes remain unknown and fail closed for scoped calls. AWS notes that profile destinations can depend on the source Region and recommends checking `GetInferenceProfile` from every source Region for residency requirements. A custom base URL does not establish where a proxy processes requests. The region-aware wrapper preserves this model-dependent policy.
 - Rate-card coverage is model-dependent; no complete provider catalogue or invoice reconciliation is established here. Discovery Engine's estimated token count does not capture Google Cloud charges.
-- No live provider evidence is recorded. Offline tests prove local behavior only.
+- The Bedrock adapter accepts bearer API keys through `AWS_BEARER_TOKEN_BEDROCK`; AWS IAM credential-chain and SigV4 support are not included. No live provider evidence is recorded.
+- Prompt Management ARNs are rejected before dispatch because their Converse request-field contract differs from this adapter's model-ID path.
 
-Official provider docs give these additional constraints for planned paths: Bedrock's model/API availability varies by Region and its `ConverseStream` final metadata contains usage; Mistral offers explicit EU and US endpoints but its global host is not region-specific and some regional features are limited; vLLM and TGI expose OpenAI-compatible chat endpoints, while TGI's docs mark it as maintenance-mode software. Keep TGI version evidence separate from vLLM and do not imply equal upstream maintenance. See the [official-source detail in the canonical matrix](https://github.com/manojmallick/gavio/blob/main/docs/provider-matrix.md#official-contract-facts-for-planned-adapters).
+AWS model and profile availability varies by Region. The Gavio adapter uses non-streaming Converse and maps request/response token counts and tool calls. See the [official-source detail in the canonical matrix](https://github.com/manojmallick/gavio/blob/main/docs/provider-matrix.md#provider-contract-facts-and-limits). The Bedrock adapter uses bearer API keys, and AWS IAM credential-chain and SigV4 support remain out of scope.
 
 ## Twelve offline case slots
 
@@ -55,7 +56,7 @@ For every accepted inference path, use local scripted transports and fabricated 
 11. `request.timeout` — enforce a local deadline and count dispatches.
 12. `request.cancel` — represent cancellation without erasing uncertain spend.
 
-All 12 named scenario groups are implemented. Each SDK passes 84 B2 test instances across the six current paths, including separate stream, region, HTTP-status, and cancellation variants. Shared tool-calling vectors pass in all three SDKs. The full JavaScript suite passes 808 tests with 6 skipped, and typecheck, build, and package smoke pass. Python cancellation stops the caller's wait but cannot guarantee the worker-thread transport ends immediately.
+The B2 baseline implements all 12 named groups across six paths. The Bedrock fixture separately tests successful Converse mapping, tool round trip, absent usage, unsupported capability dispatch, direct and profile residency, authentication/configuration, error mapping, timeout, and cancellation. Python, JavaScript, and Java test this fixture with local scripted responses. No AWS request was sent.
 
 ## Cancellation behavior
 

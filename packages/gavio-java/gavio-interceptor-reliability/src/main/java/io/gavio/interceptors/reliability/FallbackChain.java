@@ -65,7 +65,9 @@ public final class FallbackChain implements ExecutorPolicy {
         List<EligibleFallback> eligible = new ArrayList<>();
         List<Decision> denied = new ArrayList<>();
         for (ProviderAdapter adapter : fallbacks) {
-            Decision decision = ResidencyPolicy.evaluate(request.residency(), adapter.endpointRegions());
+            Decision decision = ResidencyPolicy.evaluate(
+                    request.residency(),
+                    adapter.requestEndpointRegions(request).orElseGet(adapter::endpointRegions));
             if (decision != null && !decision.allowed()) {
                 denied.add(decision);
             } else {

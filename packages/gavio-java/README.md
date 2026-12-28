@@ -364,7 +364,7 @@ Every feature is an interceptor you compose explicitly — no hidden magic.
   `GavioTestKit` + `MockProvider` + `GavioAssertions` in `gavio-testing`
   (`F-DX-03`), `GavioOpenAI` drop-in shim (`F-DX-04`).
 - **Providers** — OpenAI, Anthropic, Gemini, Azure OpenAI, Discovery Engine /
-  Vertex AI Search, OpenRouter, Ollama, Mock — all over `java.net.http.HttpClient`.
+  Vertex AI Search, OpenRouter, Ollama, AWS Bedrock Converse, Mock — all over `java.net.http.HttpClient`.
 
 See the [documentation site](https://manojmallick.github.io/gavio), the
 [Java guide](../../docs/packages/java.md), the runnable
@@ -392,5 +392,5 @@ All artifacts share the `io.github.manojmallick` group id and version `4.0.0`.
 | `gavio-interceptor-guardrails` | GuardrailsInterceptor, JsonSchemaValidator, regex validators |
 | `gavio-interceptor-metrics` | MetricsInterceptor, PrometheusMetrics |
 | `gavio-interceptor-quality` | RiskScorer |
-| `gavio-provider-openai` / `-anthropic` / `-gemini` / `-discovery-engine` / `-azure` / `-openrouter` / `-ollama` | Provider adapters |
+| `gavio-provider-openai` / `-anthropic` / `-gemini` / `-discovery-engine` / `-azure` / `-openrouter` / `-ollama` / `-bedrock` | Provider adapters |
 | `gavio-testing` | GavioTestKit, MockProvider, GavioAssertions, Fixtures |

@@ -5,6 +5,7 @@ import type { PricingProvider } from '../pricing.js'
 import { Provider, coerceProvider } from '../types.js'
 import { anthropicAdapter } from './anthropic.js'
 import { azureOpenaiAdapter } from './azure-openai.js'
+import { bedrockAdapter } from './bedrock.js'
 import type { ProviderAdapter } from './base.js'
 import { discoveryEngineAdapter } from './discovery-engine.js'
 import { geminiAdapter } from './gemini.js'
@@ -29,6 +30,12 @@ export { geminiAdapter } from './gemini.js'
 export type { GeminiAdapterOptions } from './gemini.js'
 export { azureOpenaiAdapter } from './azure-openai.js'
 export type { AzureOpenAIAdapterOptions } from './azure-openai.js'
+export { bedrockAdapter } from './bedrock.js'
+export type { BedrockAdapterOptions } from './bedrock.js'
+export {
+  fromProviderResponse as bedrockFromProviderResponse,
+  toProviderPayload as bedrockToProviderPayload,
+} from './bedrock.js'
 export { discoveryEngineAdapter } from './discovery-engine.js'
 export type {
   DiscoveryEngineAdapterOptions,
@@ -83,6 +90,8 @@ export function buildAdapter(
       return geminiAdapter(opts)
     case Provider.AZURE_OPENAI:
       return azureOpenaiAdapter(opts)
+    case Provider.BEDROCK:
+      return bedrockAdapter(opts)
     case Provider.DISCOVERY_ENGINE:
       return discoveryEngineAdapter(opts)
     case Provider.OPENROUTER:
@@ -93,7 +102,7 @@ export function buildAdapter(
       return mockProvider(opts)
     default:
       throw new ConfigurationError(
-        `Provider '${p}' is not available (v0.3.0 adds bedrock, cohere)`,
+        `Provider '${p}' has no registered default adapter`,
       )
   }
 }

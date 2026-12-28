@@ -49,7 +49,10 @@ class FallbackChain implements ExecutorPolicy {
       const eligible: Array<{ adapter: ProviderAdapter; decision: ReturnType<typeof evaluateResidency> }> = []
       const denied = []
       for (const adapter of this.fallbacks) {
-        const decision = evaluateResidency(request.residency, adapter.endpointRegions ?? [])
+        const decision = evaluateResidency(
+          request.residency,
+          adapter.endpointRegionsFor?.(request) ?? adapter.endpointRegions ?? [],
+        )
         if (decision !== null && !decision.allowed) denied.push(decision)
         else eligible.push({ adapter, decision })
       }

@@ -23,6 +23,9 @@ export function withEndpointRegions(
     complete: (request: GavioRequest): Promise<GavioResponse> => adapter.complete(request),
     healthCheck: (): Promise<boolean> => adapter.healthCheck(),
   }
+  if (adapter.endpointRegionsFor !== undefined) {
+    wrapped.endpointRegionsFor = (request) => adapter.endpointRegionsFor!(request)
+  }
   if (adapter.embed !== undefined) {
     wrapped.embed = (request) => adapter.embed!(request)
   }

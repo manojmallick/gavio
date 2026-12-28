@@ -38,6 +38,11 @@ public interface ProviderAdapter {
         return List.of();
     }
 
+    /** Optional request-specific endpoint locations for model-dependent routing. */
+    default Optional<List<EndpointRegion>> requestEndpointRegions(GavioRequest request) {
+        return Optional.empty();
+    }
+
     default Optional<String> reportedModelVersion() {
         return Optional.empty();
     }

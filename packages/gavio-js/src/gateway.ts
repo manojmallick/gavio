@@ -425,7 +425,11 @@ export class Gateway {
       }
     }
     let executor: Executor = async (request) => {
-      enforceResidency(request.residency, adapter.endpointRegions ?? [], ctx)
+      enforceResidency(
+        request.residency,
+        adapter.endpointRegionsFor?.(request) ?? adapter.endpointRegions ?? [],
+        ctx,
+      )
       if (request.signal?.aborted) {
         const dispatched = Number(ctx.state['gavio:provider-dispatch-count'] ?? 0) > 0
         throw new ProviderCancelledError(dispatched)
@@ -471,6 +475,9 @@ export class Gateway {
   }
 
   private resolveModel(adapter: ProviderAdapter): string {
+    if (adapter.providerName === 'bedrock') {
+      throw new ConfigurationError('Bedrock requires an explicit model or inference profile ID')
+    }
     return DEFAULT_MODELS[adapter.providerName] ?? 'mock'
   }
 }

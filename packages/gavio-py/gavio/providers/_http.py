@@ -24,6 +24,7 @@ async def post_json(
     headers: dict[str, str],
     timeout: float = 30.0,
     cancellation_token: CancellationToken | None = None,
+    include_error_body: bool = True,
 ) -> dict[str, Any]:
     """POST ``payload`` as JSON and return the parsed response.
 
@@ -57,21 +58,22 @@ async def post_json(
                 return result
         except urllib.error.HTTPError as error:
             body = error.read().decode("utf-8", errors="replace")
+            detail = body[:200] if include_error_body else "provider rejected the request"
             request_id = _response_request_id(error.headers)
             if error.code == 429:
                 raise RateLimitError(
-                    f"429 from provider: {body[:200]}",
+                    f"429 from provider: {detail}",
                     status_code=error.code,
                     provider_request_id=request_id,
                 ) from error
             if error.code >= 500:
                 raise ServerError(
-                    f"{error.code} from provider: {body[:200]}",
+                    f"{error.code} from provider: {detail}",
                     status_code=error.code,
                     provider_request_id=request_id,
                 ) from error
             raise ProviderUnavailableError(
-                f"{error.code} from provider: {body[:200]}",
+                f"{error.code} from provider: {detail}",
                 status_code=error.code,
                 provider_request_id=request_id,
             ) from error
@@ -123,6 +125,7 @@ def _response_request_id(headers: Any) -> str | None:
         "anthropic-request-id",
         "x-goog-request-id",
         "x-ms-request-id",
+        "x-amzn-requestid",
     ):
         value = headers.get(name)
         if isinstance(value, str) and value.strip():

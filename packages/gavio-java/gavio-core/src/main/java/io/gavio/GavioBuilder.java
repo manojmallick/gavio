@@ -227,6 +227,7 @@ public final class GavioBuilder {
             case "azure_openai" -> "io.gavio.providers.azure.AzureOpenAiAdapter";
             case "ollama" -> "io.gavio.providers.ollama.OllamaAdapter";
             case "openrouter" -> "io.gavio.providers.openrouter.OpenRouterAdapter";
+            case "bedrock" -> "io.gavio.providers.bedrock.BedrockAdapter";
             default -> null;
         };
         if (className == null) {
@@ -259,6 +260,8 @@ public final class GavioBuilder {
             case "anthropic" -> "claude-sonnet-4-6";
             case "openrouter" -> "openai/gpt-4o";
             case "discovery_engine" -> "discovery_engine";
+            case "bedrock" -> throw new ConfigurationException(
+                    "Bedrock requires an explicit model or inference profile ID");
             default -> "mock";
         };
     }

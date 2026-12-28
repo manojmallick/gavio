@@ -74,8 +74,13 @@ resp = await gw.complete(messages=[{"role": "user", "content": "Hi"}])
 OpenAI, Gemini, Azure OpenAI, Discovery Engine / Vertex AI Search, OpenRouter,
 and Ollama adapters work the same way (`Provider.OPENAI`, `Provider.GEMINI`,
 `Provider.AZURE_OPENAI`, `Provider.DISCOVERY_ENGINE`, `Provider.OPENROUTER`,
-`Provider.OLLAMA`) — switching providers is a config change, never an
+`Provider.OLLAMA`, `Provider.BEDROCK`) — switching providers is a config change, never an
 application change.
+
+Bedrock needs an explicit model ID and uses `AWS_BEARER_TOKEN_BEDROCK` plus
+`AWS_REGION` by default. This adapter uses bearer API keys, has no IAM
+credential-chain or SigV4 support, and rejects streaming, images, and Prompt
+Management ARNs.
 
 Streaming buffers the provider stream so post-interceptors (guardrails, PII
 restore, audit) run on the complete response before any chunk reaches you:
@@ -391,7 +396,7 @@ Every feature is an interceptor you compose explicitly — no hidden magic.
   `GavioTestKit` (`F-DX-03`), OpenAI drop-in shim (`F-DX-04`), config-file
   gateway construction (`F-DX-05`).
 - **Providers** — OpenAI, Anthropic, Gemini, Azure OpenAI, Discovery Engine /
-  Vertex AI Search, OpenRouter, Ollama, Mock.
+  Vertex AI Search, OpenRouter, Ollama, AWS Bedrock Converse, Mock.
 
 See the [documentation site](https://manojmallick.github.io/gavio), the
 [Python guide](../../docs/packages/python.md), the runnable

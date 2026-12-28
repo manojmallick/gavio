@@ -52,7 +52,9 @@ class FallbackChain(ExecutorPolicy):
             eligible = []
             denied_decisions = []
             for adapter in self.fallbacks:
-                decision = evaluate_residency(request.residency, adapter.endpoint_regions)
+                decision = evaluate_residency(
+                    request.residency, adapter.endpoint_regions_for(request)
+                )
                 if decision is not None and not decision["allowed"]:
                     denied_decisions.append(decision)
                     continue

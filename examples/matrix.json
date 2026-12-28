@@ -332,6 +332,14 @@
       "python": { "path": "examples/python/42-cost-attribution-report" },
       "javascript": { "path": "examples/javascript/42-cost-attribution-report" },
       "java": { "path": "examples/java/42-cost-attribution-report" }
+    },
+    {
+      "id": "43",
+      "title": "AWS Bedrock Converse",
+      "needsKey": "optional",
+      "python": { "path": "examples/python/43-bedrock-converse" },
+      "javascript": { "path": "examples/javascript/43-bedrock-converse" },
+      "java": { "path": "examples/java/43-bedrock-converse" }
     }
   ]
 }

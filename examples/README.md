@@ -40,10 +40,12 @@ implemented per SDK, so you can compare the APIs side by side.
 | 40 | **Shared Budget Journal** — reopen a durable reservation and settle it from another SDK on the same host | [py](./python/40-shared-budget-journal/) | [js](./javascript/40-shared-budget-journal/) | [java](./java/40-shared-budget-journal/) | no |
 | 41 | **Loop Progress Governance** — allow declared progress, stop stalled repeated actions, record a blocked decision, and recover | [py](./python/41-loop-progress-governance/) | [js](./javascript/41-loop-progress-governance/) | [java](./java/41-loop-progress-governance/) | no |
 | 42 | **Persisted Cost Attribution** — group exact modeled spend by dispatched provider attempt and preserve fallback, missing-coverage, and invoice boundaries | [py](./python/42-cost-attribution-report/) | [js](./javascript/42-cost-attribution-report/) | [java](./java/42-cost-attribution-report/) | no |
+| 43 | **AWS Bedrock Converse** — offline payload preview, explicit live-call opt-in, token usage, request ID, and residency policy | [py](./python/43-bedrock-converse/) | [js](./javascript/43-bedrock-converse/) | [java](./java/43-bedrock-converse/) | optional |
 
-Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
-`OPENAI_API_KEY` is set, and otherwise falls back to the mock provider so it
-always runs. Everything else runs in dev mode with **no API key**.
+Example 02 may use a real provider when `ANTHROPIC_API_KEY` or
+`OPENAI_API_KEY` is set and otherwise falls back to the mock provider. Example
+43 stays offline unless `GAVIO_BEDROCK_LIVE=1` is set with Bedrock bearer-key
+and region configuration. The other examples run without provider credentials.
 
 ## Feature coverage
 
@@ -72,6 +74,7 @@ smallest runnable project for one feature family.
 | Tool runtime, permissions, approvals, MCP metadata | `07` | `22` |
 | Control plane UI, enterprise admin, trust bundle, platform profile | `13`, `14`, `20`, `24`, `25` | `22` |
 | Ecosystem integration metadata, adapter payloads, generated trust evidence, and sample production apps | `15` | `22` |
+| AWS Bedrock Converse request mapping, token accounting and model-profile residency | `43` | — |
 
 ## Run them
 
@@ -98,10 +101,10 @@ mvn -q compile exec:java
 ```
 
 Most language-specific package examples target the `4.0.0` package line. The
-persisted cost attribution example (`42`) uses an unreleased v4.1 candidate API
-and runs only from a source checkout with the candidate SDK built. The
-integration trust examples run from this repository branch and the current
-package line.
+persisted cost attribution example (`42`) and Bedrock Converse example (`43`)
+use unreleased v4.1 candidate APIs and run from a source checkout with the
+candidate SDKs built. The integration trust examples run from this repository
+branch and the current package line.
 
 ## Example matrix
 
