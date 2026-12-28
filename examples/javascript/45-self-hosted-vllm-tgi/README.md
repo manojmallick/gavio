@@ -23,6 +23,8 @@ can run without an API key. `VLLM_API_KEY` and `TGI_API_KEY` are optional bearer
 credentials. Gavio does not infer geography from a hostname. Endpoint-region
 declarations must come from the operator.
 
+The JSON output includes assistant text, provider and model names, token counts,
+usage basis, cost assessment, and the request ID when available.
 Provider-reported usage is shown when present. Missing usage stays unknown, and
 the adapter does not invent a self-hosted price. Non-streaming tool calls are
 supported, while streamed tool-call deltas are rejected before dispatch. vLLM

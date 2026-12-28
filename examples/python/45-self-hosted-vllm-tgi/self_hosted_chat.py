@@ -88,6 +88,7 @@ async def run(base_url: str, live: bool) -> None:
         "provider": response.provider,
         "model": response.model,
         "modelVersion": response.model_version,
+        "responseContent": response.content,
         "usage": {
             "promptTokens": response.usage.prompt_tokens,
             "completionTokens": response.usage.completion_tokens,

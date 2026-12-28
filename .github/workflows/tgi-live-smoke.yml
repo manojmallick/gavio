@@ -1,0 +1,125 @@
+name: TGI live smoke
+
+on:
+  pull_request:
+    branches: [main, "codex/**"]
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tgi-cpu:
+    name: TGI v3.3.7 CPU live request
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'tgi-live-smoke'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TGI_IMAGE: gavio-tgi-v3.3.7-cpu
+      MODEL_ID: Qwen/Qwen2.5-0.5B-Instruct
+      MODEL_REVISION: 7ae557604adf67be50417f59c2c2f167def9a775
+    steps:
+      - name: Check out Gavio
+        uses: actions/checkout@v4
+
+      - name: Check out pinned TGI v3.3.7 source
+        uses: actions/checkout@v4
+        with:
+          repository: huggingface/text-generation-inference
+          ref: dfb3fbe78e0d1d69251bd33065591c61bafdfaa8
+          path: tgi-source
+          persist-credentials: false
+
+      - name: Free runner space for the CPU backend build
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          docker image prune --all --force
+          df -h /
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build TGI v3.3.7 llama.cpp CPU image
+        run: >-
+          docker build --platform linux/amd64
+          --build-arg llamacpp_cuda=OFF
+          --build-arg llamacpp_native=ON
+          --tag "$TGI_IMAGE"
+          --file tgi-source/Dockerfile_llamacpp
+          tgi-source
+
+      - name: Start TGI with a pinned public model
+        run: |
+          mkdir -p "$RUNNER_TEMP/hf-cache" "$RUNNER_TEMP/tgi-evidence"
+          docker image inspect "$TGI_IMAGE" --format '{{.Id}}' \
+            > "$RUNNER_TEMP/tgi-evidence/image-id.txt"
+          printf 'tgi_commit=dfb3fbe78e0d1d69251bd33065591c61bafdfaa8\nmodel=%s\nmodel_revision=%s\nplatform=linux/amd64\n' \
+            "$MODEL_ID" "$MODEL_REVISION" \
+            > "$RUNNER_TEMP/tgi-evidence/config.txt"
+          docker run --detach --name gavio-tgi-v3-3-7 \
+            --publish 3000:3000 \
+            --volume "$RUNNER_TEMP/hf-cache:/data" \
+            --env HF_HOME=/data \
+            "$TGI_IMAGE" \
+            --model-id "$MODEL_ID" \
+            --revision "$MODEL_REVISION"
+
+      - name: Wait for TGI readiness
+        run: |
+          for attempt in $(seq 1 240); do
+            if curl --fail --silent http://127.0.0.1:3000/health >/dev/null; then
+              echo "TGI health endpoint is ready after $attempt checks"
+              exit 0
+            fi
+            if [ "$(docker inspect --format '{{.State.Running}}' gavio-tgi-v3-3-7 2>/dev/null || true)" != "true" ]; then
+              docker logs gavio-tgi-v3-3-7
+              exit 1
+            fi
+            sleep 5
+          done
+          docker logs gavio-tgi-v3-3-7
+          echo "TGI did not become ready within 20 minutes"
+          exit 1
+
+      - name: Call TGI through Gavio example 45
+        run: |
+          python3 -m pip install --disable-pip-version-check --quiet -e packages/gavio-py
+          GAVIO_SELF_HOSTED_ENGINE=tgi \
+          GAVIO_SELF_HOSTED_MODEL="$MODEL_ID" \
+          TGI_BASE_URL=http://127.0.0.1:3000 \
+          GAVIO_SELF_HOSTED_LIVE=1 \
+          PYTHONPATH=packages/gavio-py \
+          python3 examples/python/45-self-hosted-vllm-tgi/self_hosted_chat.py \
+            | tee "$RUNNER_TEMP/tgi-evidence/gavio-response.json"
+          python3 - "$RUNNER_TEMP/tgi-evidence/gavio-response.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              result = json.load(handle)
+          assert result["mode"] == "self-hosted-live", result
+          assert result["provider"] == "tgi", result
+          assert result["responseContent"].strip(), result
+          print("TGI live request returned non-empty assistant content")
+          PY
+
+      - name: Collect TGI logs
+        if: always()
+        run: docker logs gavio-tgi-v3-3-7 > "$RUNNER_TEMP/tgi-evidence/server.log" 2>&1 || true
+
+      - name: Upload TGI smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tgi-v3.3.7-cpu-live-smoke
+          path: ${{ runner.temp }}/tgi-evidence/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Stop TGI
+        if: always()
+        run: docker rm --force gavio-tgi-v3-3-7 || true

@@ -22,7 +22,9 @@ optional for local endpoints and can be set with `VLLM_API_KEY` or `TGI_API_KEY`
 The adapter does not infer geography from the hostname. Endpoint regions should
 only be declared when the operator can substantiate the endpoint location.
 
-If the server omits usage, the assessment stays unknown. No self-hosted rate
+The JSON output includes assistant text, provider and model names, token counts,
+usage basis, cost assessment, and the request ID when available. If the server
+omits usage, the assessment stays unknown. No self-hosted rate
 card is bundled. Non-streaming tool calls are supported; streamed tool-call
 deltas are rejected before dispatch. vLLM requires a chat template and tool
 behavior depends on model and server configuration. Hugging Face documents the

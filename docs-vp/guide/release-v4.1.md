@@ -8,14 +8,15 @@ description: "Gavio v4.1.0 release plan, implementation gates, evidence boundari
 2026-12-28, v4.0.0 is the latest release. B1 and B2 are merged, along with
 Bedrock F-ADP-04 in [PR #186](https://github.com/manojmallick/gavio/pull/186)
 and Mistral F-ADP-06 in [PR #188](https://github.com/manojmallick/gavio/pull/188).
-The F-ADP-07 self-hosted adapters and F-ROUTE-01/02 policy router are now
-implemented in a working-tree candidate. Targeted local tests pass in all
+The F-ADP-07 self-hosted adapters and F-ROUTE-01/02 policy router are in open
+[PR #197](https://github.com/manojmallick/gavio/pull/197). Targeted local tests pass in all
 three SDKs, both new examples run, the example matrix passes, the serial
 routing benchmark runs, and the documentation audit/build pass. The full local
 Python (888), JavaScript (855), and Java reactor suites pass. A live vLLM
 v0.36.0 ARM64 CPU smoke test with Qwen2.5-0.5B-Instruct passes through all
-three SDKs, with a JavaScript text-stream smoke test as well. Hosted CI, TGI
-runtime evidence, and external provider evidence remain open.
+three SDKs, with a JavaScript text-stream smoke test as well. Hosted CI passed
+all checks on commit `79baf43`. PR #197 remains open and unmerged. TGI runtime
+evidence and external provider evidence remain open.
 
 Do not create the `v4.1.0` tag until the implementation and release gates below
 are met, or the release scope is explicitly revised and documented. Track this
@@ -29,9 +30,9 @@ work in [issue #190](https://github.com/manojmallick/gavio/issues/190).
 | B2 provider inventory | Merged in PR #184 | Keep the accepted six-path baseline and separate Discovery Engine retrieval from inference-path counts |
 | `F-ADP-04` Bedrock | Merged in PR #186 | Preserve the non-streaming, bearer-key-only scope and the absence of live or billing evidence |
 | `F-ADP-06` Mistral | Merged in PR #188 | Preserve text-only streaming limits, estimated stream usage, and the absence of live or rate-card evidence |
-| `F-ADP-07` vLLM/TGI | Candidate tests pass; live smoke passes for vLLM v0.36.0 ARM64 CPU with Qwen2.5-0.5B-Instruct through Python, JavaScript, and Java | Merge/hosted CI, live evidence for TGI v3.3.7, and more supported configurations. The tested vLLM image is evidence for that exact CPU image/model pair, not blanket compatibility |
-| `F-ROUTE-01` policy routing | Implemented in working-tree candidate; the shared weighted-selection vectors pass in all three SDKs | Hosted CI plus final review of capability, residency, estimated-cost, UTF-8 ordering, and Inspector evidence |
-| `F-ROUTE-02` bounded fallback | Implemented in working-tree candidate; local tests cover 429, timeout, 5xx, auth rejection, bounded retries, fallback, circuit exclusion, and route filters | Hosted CI and full-suite proof that every dispatched attempt stays under the Gateway's request policies |
+| `F-ADP-07` vLLM/TGI | Implemented in open PR #197; hosted checks pass; live smoke passes for vLLM v0.36.0 ARM64 CPU with Qwen2.5-0.5B-Instruct through Python, JavaScript, and Java | Merge PR #197, live evidence for TGI v3.3.7, and more supported configurations. The tested vLLM image is evidence for that exact CPU image/model pair, not blanket compatibility |
+| `F-ROUTE-01` policy routing | Implemented in open PR #197; shared weighted-selection vectors pass in all three SDKs and hosted checks pass | Merge PR #197 and final review of capability, residency, estimated-cost, UTF-8 ordering, and Inspector evidence |
+| `F-ROUTE-02` bounded fallback | Implemented in open PR #197; local tests cover 429, timeout, 5xx, auth rejection, bounded retries, fallback, circuit exclusion, and route filters; hosted checks pass | Merge PR #197 and preserve the demonstrated boundary that every dispatched attempt stays under the Gateway's request policies |
 
 The target count is nine maintained inference paths. It includes the six B2
 paths, Bedrock, Mistral, and one combined vLLM/TGI compatibility path.
@@ -55,10 +56,15 @@ provider status and feature acceptance criteria are recorded in the
   assessment remained unknown. The endpoint region stayed undeclared. The
   exact image digest and invocation are recorded below. This smoke does not
   prove all models, templates, tool parsers, or production deployments.
-- TGI v3.3.7 is not live-validated. The local CPU backend build was stopped
-  when free host storage fell below 4 GB (3.0 GB observed), before compilation
-  or a runtime call. Keep TGI's evidence separate from vLLM. TGI remains in
-  maintenance mode and is documented separately from vLLM.
+- TGI v3.3.7 is not live-validated. A prior local CPU backend build reached
+  3.0 GB free before it was stopped. The latest guarded attempt stopped at
+  5.0 GiB free during package setup, before compilation or a runtime call.
+  Keep TGI's evidence separate from vLLM. TGI remains in maintenance mode and
+  is documented separately from vLLM.
+- An opt-in [TGI live smoke workflow](https://github.com/manojmallick/gavio/blob/main/.github/workflows/tgi-live-smoke.yml)
+  now builds pinned TGI v3.3.7 CPU source and calls example 45 against a pinned
+  public model. It is triggered with the `tgi-live-smoke` PR label. No
+  successful run is recorded yet, so the TGI gate remains open.
 - The vLLM test used `vllm/vllm-openai-cpu:v0.36.0-arm64` with image digest
   `sha256:285fc0a44769c35eb97b5e8f024fd3d7226fa3a59c7fff2a3cfdad77e7838d12`,
   Qwen2.5-0.5B-Instruct, Docker Desktop on ARM64, a 1 GiB shared-memory mount,
@@ -67,7 +73,7 @@ provider status and feature acceptance criteria are recorded in the
   settings, not deployment recommendations.
 - The provider matrix now lists the ninth candidate path and keeps Discovery
   Engine separate. The path count is not accepted as a released inventory
-  until the feature branch merges and hosted CI passes.
+  until PR #197 merges and the remaining release gates pass.
 
 ### 2. Complete routing and failover
 
@@ -97,8 +103,8 @@ provider status and feature acceptance criteria are recorded in the
   separate from scripted-transport and mock evidence. Document unsupported
   capabilities and provider-specific limits.
 - The local docs build and `npm audit` pass with zero reported vulnerabilities.
-  Recheck both in hosted CI and review the Vite version override before
-  sign-off.
+  Both are also covered by the green hosted checks on PR #197. Review the Vite
+  version override again at the release cut.
 
 `docs-vp` now overrides VitePress 1.6.4's Vite dependency to patched Vite
 6.4.6. A fresh `npm audit` reports zero vulnerabilities and the production
@@ -110,9 +116,11 @@ the lockfile. Recheck it when upgrading VitePress.
 
 ### 4. Validate a release candidate
 
-Run the full CI matrix and review its artifacts, including Python 3.10–3.12,
+The full CI matrix passed on PR #197 at commit `79baf43`, including Python 3.10–3.12,
 Node.js 18/20/22, Java 17/21, shared conformance vectors, examples, docs truth,
 production documentation build, stable release gate, and benchmark checks.
+See [the hosted CI run](https://github.com/manojmallick/gavio/actions/runs/52343181975)
+and [benchmark run](https://github.com/manojmallick/gavio/actions/runs/52343181914).
 
 The final release branch must pass at least these local checks:
 
@@ -176,9 +184,9 @@ implementation work.
 ## Release decision
 
 **Current decision — hold.** The candidate's local suites, examples, docs
-truth checks, docs build, and dependency audit pass. vLLM v0.36.0 has a narrow
-live smoke result. This is not merged or hosted-CI evidence. TGI v3.3.7 live
-validation, hosted CI, release-preparation checks, and external Bedrock/Mistral
-evidence remain open. No provider billing evidence is available. Do not create
-the release tag until the remaining evidence arrives or the owner approves a
-clearly scoped release exception.
+truth checks, docs build, dependency audit, and hosted CI pass. PR #197 remains
+open and unmerged. vLLM v0.36.0 has a narrow live smoke result. TGI v3.3.7
+live validation, v4.1 version/changelog preparation, and external
+Bedrock/Mistral evidence remain open. No provider billing evidence is
+available. Do not create the release tag until the remaining evidence arrives
+or the owner approves a clearly scoped release exception.

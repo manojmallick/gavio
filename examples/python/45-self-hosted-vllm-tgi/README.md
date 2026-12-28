@@ -27,9 +27,11 @@ optional for local servers. If configured through `VLLM_API_KEY` or
 the hostname. Supply explicit endpoint-region declarations in application code
 only when the operator can substantiate them.
 
-The output reports provider-reported input and output tokens when the server
-returns usage. If usage is absent, Gavio reports `usageBasis: unknown` and does
-not treat missing usage as zero cost. Gavio has no self-hosted rate card, so
+The JSON output includes assistant text, provider and model names, token counts,
+usage basis, cost assessment, and the request ID when available. It reports
+provider-reported input and output tokens when the server returns usage. If
+usage is absent, Gavio reports `usageBasis: unknown` and does not treat missing
+usage as zero cost. Gavio has no self-hosted rate card, so
 the cost assessment remains unknown unless the operator provides a pricing
 card. Text streaming is supported. Tool calls are supported on non-streaming
 completions. Streaming tool-call deltas are rejected before dispatch.

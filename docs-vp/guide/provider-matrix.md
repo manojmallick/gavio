@@ -1,12 +1,12 @@
 # Provider capability matrix (v4.1 working evidence)
 
-The six-path B2 baseline merged in PR #184 at `355b8f9`. Bedrock F-ADP-04 merged in [PR #186](https://github.com/manojmallick/gavio/pull/186), closing issue #185. Mistral F-ADP-06 merged in [PR #188](https://github.com/manojmallick/gavio/pull/188), closing issue #187. The working-tree candidate adds F-ADP-07 self-hosted adapters and F-ROUTE-01/02 policy routing in all three SDKs. Candidate code and local tests are not merged or hosted-CI evidence. A narrow local live smoke passed with the vLLM v0.36.0 ARM64 CPU image and Qwen2.5-0.5B-Instruct through all three SDKs. TGI has no live runtime evidence. Neither result establishes provider billing or processing geography.
+The six-path B2 baseline merged in PR #184 at `355b8f9`. Bedrock F-ADP-04 merged in [PR #186](https://github.com/manojmallick/gavio/pull/186), closing issue #185. Mistral F-ADP-06 merged in [PR #188](https://github.com/manojmallick/gavio/pull/188), closing issue #187. Open [PR #197](https://github.com/manojmallick/gavio/pull/197) adds F-ADP-07 self-hosted adapters and F-ROUTE-01/02 policy routing in all three SDKs. All hosted checks pass. A narrow live smoke passed with the vLLM v0.36.0 ARM64 CPU image and Qwen2.5-0.5B-Instruct through all three SDKs. TGI has no live runtime evidence. Neither result establishes provider billing or processing geography.
 
 ## Count under review
 
 The merged B2 baseline has six maintained inference paths—OpenAI, Anthropic, Gemini, Azure OpenAI, OpenRouter, and Ollama—plus the separate Discovery Engine search/grounding adapter. Merged Bedrock is the seventh inference path and merged Mistral is the eighth. OpenRouter counts as its own path because Gavio maintains a dedicated integration with its own authentication, model namespace, endpoint, and attribution headers. Generic OpenAI-compatible URLs do not count as separate paths. vLLM and TGI form one self-hosted compatibility path, with engine evidence reported separately.
 
-The old path count omitted the existing OpenRouter integration. The working-tree vLLM/TGI candidate adds the ninth path, pending merge and hosted CI. Discovery Engine remains separate. B2 review, Bedrock, and Mistral implementation are merged. Their tests use local scripted HTTP and do not establish live service behavior. The exact vLLM smoke does not establish support beyond the tested image/model pair. No Mistral or TGI live request has been made.
+The old path count omitted the existing OpenRouter integration. PR #197 adds the ninth path and its hosted checks pass. Discovery Engine remains separate. B2 review, Bedrock, and Mistral implementation are merged. Their tests use local scripted HTTP and do not establish live service behavior. The exact vLLM smoke does not establish support beyond the tested image/model pair. No Mistral or TGI live request has been made.
 
 | Integration | Maintainer | SDKs | Current status | Counted? | Key evidence or limitation |
 |---|---|---|---|---:|---|
@@ -19,7 +19,7 @@ The old path count omitted the existing OpenRouter integration. The working-tree
 | Discovery Engine / Vertex AI Search | Google Cloud | Python, JS, Java | Tested offline | No; separate retrieval path | Shared three-SDK vectors; token use is estimated, not provider-reported |
 | AWS Bedrock | AWS | Python, JS, Java | Merged PR #186; local F-ADP-04 tests | Yes | Bearer API keys only; local tests; no live evidence |
 | Mistral La Plateforme | Mistral AI | Python, JS, Java | Merged PR #188; offline F-ADP-06 fixtures | Yes | Text streaming, function calls on complete, official EU/US declarations; no live evidence or bundled rate card |
-| vLLM / TGI | vLLM project / Hugging Face | Python, JS, Java | Working-tree candidate; scripted shared vectors and local tests; narrow live vLLM CPU smoke | Candidate, one path | vLLM smoke passed with image `vllm/vllm-openai-cpu:v0.36.0-arm64` and Qwen2.5-0.5B-Instruct. TGI has no live runtime evidence. Neither result establishes broad model compatibility, billing, or geography |
+| vLLM / TGI | vLLM project / Hugging Face | Python, JS, Java | Open PR #197; hosted checks pass; scripted shared vectors and local tests; narrow live vLLM CPU smoke | Candidate, one path | vLLM smoke passed with image `vllm/vllm-openai-cpu:v0.36.0-arm64` and Qwen2.5-0.5B-Instruct. TGI has no live runtime evidence. Neither result establishes broad model compatibility, billing, or geography |
 | Cohere | Cohere | Enum only | Unsupported in this snapshot | No | No registered adapter |
 | Mock | Gavio | Python, JS, Java | Tested offline | No | Local development/test behavior only |
 
@@ -47,7 +47,7 @@ Mistral uses its native `/v1/chat/completions` endpoint with bearer authenticati
 
 ## Twelve offline case slots
 
-The working-tree self-hosted fixture is [`v4.1-fadp07-self-hosted.json`](https://github.com/manojmallick/gavio/blob/main/test-vectors/provider-adapters/v4.1-fadp07-self-hosted.json). The routing selection vectors are [`v4.1-policy-routing.json`](https://github.com/manojmallick/gavio/blob/main/test-vectors/routing/v4.1-policy-routing.json). Both have local Python, JavaScript, and Java test coverage, pending hosted CI.
+The self-hosted fixture is [`v4.1-fadp07-self-hosted.json`](https://github.com/manojmallick/gavio/blob/main/test-vectors/provider-adapters/v4.1-fadp07-self-hosted.json). The routing selection vectors are [`v4.1-policy-routing.json`](https://github.com/manojmallick/gavio/blob/main/test-vectors/routing/v4.1-policy-routing.json). Both have local Python, JavaScript, and Java test coverage, and PR #197 hosted checks pass.
 
 For every accepted inference path, use local scripted transports and fabricated data across all three SDKs:
 

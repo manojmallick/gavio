@@ -26,6 +26,7 @@ async function run(baseUrl) {
     provider: response.provider,
     model: response.model,
     modelVersion: response.modelVersion,
+    responseContent: response.content,
     usage: {
       promptTokens: response.usage.promptTokens,
       completionTokens: response.usage.completionTokens,

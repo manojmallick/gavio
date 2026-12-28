@@ -57,6 +57,7 @@ public final class SelfHostedChatDemo {
                 "provider", response.provider(),
                 "model", response.model(),
                 "modelVersion", response.modelVersion(),
+                "responseContent", response.content(),
                 "usage", Map.of(
                         "promptTokens", response.usage().promptTokens(),
                         "completionTokens", response.usage().completionTokens(),
