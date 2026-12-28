@@ -74,9 +74,9 @@ does not affect the published SDK runtime. This checkout resolves VitePress
 compatible patched toolchain and rerun the audit and build, or record owner
 approval with development servers restricted to loopback. See the [Vite
 advisory](https://github.com/advisories/GHSA-p4f5-76q4-ffq7).
-- Merge the Mistral status refresh in [PR #189](https://github.com/manojmallick/gavio/pull/189)
-or fold its verified changes into the final release preparation. It is
-  currently open, mergeable, and has 15 of 15 hosted checks passing.
+- Carry the Mistral status refresh from [PR #189](https://github.com/manojmallick/gavio/pull/189)
+into the final release notes and site. The docs-only change passed 15 of 15
+  hosted checks and records the merged adapter separately from release readiness.
 
 ### 4. Validate a release candidate
 
