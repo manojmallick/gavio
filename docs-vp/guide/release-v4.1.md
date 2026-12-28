@@ -4,8 +4,9 @@ description: "Gavio v4.1.0 release plan, implementation gates, evidence boundari
 
 # Gavio v4.1.0 release plan
 
-**Status — implementation merged and v4.1.0 release candidate metadata prepared.** As of
-2026-12-28, v4.0.0 is the latest published release. B1 and B2, Bedrock
+**Status — v4.1.0 publication is authorized under a scoped owner exception.** As of
+2026-12-28, v4.0.0 is the latest published release. PR #199 merged at
+[`3322ebd`](https://github.com/manojmallick/gavio/commit/3322ebd71f0ced5da2b3a28f8ab5344a1535eb35), and all 16 hosted checks passed. B1 and B2, Bedrock
 F-ADP-04, Mistral F-ADP-06, F-ADP-07/F-ROUTE-01/02, and the Inspector
 F-DX-10 work are merged. PR #197
 merged at [commit `e65e5f5`](https://github.com/manojmallick/gavio/commit/e65e5f5a0d49eeb959667bc32e619ad9728564bf).
@@ -18,11 +19,16 @@ text-stream smoke test as well. All 15 hosted PR checks passed. CI and
 benchmark results are recorded in [run 52350586097](https://github.com/manojmallick/gavio/actions/runs/52350586097)
 and [run 52350586008](https://github.com/manojmallick/gavio/actions/runs/52350586008).
 A separate narrow TGI live smoke passed in [run 52350620177](https://github.com/manojmallick/gavio/actions/runs/52350620177).
-External Bedrock/Mistral live and billing evidence remains open.
+External Bedrock/Mistral live and billing evidence remains open. On
+2026-12-28, the repository owner directed publication under a scoped
+exception. The release may claim the merged SDK behavior, local conformance,
+and the exact vLLM/TGI smoke results recorded below. It does not claim live
+Bedrock or Mistral validation, provider billing accuracy, invoice
+reconciliation, or the location of provider account and billing data.
 
-Do not create the `v4.1.0` tag until the implementation and release gates below
-are met, or the release scope is explicitly revised and documented. Track this
-work in [issue #190](https://github.com/manojmallick/gavio/issues/190).
+The scoped exception permits the `v4.1.0` tag while those evidence goals stay
+open and visible in release notes and provider documentation. Track the
+remaining evidence in [issue #190](https://github.com/manojmallick/gavio/issues/190).
 
 ## Release scope and status
 
@@ -149,26 +155,23 @@ node --test scripts/check-docs-truth.test.mjs
 Also run the full SDK test suites, example parity, and VitePress production
 build. Upload the machine-readable benchmark and conformance evidence to CI.
 
-The release-preparation branch synchronizes all SDK versions, Java modules,
-example install metadata, release-facing install snippets, navigation, and the
-dated changelog section to 4.1.0. The v4.1.0 stable-release gate and local
-release checks are recorded in the release PR. The hosted checks for that PR
-must pass before merging. External Bedrock/Mistral live and billing evidence
-remains open and is a separate publication gate.
+PR #199 synchronized all SDK versions, Java modules, example install metadata,
+release-facing snippets, navigation, and the dated changelog section to 4.1.0.
+The stable release gate and all 16 hosted checks passed before merge. The
+owner-approved exception applies to external Bedrock/Mistral live and billing
+evidence only. Those evidence goals remain open and must stay visible.
 
 ### 5. Prepare and publish the release
 
 1. All accepted feature work is merged and the scope and evidence language are
    frozen in this plan.
-2. The release-preparation PR synchronizes Python, JavaScript, Java, runtime
-   constants, lockfiles, Java modules, examples, version maps, and install
-   snippets to 4.1.0.
-3. The release-preparation PR moves completed entries into the dated `4.1.0`
-   changelog section and retains a new `[Unreleased]` section with correct
-   comparison links.
-4. Pass the stable release gate and required hosted checks on the release PR.
-5. Merge the release PR. Create and push annotated tag `v4.1.0` from that exact
-   merged `main` commit.
+2. PR #199 synchronized Python, JavaScript, Java, runtime constants, lockfiles,
+   Java modules, examples, version maps, and install snippets to 4.1.0.
+3. PR #199 added the dated `4.1.0` changelog section and retained a new
+   `[Unreleased]` section with correct comparison links.
+4. The stable release gate and all required hosted checks passed on PR #199.
+5. PR #199 is merged at `3322ebd`. Create and push annotated tag `v4.1.0` from
+   the current `main` commit after this exception record passes its hosted checks.
 6. Monitor tag workflows. The main release workflow publishes PyPI, npm, and
    Maven Central and creates the GitHub Release. The GitHub Packages workflow
    publishes the scoped npm package separately.
@@ -188,11 +191,10 @@ The Bedrock adapter likewise has no live AWS or provider-bill evidence. Mistral
 EU/US declarations cover supported inference endpoints only. They do not prove
 where account, API-key, billing, or analytics data is handled.
 
-The roadmap currently lists external provider evidence among the open v4.1
-gates. Keep v4.1 on hold until that evidence is supplied, or record an explicit
-owner-approved release exception that narrows the claims and leaves those
-evidence goals visibly open. Do not describe a provider as live-validated or
-claim a 4/5 evidence score without the required proof.
+External provider evidence remains an open v4.1 goal under the owner-approved
+publication exception recorded above. Do not describe Bedrock or Mistral as
+live-validated, claim billing accuracy, or claim a 4/5 evidence score without
+the required proof.
 
 The older v3.2 adopter and independent benchmark rerun, the v3.4 TaskRecord
 case study in [issue #156](https://github.com/manojmallick/gavio/issues/156),
@@ -202,12 +204,13 @@ implementation work.
 
 ## Release decision
 
-**Current decision — publication hold.** The merged implementation's local
-suites, examples, docs truth checks, docs build, dependency audit, and hosted
-CI pass. PR #197 merged at `e65e5f5`. Narrow live CPU smokes passed for vLLM
+**Current decision — publication authorized under a scoped exception.** PR #199
+merged at `3322ebd` after the stable release gate and all 16 hosted checks
+passed. The merged implementation's local suites, examples, docs truth checks,
+docs build, dependency audit, and hosted CI pass. PR #197 merged at `e65e5f5`. Narrow live CPU smokes passed for vLLM
 v0.36.0 on ARM64 and TGI v3.3.7 on x86_64 with the exact Qwen model pairs
 recorded above. The v4.1.0 version/changelog candidate metadata is prepared.
 External Bedrock/Mistral live and billing evidence remains open, and no
-provider billing evidence is available. Do not create the release tag until
-the remaining evidence arrives or the owner approves a clearly scoped release
-exception.
+provider billing evidence is available. The exception permits publication of
+the merged candidate with those claims excluded. Keep the missing evidence
+goals open after release.
