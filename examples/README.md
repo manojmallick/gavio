@@ -35,10 +35,11 @@ implemented per SDK, so you can compare the APIs side by side.
 | 35 | **Compliance Evidence Export** — build and verify a framework-period index from a control catalogue and residency Trust Bundle | [py](./python/35-compliance-evidence-export/) | [js](./javascript/35-compliance-evidence-export/) | [java](./java/35-compliance-evidence-export/) | no |
 | 36 | **Compliance Gap Report** — list per-article evidence gaps from a catalogue and Platform Runtime Profile | [py](./python/36-compliance-gap-report/) | [js](./javascript/36-compliance-gap-report/) | [java](./java/36-compliance-gap-report/) | no |
 | 37 | **DORA Provider Register** — export observed provider rows for B_05.01 from verified metadata and runtime events | [py](./python/37-dora-provider-register/) | [js](./javascript/37-dora-provider-register/) | [java](./java/37-dora-provider-register/) | no |
-| 38 | **Cost Governance Evidence** — exact modeled pricing, attempt-level reconciliation, fallback, denial, cache hit, and late-usage correction | [py](./python/38-cost-governance-evidence/) | [js](./javascript/38-cost-governance-evidence/) | [java](./java/38-cost-governance-evidence/) | no |
+| 38 | **Cost Governance Evidence** — fictional exact pricing, attempt-level reconciliation, fallback, refusal, cache hit, unresolved usage, late correction, and replay idempotency | [py](./python/38-cost-governance-evidence/) | [js](./javascript/38-cost-governance-evidence/) | [java](./java/38-cost-governance-evidence/) | no |
 | 39 | **Strict Budget Reservations** — in-memory concurrent holds, exact settlement, and explicit bound limits | [py](./python/39-strict-budget-reservations/) | [js](./javascript/39-strict-budget-reservations/) | [java](./java/39-strict-budget-reservations/) | no |
 | 40 | **Shared Budget Journal** — reopen a durable reservation and settle it from another SDK on the same host | [py](./python/40-shared-budget-journal/) | [js](./javascript/40-shared-budget-journal/) | [java](./java/40-shared-budget-journal/) | no |
 | 41 | **Loop Progress Governance** — allow declared progress, stop stalled repeated actions, record a blocked decision, and recover | [py](./python/41-loop-progress-governance/) | [js](./javascript/41-loop-progress-governance/) | [java](./java/41-loop-progress-governance/) | no |
+| 42 | **Persisted Cost Attribution** — group exact modeled spend by dispatched provider attempt and preserve fallback, missing-coverage, and invoice boundaries | [py](./python/42-cost-attribution-report/) | [js](./javascript/42-cost-attribution-report/) | [java](./java/42-cost-attribution-report/) | no |
 
 Only example 02 needs a key — it uses a real provider if `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set, and otherwise falls back to the mock provider so it
@@ -60,6 +61,7 @@ smallest runnable project for one feature family.
 | Scoped DORA, GDPR, EU AI Act and NIS2 article mappings with shared catalogue integrity verification | `34` | — |
 | Verifiable evidence index for one compliance framework and residency period | `35` | — |
 | Cost governance, runtime labels, budget reporting, and attempt-level evidence | `04`, `08`, `13`, `38` | `22` |
+| Persisted event-window cost attribution, provider fallback spend, and explicit coverage | `42` | — |
 | In-memory strict admission, concurrent holds, and exact settlement | `39` | — |
 | Same-host shared file journal, restart recovery, and cross-SDK reservation settlement | `40` | — |
 | Progress-aware repeated-tool-call guard, blocked decision metadata, and recovery after a declared state change | `41` | — |
@@ -96,6 +98,8 @@ mvn -q compile exec:java
 ```
 
 Most language-specific package examples target the `4.0.0` package line. The
+persisted cost attribution example (`42`) uses an unreleased v4.1 candidate API
+and runs only from a source checkout with the candidate SDK built. The
 integration trust examples run from this repository branch and the current
 package line.
 

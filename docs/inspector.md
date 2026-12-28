@@ -58,6 +58,13 @@ Or without a code change: `GAVIO_INSPECT=1` (plus `GAVIO_INSPECT_PORT` /
 | `redacted` | Staging | Post-redaction content only |
 | `metadata` | Production | No content ever — fields structurally absent |
 
+The live Inspector is opt-in and keeps captured traces in its in-process
+buffer. Full mode includes message and response content, so restrict access to
+the Inspector and use it only where that capture is appropriate. Exported trace
+files are outside the live buffer. Their destination and retention policy are
+controlled by the application. Metadata audit records remain a separate
+surface and do not contain raw prompt or response text.
+
 The server binds `127.0.0.1` by default; non-loopback binds require an
 `auth_token` (Bearer). The JSON API (`/api/health`, `/api/pipeline`,
 `/api/traces`, `/api/traces/{id}`, `/api/operations`, `/api/stream`) is
@@ -169,12 +176,29 @@ process; it is in-memory and is cleared when that process exits.
   the same task array. New audit JSONL records include root run id, outcome, and
   retry count; the fields are optional so older records remain readable and
   older hash-chain inputs are unchanged.
+- **Persisted cost attribution (v4.1 candidate)** — the default `AuditRecord`
+  still does not store `costDimensions`, and `gavio cost report --audit` keeps
+  its existing input and output contract. The optional Python CLI form
+  `gavio cost report --events runtime-events.jsonl --group-by tenant` reads the
+  existing runtime-event JSONL format and emits the versioned
+  [`CostAttributionReport`](../spec/CostAttributionReport.schema.json). The
+  Python, JavaScript and Java Inspector packages expose the same report builder.
+  It keeps missing values as `null`, groups provider/model cost by dispatched
+  attempt, and reports replay, conflict, unknown usage, retry, refusal and cache
+  evidence separately. Amounts cover only the supplied event window and are
+  modeled usage, not an invoice. `--events` does not enable export; protect the
+  file because cost dimensions can be pseudonymous identifiers. The JSONL
+  exporter is metadata-only by default; configuring it to retain content-bearing
+  fields can write prompt or response content. Issue [#119](https://github.com/manojmallick/gavio/issues/119)
+  stays open pending owner review and release.
 - **Attempt-level cost reconciliation (v4 work in progress)** — `GET /api/cost-reconciliation?taskId=<root-run-id>`
   combines `provider.call.start` and `provider.call.end` by stable attempt ID,
-  deduplicates replayed event IDs, keeps unresolved usage visible, and reconciles
-  a later assessment against the same attempt. Amounts are decimal strings
-  partitioned by currency. `coverage` describes only the supplied Inspector
-  event window, identified by `evidenceScope: supplied-event-window`. A
+  deduplicates identical replayed event IDs, marks a reused ID with a changed
+  provider-start or provider-end payload as a conflict, keeps unresolved usage
+  visible, and reconciles a later assessment against the same attempt. Amounts
+  are decimal strings partitioned by currency. `coverage` describes only the
+  supplied Inspector event window, identified by
+  `evidenceScope: supplied-event-window`. A
   `complete` result means that every dispatched attempt in that window has a
   priced or explicitly free assessment. It does not show that the full task
   lifetime was retained or that the provider invoice matches. The response keeps
@@ -190,11 +214,15 @@ process; it is in-memory and is cleared when that process exits.
   label, and normalized token/cache breakdown. Unknown model prices and cache
   prices remain unknown instead of being treated as zero.
   Legacy numeric pricing methods remain available for compatibility.
-- **Cost evidence demo** — [example 38](../examples/README.md#38-cost-governance-evidence)
+- **Cost evidence demo** — [example 38](../examples/python/38-cost-governance-evidence/)
   runs the same shared synthetic event fixture in Python, JavaScript, and Java.
   It shows a guardrail stop before provider dispatch, a failed call followed by
   provider fallback, a local cache hit, and a late usage assessment. It needs no
   provider key and is not an external billing or compliance validation.
+- **Persisted attribution demo** — [example 42](../examples/python/42-cost-attribution-report/)
+  groups a shared synthetic runtime-event fixture by the provider attempt that
+  ran and shows exact fallback totals. The v4.1 candidate is unreleased and
+  does not validate provider invoices.
 - **Export as test case** (`F-DX-12`) —
   `GET /api/traces/{id}/export?format=test-vector|testkit-py|testkit-java|testkit-js`;
   PII values replaced with synthetic fixtures before export.

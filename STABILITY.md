@@ -46,6 +46,23 @@ release date: 2026-07-12 through 2028-07-12.
 - backports are limited to the latest supported `1.x` minor unless a security
   advisory calls out a wider impact.
 
+## Supported release lines
+
+This matrix records public commitments that are documented today. The only
+dated support commitment beyond the current release label is the `1.x` LTS end
+date. Unknown support terms remain pending owner confirmation.
+
+| Line | Status | Supported scope | End date | Security contact | Migration or release reference |
+|---|---|---|---|---|---|
+| `1.x` | LTS | Security and compatibility fixes described above | `2028-07-12` | [`security@gavio.io`](mailto:security@gavio.io) or [GitHub Security Advisories](https://github.com/manojmallick/gavio/security/advisories/new) | [Changelog](./CHANGELOG.md). Historical release notes only, not a dedicated migration guide |
+| `2.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](./CHANGELOG.md). No dedicated migration guide is published |
+| `3.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](./CHANGELOG.md). No dedicated migration guide is published |
+| `4.x` | Current release line is `v4.0.0` | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](./CHANGELOG.md). No dedicated migration guide is published |
+
+The release history is useful when comparing versions, but it does not replace
+version-specific upgrade instructions. No `2.x`, `3.x`, or `4.x` support window
+is implied by the version's age or by the presence of a published package.
+
 ## Stable release gate
 
 Before any stable tag is published, maintainers must run:

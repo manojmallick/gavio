@@ -1,5 +1,7 @@
 /** Attempt-level modeled-cost reconciliation over a bounded Inspector event set. */
 
+import { canonicalJson } from '../canonical-json.js'
+
 type JsonRecord = Record<string, unknown>
 
 interface Attempt {
@@ -33,7 +35,8 @@ export function buildCostReconciliationReport(
 ): JsonRecord {
   const traceTasks = new Map<string, string>()
   const taskTraces = new Set<string>()
-  const seenEvents = new Set<string>()
+  const seenEvents = new Map<string, JsonRecord>()
+  const conflictingEventIds = new Set<string>()
   const attempts = new Map<string, Attempt>()
   const denied = new Set<string>()
   const cacheHits = new Set<string>()
@@ -44,8 +47,20 @@ export function buildCostReconciliationReport(
     const data = record(event['data']) ?? {}
     if (!traceId || !type) continue
     const eventId = stringValue(event['eventId']) ?? (traceId + ':' + String(event['seq']) + ':' + type)
-    if (seenEvents.has(eventId)) continue
-    seenEvents.add(eventId)
+    const previousEvent = seenEvents.get(eventId)
+    if (previousEvent !== undefined) {
+      if (
+        canonicalJson(previousEvent) !== canonicalJson(event)
+        && ['provider.call.start', 'provider.call.end'].includes(String(previousEvent['type']))
+        && ['provider.call.start', 'provider.call.end'].includes(type)
+      ) {
+        markConflictingDelivery(attempts, previousEvent)
+        markConflictingDelivery(attempts, event)
+        conflictingEventIds.add(eventId)
+      }
+      continue
+    }
+    seenEvents.set(eventId, event)
     if (type === 'trace.start') {
       const assignedTask = stringValue(data['rootRunId']) ?? traceId
       traceTasks.set(traceId, assignedTask)
@@ -59,17 +74,19 @@ export function buildCostReconciliationReport(
 
     if (type === 'provider.call.start') {
       const attemptId = stringValue(data['attemptId']) ?? (traceId + ':' + String(data['attempt'] ?? 1))
-      const item = attempts.get(attemptId) ?? {
+      const key = attemptKey(traceId, attemptId)
+      const item = attempts.get(key) ?? {
         attemptId, traceId, status: 'pending', amount: null, currency: null,
         reason: 'attempt-dispatched-awaiting-usage',
       }
       item.provider = data['provider'] ?? item.provider
       item.model = data['model'] ?? item.model
       item.attempt = data['attempt'] ?? item.attempt
-      attempts.set(attemptId, item)
+      attempts.set(key, item)
     } else if (type === 'provider.call.end') {
       const attemptId = stringValue(data['attemptId']) ?? (traceId + ':' + String(data['attempt'] ?? 1))
-      const item = attempts.get(attemptId) ?? {
+      const key = attemptKey(traceId, attemptId)
+      const item = attempts.get(key) ?? {
         attemptId, traceId, status: 'pending', amount: null, currency: null,
         reason: 'attempt-end-without-start',
       }
@@ -84,10 +101,9 @@ export function buildCostReconciliationReport(
         }
         item.source = assessment['source']
         item.verification = assessment['verification']
-        item.reason = assessment['reason']
       }
       applyAssessment(item, state)
-      attempts.set(attemptId, item)
+      attempts.set(key, item)
     } else if (type === 'trace.end') {
       if (data['status'] === 'blocked') denied.add(traceId)
       if (data['cacheHit'] === true) cacheHits.add(traceId)
@@ -112,7 +128,8 @@ export function buildCostReconciliationReport(
   }
   const retries = [...retryCounts.values()].reduce((sum, count) => sum + Math.max(0, count - 1), 0)
   const partial = unknown > 0 || conflicts > 0
-  const orderedAttempts = [...attempts.values()].sort((a, b) => a.attemptId.localeCompare(b.attemptId))
+  const orderedAttempts = [...attempts.values()].sort((a, b) =>
+    a.attemptId.localeCompare(b.attemptId) || a.traceId.localeCompare(b.traceId))
   const attemptedTraces = new Set(orderedAttempts.map((attempt) => attempt.traceId))
   return {
     schemaVersion: 'gavio.cost-reconciliation.v1',
@@ -135,6 +152,22 @@ export function buildCostReconciliationReport(
       ? 'Resolve every unknown or conflicting dispatched attempt before treating the modeled subtotal as complete.'
       : 'Modeled usage is covered. An independent provider bill is still unavailable.',
   }
+}
+
+function markConflictingDelivery(attempts: Map<string, Attempt>, event: JsonRecord): void {
+  const traceId = stringValue(event['traceId'])
+  const data = record(event['data']) ?? {}
+  if (!traceId) return
+  const attemptId = stringValue(data['attemptId']) ?? (traceId + ':' + String(data['attempt'] ?? 1))
+  const item = attempts.get(attemptKey(traceId, attemptId))
+  if (!item) return
+  item.status = 'conflict'
+  item.amount = null
+  item.reason = 'conflicting-event-id-payload'
+}
+
+function attemptKey(traceId: string, attemptId: string): string {
+  return JSON.stringify([traceId, attemptId])
 }
 
 function assessmentState(value: JsonRecord | undefined): {

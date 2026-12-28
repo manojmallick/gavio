@@ -1,0 +1,198 @@
+{
+  "schemaVersion": "gavio.cost-attribution-p1.v1",
+  "contentMarker": "P1-SENSITIVE-CONTENT-MARKER",
+  "fixtures": [
+    {
+      "id": "P1.1",
+      "groupBy": "tenant",
+      "traces": [
+        { "traceId": "p11-alpha", "dimensions": { "tenant": "alpha" }, "attempts": [{ "amount": "0.001000000000" }] },
+        { "traceId": "p11-beta", "dimensions": { "tenant": "beta" }, "attempts": [{ "amount": "0.002000000000" }] }
+      ],
+      "expected": {
+        "coverage": "complete",
+        "requestCount": 2,
+        "requestsWithGroupValue": 2,
+        "requestsWithoutGroupValue": 0,
+        "attemptsWithGroupValue": 2,
+        "attemptsWithoutGroupValue": 0,
+        "providerAttempts": 2,
+        "retries": 0,
+        "knownModeledSubtotalByCurrency": { "USD": "0.003000000000" },
+        "attributedKnownSubtotalByCurrency": { "USD": "0.003000000000" },
+        "unassignedKnownSubtotalByCurrency": {},
+        "groups": [
+          { "value": "alpha", "knownModeledSubtotalByCurrency": { "USD": "0.001000000000" } },
+          { "value": "beta", "knownModeledSubtotalByCurrency": { "USD": "0.002000000000" } }
+        ]
+      }
+    },
+    {
+      "id": "P1.2",
+      "groupBy": "tenant",
+      "traces": [
+        {
+          "traceId": "p12-legacy",
+          "attempts": [
+            { "amount": "0.004000000000" },
+            { "status": "unknown", "amount": null },
+            { "amount": "0.002000000000" }
+          ]
+        }
+      ],
+      "expected": {
+        "coverage": "partial",
+        "requestCount": 1,
+        "requestsWithGroupValue": 0,
+        "requestsWithoutGroupValue": 1,
+        "attemptsWithGroupValue": 0,
+        "attemptsWithoutGroupValue": 3,
+        "providerAttempts": 3,
+        "retries": 2,
+        "unknownDispatchedAttempts": 1,
+        "knownModeledSubtotalByCurrency": { "USD": "0.006000000000" },
+        "attributedKnownSubtotalByCurrency": {},
+        "unassignedKnownSubtotalByCurrency": { "USD": "0.006000000000" },
+        "groups": [
+          { "value": null, "providerAttempts": 3, "knownModeledSubtotalByCurrency": { "USD": "0.006000000000" } }
+        ]
+      }
+    },
+    {
+      "id": "P1.3",
+      "groupBy": "tenant",
+      "traces": [
+        { "traceId": "p13-alpha", "dimensions": { "tenant": "alpha" }, "attempts": [{ "amount": "0.001000000000" }] },
+        { "traceId": "p13-beta", "dimensions": { "tenant": "beta" }, "attempts": [{ "amount": "0.002000000000" }] },
+        { "traceId": "p13-missing", "attempts": [{ "amount": "0.003000000000" }] },
+        { "traceId": "p13-unknown", "dimensions": { "tenant": "alpha" }, "attempts": [{ "status": "unknown", "amount": null }] }
+      ],
+      "expected": {
+        "coverage": "partial",
+        "requestCount": 4,
+        "requestsWithGroupValue": 3,
+        "requestsWithoutGroupValue": 1,
+        "attemptsWithGroupValue": 3,
+        "attemptsWithoutGroupValue": 1,
+        "providerAttempts": 4,
+        "retries": 0,
+        "unknownDispatchedAttempts": 1,
+        "knownModeledSubtotalByCurrency": { "USD": "0.006000000000" },
+        "attributedKnownSubtotalByCurrency": { "USD": "0.003000000000" },
+        "unassignedKnownSubtotalByCurrency": { "USD": "0.003000000000" }
+      }
+    },
+    {
+      "id": "P1.4",
+      "groupBy": "tenant",
+      "traces": [
+        {
+          "traceId": "p14-retry",
+          "dimensions": { "tenant": "beta" },
+          "attempts": [
+            { "amount": "0.002000000000" },
+            { "amount": "0.000500000000" }
+          ]
+        }
+      ],
+      "redeliveries": [{ "eventId": "p14-retry:attempt:1:end" }],
+      "expected": {
+        "coverage": "complete",
+        "providerAttempts": 2,
+        "retries": 1,
+        "replayedEventDeliveries": 1,
+        "knownModeledSubtotalByCurrency": { "USD": "0.002500000000" },
+        "groups": [
+          { "value": "beta", "knownModeledSubtotalByCurrency": { "USD": "0.002500000000" } }
+        ]
+      }
+    },
+    {
+      "id": "P1.5",
+      "groupBy": "tenant",
+      "traces": [
+        { "traceId": "p15-conflict", "dimensions": { "tenant": "alpha" }, "attempts": [{ "amount": "0.001000000000" }] }
+      ],
+      "redeliveries": [
+        { "eventId": "p15-conflict:attempt:1:end", "amount": "0.001100000000" }
+      ],
+      "expected": {
+        "coverage": "partial",
+        "conflictingEventIds": 1,
+        "conflictingAttempts": 1,
+        "knownModeledSubtotalByCurrency": {}
+      }
+    },
+    {
+      "id": "P1.6",
+      "groupBy": "tenant",
+      "traces": [
+        { "traceId": "p16-missing", "attempts": [{ "amount": "0.001000000000" }] },
+        { "traceId": "p16-literal", "dimensions": { "tenant": "unknown" }, "attempts": [{ "amount": "0.002000000000" }] },
+        { "traceId": "p16-malformed", "dimensions": { "tenant": 42 }, "attempts": [{ "amount": "0.003000000000" }] },
+        { "traceId": "p16-null", "dimensions": { "tenant": null }, "attempts": [{ "amount": "0.004000000000" }] },
+        { "traceId": "p16-blank", "dimensions": { "tenant": "  " }, "attempts": [{ "amount": "0.005000000000" }] }
+      ],
+      "expected": {
+        "coverage": "partial",
+        "requestCount": 5,
+        "requestsWithGroupValue": 1,
+        "requestsWithoutGroupValue": 4,
+        "attemptsWithGroupValue": 1,
+        "attemptsWithoutGroupValue": 4,
+        "providerAttempts": 5,
+        "malformedDimensionValues": 2,
+        "knownModeledSubtotalByCurrency": { "USD": "0.015000000000" },
+        "attributedKnownSubtotalByCurrency": { "USD": "0.002000000000" },
+        "unassignedKnownSubtotalByCurrency": { "USD": "0.013000000000" },
+        "groups": [
+          { "value": null, "knownModeledSubtotalByCurrency": { "USD": "0.013000000000" } },
+          { "value": "unknown", "knownModeledSubtotalByCurrency": { "USD": "0.002000000000" } }
+        ]
+      }
+    },
+    {
+      "id": "P1.7",
+      "groupBy": "tenant",
+      "freshProcess": true,
+      "verifyInputUnchanged": true,
+      "traces": [
+        { "traceId": "p17-alpha", "dimensions": { "tenant": "alpha" }, "attempts": [{ "amount": "0.001000000000" }] },
+        { "traceId": "p17-beta", "dimensions": { "tenant": "beta" }, "attempts": [{ "amount": "0.002000000000" }] }
+      ],
+      "expected": {
+        "coverage": "complete",
+        "requestCount": 2,
+        "knownModeledSubtotalByCurrency": { "USD": "0.003000000000" },
+        "groups": [
+          { "value": "alpha", "knownModeledSubtotalByCurrency": { "USD": "0.001000000000" } },
+          { "value": "beta", "knownModeledSubtotalByCurrency": { "USD": "0.002000000000" } }
+        ]
+      }
+    },
+    {
+      "id": "P1.8",
+      "groupBy": "tenant",
+      "unsupportedGroupBy": "subject_id",
+      "alternateGroups": {
+        "feature": [{ "value": "checkout", "knownModeledSubtotalByCurrency": { "USD": "0.001000000000" } }],
+        "user": [{ "value": "user-7f2a", "knownModeledSubtotalByCurrency": { "USD": "0.001000000000" } }]
+      },
+      "traces": [
+        {
+          "traceId": "p18-dimensions",
+          "dimensions": { "tenant": "alpha", "feature": "checkout", "user": "user-7f2a" },
+          "attempts": [{ "amount": "0.001000000000" }]
+        }
+      ],
+      "expected": {
+        "coverage": "complete",
+        "requestCount": 1,
+        "knownModeledSubtotalByCurrency": { "USD": "0.001000000000" },
+        "groups": [
+          { "value": "alpha", "knownModeledSubtotalByCurrency": { "USD": "0.001000000000" } }
+        ]
+      }
+    }
+  ]
+}

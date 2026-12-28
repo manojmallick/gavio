@@ -12,6 +12,7 @@ export type {
 } from './operations.js'
 export { buildDag, buildSessions, buildStats, buildTaskRecords } from './analytics.js'
 export { buildCostReconciliationReport } from './cost-reconciliation.js'
+export { buildCostAttributionReport } from './cost-attribution.js'
 export type {
   Dag,
   DagNode,

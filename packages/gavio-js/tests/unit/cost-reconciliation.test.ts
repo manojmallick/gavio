@@ -37,7 +37,7 @@ describe('shared cost reconciliation vectors', () => {
     expect(report['attempts']).toHaveLength(5)
   })
 
-  it('marks conflicting final amounts instead of silently adding both', () => {
+  it('marks conflicting final amounts reported under different event IDs', () => {
     const conflict = {
       eventId: 'r6-a5-conflict',
       traceId: 'trace-r6',
@@ -62,6 +62,79 @@ describe('shared cost reconciliation vectors', () => {
     expect(report['coverage']).toBe('partial')
     expect(report['conflictingAttempts']).toBe(1)
     expect(report['knownModeledSubtotalUsd']).toBe('0.009460000000')
+  })
+
+  it('marks a reused event ID with a conflicting final amount', () => {
+    const conflict = {
+      eventId: 'r6-a5-late',
+      traceId: 'trace-r6',
+      type: 'provider.call.end',
+      seq: 5,
+      data: {
+        status: 'ok',
+        attempt: 1,
+        attemptId: 'trace-r6:1',
+        gavioCostAssessment: {
+          status: 'priced',
+          model: 'dev-model',
+          currency: 'USD',
+          amount: '0.000281000000',
+        },
+      },
+    }
+    const report = buildCostReconciliationReport(
+      [...vector.partialEvents, ...vector.lateEvents, conflict],
+      vector.taskId,
+    )
+    expect(report['coverage']).toBe('partial')
+    expect(report['conflictingAttempts']).toBe(1)
+    expect(report['knownModeledSubtotalUsd']).toBe('0.009460000000')
+    const attempts = report['attempts'] as Array<Record<string, unknown>>
+    expect(attempts.find((attempt) => attempt['attemptId'] === 'trace-r6:1')?.['reason'])
+      .toBe('conflicting-event-id-payload')
+  })
+
+  it('marks a reused event ID with a conflicting provider start', () => {
+    const report = buildCostReconciliationReport([
+      { eventId: 's', traceId: 't', type: 'trace.start', data: { rootRunId: 'task' } },
+      { eventId: 'p-start', traceId: 't', type: 'provider.call.start', data: {
+        attempt: 1, attemptId: 't:1', provider: 'mock', model: 'dev',
+      } },
+      { eventId: 'p-start', traceId: 't', type: 'provider.call.start', data: {
+        attempt: 2, attemptId: 't:2', provider: 'backup', model: 'dev',
+      } },
+      { eventId: 'p-end', traceId: 't', type: 'provider.call.end', data: {
+        status: 'ok', attempt: 1, attemptId: 't:1', gavioCostAssessment: {
+          status: 'priced', model: 'dev', currency: 'USD', amount: '0.001000000000',
+        },
+      } },
+    ], 'task')
+    expect(report['conflictingAttempts']).toBe(1)
+    expect(report['knownModeledSubtotalByCurrency']).toEqual({})
+    const attempts = report['attempts'] as Array<Record<string, unknown>>
+    expect(attempts[0]?.['reason']).toBe('conflicting-event-id-payload')
+  })
+
+  it('scopes attempt IDs to their trace', () => {
+    const events = (['trace-a', 'trace-b'] as const).flatMap((traceId, index) => {
+      const amount = index === 0 ? '0.001000000000' : '0.002000000000'
+      return [
+        { eventId: `${traceId}:start`, traceId, type: 'trace.start', data: { rootRunId: 'task' } },
+        { eventId: `${traceId}:call-start`, traceId, type: 'provider.call.start', data: {
+          attempt: 1, attemptId: 'shared-attempt-id', provider: 'mock', model: 'dev',
+        } },
+        { eventId: `${traceId}:call-end`, traceId, type: 'provider.call.end', data: {
+          status: 'ok', attempt: 1, attemptId: 'shared-attempt-id', gavioCostAssessment: {
+            status: 'priced', model: 'dev', currency: 'USD', amount,
+          },
+        } },
+      ]
+    })
+    const report = buildCostReconciliationReport(events, 'task')
+    expect(report['providerAttempts']).toBe(2)
+    expect(report['knownModeledSubtotalUsd']).toBe('0.003000000000')
+    const attempts = report['attempts'] as Array<Record<string, unknown>>
+    expect(attempts.map((attempt) => attempt['traceId'])).toEqual(['trace-a', 'trace-b'])
   })
 
   it('does not count a trace with a provider attempt as denied before dispatch', () => {

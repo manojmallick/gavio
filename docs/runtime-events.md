@@ -150,3 +150,38 @@ gavio events convert --from runtime-events.jsonl --to otel-json --service-name a
 The mapping is documented in [OTel mapping](./otel-mapping.md), and the emitted
 span shape is covered by [`spec/GavioOtelSpan.schema.json`](../spec/GavioOtelSpan.schema.json)
 plus shared [`test-vectors/otel/spans.json`](../test-vectors/otel/spans.json).
+
+Runtime-event JSONL can preserve allowlisted `costDimensions` and per-attempt
+cost assessments. The default audit record remains separate and does not store
+those dimensions. The existing `gavio cost report --audit` command continues to
+read audit records or per-trace summaries. The optional Python CLI command below
+reads an existing runtime-event JSONL file and emits Cost Attribution v1:
+
+```bash
+gavio cost report --events runtime-events.jsonl --group-by tenant --pretty
+```
+
+`--events` requires event schema version `1.0` and `--group-by`. The report
+groups provider and model spend by each dispatched attempt; tenant, feature,
+user, endpoint, environment, workflow and tool use `trace.start.data.costDimensions`;
+agent and session use their `trace.start` fields; and `middleware_chain` uses
+the `trace.end.data.interceptorsFired` list. Missing group values stay `null`,
+so they cannot collide with a supplied value such as `unknown`. The report
+keeps known unassigned amounts, unknown attempts, conflicting attempts,
+replayed deliveries, retries, pre-dispatch refusals and cache hits visible.
+Exact known totals stay partitioned by currency. `--since` keeps whole traces
+whose `trace.start.data.wallTimeUtc` is at or after the cutoff.
+
+Identical deliveries with the same `eventId` count once. A reused ID with a
+changed payload is reported as a conflict; identifiable affected attempt
+amounts are excluded from known subtotals. The report covers only the supplied
+event window and does not establish invoice amounts, full task history or task
+correctness. Budget policies and forecasts remain available through `--audit`,
+not `--events`. The report format is specified in
+[`CostAttributionReport.schema.json`](../spec/CostAttributionReport.schema.json).
+
+Reading an event file does not enable export. Protect the file and its
+retention because cost dimensions can include pseudonymous identifiers. The
+JSONL exporter is metadata-only by default; configuring it to retain
+content-bearing fields can also write prompt or response content. The new
+persisted grouped path is under review in [issue #119](https://github.com/manojmallick/gavio/issues/119).

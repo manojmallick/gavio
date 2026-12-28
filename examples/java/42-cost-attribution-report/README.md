@@ -1,0 +1,22 @@
+# Persisted cost attribution report (Java)
+
+This v4.1 candidate example reads a shared synthetic runtime-event fixture and
+groups modeled spend by the provider attempt that ran. It shows a primary call,
+a billed fallback retry, exact currency totals and the report's event-window
+boundary. It makes no provider request.
+
+The report builder is not part of the published v4.0.0 package. From a source
+checkout after building and installing the Java SDK candidate, run:
+
+```bash
+mvn -o compile exec:java
+```
+
+Expected output:
+
+```text
+Synthetic persisted runtime events; no LLM provider was called.
+Primary attempt: 0.001000000000 USD. Backup retry: 0.002000000000 USD.
+Known modeled subtotal: 0.003000000000 USD; COMPLETE coverage.
+These modeled values cover this event window, not a provider invoice.
+```

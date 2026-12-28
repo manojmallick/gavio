@@ -20,10 +20,10 @@ hero:
 
 features:
   - icon: 🛡️
-    title: PII never leaves your process
-    details: Email, IBAN, BSN, credit card, phone, IP, SSN, and secrets are detected (with checksums) and redacted before the provider call — then restored in the reply.
-    link: /guide/interceptors
-    linkText: Interceptors →
+    title: Redact supported sensitive patterns locally
+    details: When PiiGuard is registered, configured scanners can redact recognized patterns before provider dispatch. Pattern detectors can miss variants or match benign text. Redact mode restores matched values in the response. Full Inspector capture can retain content locally.
+    link: /guide/interceptors#pii-guard-f-sec-01
+    linkText: Detector limits and modes →
   - icon: 🔁
     title: Request runtime, not a black box
     details: Retry with backoff, fallback, timeouts, circuit breaker, and load balancing wrap every call. The Inspector shows live traces, agent graphs, replay, RED stats, a read-only production dashboard, and an unreleased Agent Flow timeline for model calls plus app-instrumented tool and memory work. v3.3.0 added semantic judges and task-level agent evidence. v4.0.0 shipped request-level residency, regulatory evidence artifacts, exact cost reconciliation, strict budget reservations, and progress-aware loop governance. External evidence goals remain open and are disclosed in the release plan.
@@ -52,17 +52,48 @@ npm install gavio            # Node 18+
 ## 30-second taste (Python, dev mode — no key)
 
 ```python
+"""Gavio quickstart — PII redaction in dev mode.
+
+Runs with zero setup: no API key, no network. Dev mode wires a mock provider
+and a stdout audit sink automatically, so you can watch the whole pipeline.
+
+    pip install gavio
+    python quickstart.py
+"""
+
+import asyncio
+
 from gavio import Gateway
 from gavio.interceptors.pii import PiiGuard
 
-gw = Gateway.builder().dev_mode(True).use(PiiGuard()).build()
 
-r = await gw.complete(messages=[
-    {"role": "user", "content": "Email jan@example.com re NL91ABNA0417164300"}])
+async def main() -> None:
+    # Dev mode = MockProvider + stdout audit, all in-process.
+    gw = Gateway.builder().dev_mode(True).use(PiiGuard()).build()
 
-print(r.content)                 # PII restored in the reply
-print(r.audit.pii_entity_types)  # ['EMAIL', 'IBAN']
+    resp = await gw.complete(
+        messages=[
+            {
+                "role": "user",
+                "content": "Email jan@example.com about IBAN NL91ABNA0417164300",
+            }
+        ],
+        agent_id="quickstart",
+    )
+
+    # The email + IBAN were redacted before the (mock) provider saw them,
+    # then restored in the reply.
+    print("\nReply    :", resp.content)
+    print("PII found:", resp.audit.pii_entity_types)
+    print("Fired    :", resp.interceptors_fired)
+    print(f"Cost     : ${resp.cost_usd:.6f}   (mock = free)")
+    print("Trace    :", resp.trace_id)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 ```
 
-The email and IBAN are detected and redacted before the provider ever sees them,
-then restored in the response. [JavaScript and Java →](/guide/getting-started)
+The snippet comes from the [runnable Python quickstart](https://github.com/manojmallick/gavio/tree/main/examples/python/01-quickstart).
+It shows two configured patterns in mock mode. It is not evidence that every
+sensitive value will be detected. [JavaScript and Java →](/guide/getting-started)

@@ -4,7 +4,7 @@
 
 **The AI request runtime and inspector for production systems.**
 
-PII protection · audit trails · runtime events · reliability · cost control — as composable
+Configured sensitive-pattern controls · metadata audit trails · runtime events · reliability · cost evidence — as composable
 interceptors. **Same API in Python, Java, and JavaScript.**
 
 [![CI](https://github.com/manojmallick/gavio/actions/workflows/ci.yml/badge.svg)](https://github.com/manojmallick/gavio/actions/workflows/ci.yml)
@@ -23,82 +23,174 @@ interceptors. **Same API in Python, Java, and JavaScript.**
 
 ## What is Gavio?
 
-Gavio sits **between your application and any LLM provider**. Every request
-passes through a pre/post **interceptor chain** — PII redaction, retries, cost
-tracking, audit logging, policy packs, tool runtime, runtime context — before and after the
-provider call:
+Gavio is an embeddable AI request runtime and inspector. It places configurable
+policy, reliability, cost evidence, and trace instrumentation around provider
+calls, with Python, JavaScript, and Java SDKs backed by shared test vectors.
 
+## Three use cases
+
+- Apply configured sensitive-pattern scanners before provider dispatch and inspect their limits. Scanners must be registered, and they can miss unsupported formats or match benign text. See [PiiGuard behavior and limits](./docs/interceptors.md#pii-guard-f-sec-01).
+- Follow model attempts, retries, tool calls, memory work, and approvals in a correlated [Inspector trace](./docs/inspector.md#agent-flow-tool-and-memory-work).
+- Track modeled token costs, apply scoped budget controls, and export review evidence while keeping unknown usage visible. See [cost example 38](./examples/python/38-cost-governance-evidence/), the [v4.1 persisted attribution candidate example 42](./examples/python/42-cost-attribution-report/), and [strict budget limits](./docs/architecture.md#strict-budget-reservation-stores).
+
+## SDKs
+
+- [Python package and quickstart](./packages/gavio-py/README.md)
+- [JavaScript and TypeScript package and quickstart](./packages/gavio-js/README.md)
+- [Java package and quickstart](./packages/gavio-java/README.md)
+- [Runnable examples in all three SDKs](./examples/README.md)
+
+## Quick start (dev mode — no API key, no network)
+
+<table>
+<tr><th>Python</th><th>JavaScript / TypeScript</th><th>Java</th></tr>
+<tr>
+<td>
+
+```python
+"""Gavio quickstart — PII redaction in dev mode.
+
+Runs with zero setup: no API key, no network. Dev mode wires a mock provider
+and a stdout audit sink automatically, so you can watch the whole pipeline.
+
+    pip install gavio
+    python quickstart.py
+"""
+
+import asyncio
+
+from gavio import Gateway
+from gavio.interceptors.pii import PiiGuard
+
+
+async def main() -> None:
+    # Dev mode = MockProvider + stdout audit, all in-process.
+    gw = Gateway.builder().dev_mode(True).use(PiiGuard()).build()
+
+    resp = await gw.complete(
+        messages=[
+            {
+                "role": "user",
+                "content": "Email jan@example.com about IBAN NL91ABNA0417164300",
+            }
+        ],
+        agent_id="quickstart",
+    )
+
+    # The email + IBAN were redacted before the (mock) provider saw them,
+    # then restored in the reply.
+    print("\nReply    :", resp.content)
+    print("PII found:", resp.audit.pii_entity_types)
+    print("Fired    :", resp.interceptors_fired)
+    print(f"Cost     : ${resp.cost_usd:.6f}   (mock = free)")
+    print("Trace    :", resp.trace_id)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 ```
-Request → [ PII Guard · Secret Scanner · … ] → Provider → [ … · PII Restore · Audit ] → Response
+
+</td>
+<td>
+
+```javascript
+// Gavio quickstart — PII redaction in dev mode. Plain JavaScript (ESM).
+//
+// No API key, no network: dev mode wires a mock provider + stdout audit.
+//
+//   npm install
+//   node quickstart.mjs
+
+import { Gateway } from 'gavio'
+import { piiGuard } from 'gavio/interceptors/pii'
+
+const gw = new Gateway({ devMode: true }).use(piiGuard())
+
+const r = await gw.complete({
+  messages: [
+    { role: 'user', content: 'Email jan@example.com about IBAN NL91ABNA0417164300' },
+  ],
+  agentId: 'quickstart',
+})
+
+// The email + IBAN were redacted before the mock provider, then restored.
+console.log('\nReply    :', r.content)
+console.log('PII found:', r.audit.piiEntityTypes)
+console.log('Fired    :', r.interceptorsFired)
+console.log('Cost     : $' + r.costUsd.toFixed(6) + '   (mock = free)')
+console.log('Trace    :', r.traceId)
 ```
 
-Every team re-implements the same production concerns around LLM calls: redact
-PII before it leaves the building, retry on 429s, fall back to a second
-provider, log an audit trail, track spend. Gavio ships them once, as swappable
-interceptors, with **identical behaviour across three languages** — enforced by
-[shared test vectors](./test-vectors/).
+</td>
+<td>
 
-- **Provider-agnostic** — OpenAI, Anthropic, Gemini, Azure, Discovery Engine / Vertex AI Search, OpenRouter, Ollama, Mock. Switching is a config change.
-- **Zero mandatory dependencies** in every core (stdlib HTTP everywhere — no vendor SDKs).
-- **Dev mode** — the whole stack runs in-process with a mock provider. No API key, no network.
-- **Audit by default** — every call logged as metadata + SHA-256 content hashes (never raw text).
-- **Runtime event export** — metadata-safe JSONL events for integrations with gateways, observability, and eval workflows.
-- **Ecosystem integrations** — compatibility matrix, dependency-light metadata helpers, adapter payloads, generated conformance evidence, and sample production apps for LiteLLM, promptfoo, Langfuse, OpenLIT, LangChain, LangGraph, Vercel AI SDK, and related stack tools.
-- **Self-hosted Control Plane** — optional local/private server and admin UI for runtime config, policy rollout, budget config, audit search, workflow releases, and cached SDK fallback.
-- **Production Trust Package** — metadata-only release evidence bundles that verify audit-chain, runtime-event, policy, benchmark, and document evidence.
-- **Platform Runtime Profile** — metadata-only readiness score and gap report for platform-grade production runtime posture.
-- **Platform Workflow Release** — one metadata-only release artifact for prompts, evals, policy packs, trust bundles, and runtime profiles.
-- **OTel bridge** — runtime events map to OpenTelemetry-style spans for production APM pipelines.
-- **Inspector** — opt-in dev-time visualizer: live traces, per-interceptor waterfall, PII redaction diffs, and pipeline lints at `http://127.0.0.1:7411` (`inspect(true)` or `GAVIO_INSPECT=1`).
-- **Inspector agentic & production mode** — multi-agent call graphs and session views, trace replay & edit-resend (full mode only), RED stats, hash-chain verification, PII-sanitized export of any trace as a test case, and a read-only dashboard over a persisted audit store: `gavio inspect --store audit.jsonl`.
-- **Agent Flow** — join model calls with explicitly instrumented tool, memory, and approval work by root run; see safe status, duration, and counts in the Inspector.
+```java
+import io.gavio.Gateway;
+import io.gavio.GavioRequest;
+import io.gavio.GavioResponse;
+import io.gavio.interceptors.audit.AuditRecord;
+import io.gavio.interceptors.pii.PiiGuard;
 
-> **Status:** v4.0.0 is the current stable package line, published to PyPI,
-> npm, and Maven Central on 2026-12-25. Gavio has an API stability guarantee,
-> a 24-month 1.x LTS policy and release automation that checks lockstep SDK
-> versions before publishing. See
-> [STABILITY.md](./STABILITY.md) and the [CHANGELOG](./CHANGELOG.md).
+/**
+ * Gavio quickstart — PII redaction in dev mode.
+ *
+ * <p>Runs with zero setup: no API key, no network. Dev mode wires a mock
+ * provider and a stdout audit sink automatically.
+ *
+ * <pre>{@code mvn -q compile exec:java}</pre>
+ */
+public class Quickstart {
+
+    public static void main(String[] args) {
+        Gateway gw = Gateway.builder().devMode(true).use(new PiiGuard()).build();
+
+        GavioResponse r = gw.complete(GavioRequest.builder()
+                .message("user", "Email jan@example.com about IBAN NL91ABNA0417164300")
+                .agentId("quickstart")
+                .build()).join();
+
+        // GavioResponse.audit() is typed Object (core avoids an audit-module
+        // dependency); cast it to read the structured record.
+        AuditRecord audit = (AuditRecord) r.audit();
+
+        System.out.println();
+        System.out.println("Reply    : " + r.content());              // PII restored
+        System.out.println("PII found: " + audit.piiEntityTypes());
+        System.out.println("Fired    : " + r.interceptorsFired());
+        System.out.printf("Cost     : $%.6f   (mock = free)%n", r.costUsd());
+        System.out.println("Trace    : " + r.traceId());
+    }
+}
+```
+
+</td>
+</tr>
+</table>
+
+In this sample, the configured email and IBAN patterns are redacted before the
+mock provider call, then restored in the response. This sample does not show
+that every sensitive value will be detected. The Java project uses
+`gavio-core`, `gavio-interceptor-pii`, and `gavio-interceptor-audit`; its
+complete runnable source is in
+[examples/java/01-quickstart](./examples/java/01-quickstart/).
 
 ---
+## Example output
 
-## Version map
+The Python, JavaScript, and Java quickstarts use the in-process mock. The trace ID
+changes on each run.
 
-The package line stays normal semver: v0.11.0 through v0.14.0 completed the
-last pre-1.0 product milestones, then v1.0.0 became the stable release.
+```text
+Reply    : [mock reply] Email jan@example.com about IBAN NL91ABNA0417164300
+PII found: ['EMAIL', 'IBAN']
+Fired    : ['audit', 'pii_guard']
+Cost     : $0.000000   (mock = free)
+Trace    : <generated trace ID>
+```
 
-| Version | Focus | Main shipped surface |
-|---|---|---|
-| `0.11.0` | Cost Intelligence | Tenant/feature/user attribution, cost reports, retry overhead, cache savings, scoped budget fallback |
-| `0.12.0` | Policy Pack architecture | Core and FinTech policy-pack manifests plus custom regex-rule packs |
-| `0.13.0` | Adapter & positioning | OpenRouter adapter, first-class runtime context, AI Request Runtime / Inspector positioning |
-| `0.14.0` | Tool Runtime | Tool schema validation, freshness checks, conflict detection, confidence, provenance |
-| `1.0.0` | Stable release gate | Lockstep SDK versions, API stability, 24-month 1.x LTS policy, release hygiene checks |
-| `1.1.0` | Positioning + Integration Foundation | Metadata-safe runtime event/export contract, JSONL exporters, integration docs, runtime export examples |
-| `1.2.0` | Cost Governance v2 | Budget policy/decision contracts, budget stores, fallback/downgrade/dry-run decisions, budget-aware reports, CLI report |
-| `1.3.0` | Observability + OTel | OpenTelemetry-style span exporter, shared OTel vectors, JSONL-to-OTel conversion |
-| `1.4.0` | Prompt Registry + Evals | Versioned prompt templates, metadata-only lineage, deterministic eval suites and privacy-safe reports |
-| `1.5.0` | Tool Runtime v2 | Registry-backed permissions, approval gates, replay records, MCP metadata capture |
-| `1.6.0` | Policy Pack Catalog | Signed domain policy-pack manifests, catalog loaders, overrides, suppression rules, and domain examples |
-| `1.7.0` | Self-hosted Control Plane | Local/private runtime config, policy rollout, budget config, audit search, snapshots, and SDK cache fallback |
-| `1.8.0` | Production Trust Package | Metadata-only release evidence bundles, deterministic verification, threat model, benchmark and reference-architecture docs |
-| `1.9.0` | Ecosystem + Integrations | Integration catalog helpers, shared compatibility vector/schema, common AI stack recipes, and full-stack integration smoke example |
-| `2.0.0` | Platform-Grade Runtime | Metadata-only platform runtime profile, readiness score, deterministic gap checks, and cross-SDK posture helpers |
-| `2.1.0` | Eval Runner + CI Gates | `gavio eval run` for JSON/YAML suites, baseline comparison, fail-under gates, and JSON/JUnit reports |
-| `2.2.0` | Prompt Registry v2 | File-backed prompt manifests, semver selectors, approval metadata, metadata-safe diffs, and HMAC signatures |
-| `2.3.0` | Control Plane Persistence | SQLite migrations, Postgres adapter path, durable projects/envs/keys/policies/budgets/events/audit search |
-| `2.4.0` | Eval + Prompt Workflow | Prompt-to-eval links, per-version regression gates, failure triage metadata, and prompt release bundles |
-| `2.5.0` | Ecosystem Adapters | Metadata-only adapter payload helpers for LiteLLM, promptfoo, Langfuse, OpenLIT, LangChain, LangGraph, and Vercel AI SDK |
-| `2.6.0` | Enterprise Admin v2 | OIDC/SAML-lite metadata, scoped admin keys, rollout approvals, audit export, and retention controls |
-| `2.7.0` | Ecosystem Trust Package | Integration conformance vectors, generated compatibility matrix, offline sample production apps, and cross-SDK trust checks |
-| `3.0.0` | Platform Workflow Release | Unified prompt, eval, policy, trust, and runtime-profile release artifacts with CLI and control-plane storage |
-| `3.1.0` | Control Plane UX v2 | Self-hosted admin UI, overview endpoint, opt-in demo seed, workflow release import, and richer filters |
-| `3.2.0` | Tool calling + overhead benchmark | Normalised tool-calling spec, shared vectors and Python reference adapters; reproducible interceptor-chain overhead benchmark; published v3.2 → v5.0 [roadmap](./docs/roadmap.md) |
-| `3.2.1` | Tool calling everywhere + loop guard | Tool calling in the JavaScript and Java SDKs, so all three share one `ToolCall` / `ToolResult` model; loop guard (max steps, cost, wall time, repeated tool calls) in all three SDKs; runaway-agent example `26`; Maven Central publish fix |
-| `3.2.2` | CLI reliability + full example parity | CLI edge-case fixes, runnable examples across all three SDKs, generated Inspector budgets and version-truth checks |
-| `3.3.0` | Semantic eval + agent task evidence | Judge tiers, batching, caching, calibration and audit evidence; Google Discovery Engine; cross-SDK TaskRecords, agent budgets, trajectory assertions and task result judging |
-| `4.0.0` | Accounting + governance evidence | Request-level residency, compliance evidence exports, exact cost reconciliation, strict budget reservations, and progress-aware loop governance |
-
----
+The reply shows mock output after configured matches were restored. The entity
+labels report what this example's configured detectors recognized. They do not
+establish that every sensitive value or format will be detected.
 
 ## Architecture
 
@@ -147,109 +239,31 @@ pipeline in reverse order:
 | `messages` · `model` · `provider` | `usage` · `cost_usd` · `latency_ms` | `pii_entity_types` · `risk_score` |
 | `options` · `lineage` · `metadata` | `cache_hit` · `cache_type` | `previous_hash` · `lineage` · `schema_version` |
 
+## Evidence and limitations
+
+- [v4.0.0 release record](./docs/release-v4.0.md) describes shipped software checks and the external evidence gates that remain open.
+- [Cost evidence example 38](./examples/python/38-cost-governance-evidence/) uses fictional rates and modeled usage. It does not validate provider invoices.
+- [Persisted cost attribution example 42](./examples/python/42-cost-attribution-report/) exercises the unreleased v4.1 candidate report on synthetic events. It reports modeled event-window totals, not provider invoices.
+- [Strict budget examples 39 and 40](./examples/README.md#39-strict-budget-reservations) document caller-supplied bounds and same-host journal limits. They do not establish multi-host budget enforcement.
+- [Benchmarks](./benchmarks/RESULTS.md) identify local runs and their protocol. They do not replace independent reruns or customer studies.
+- Compliance evidence artifacts help reviewers examine named controls. They do not establish legal compliance or certification.
+- Full Inspector capture can retain content locally. Metadata mode omits content. See [Inspector capture modes](./docs/inspector.md#capture-modes).
+- The [supported release-line matrix](./STABILITY.md#supported-release-lines) gives the one dated LTS commitment and identifies support terms that await owner confirmation.
+
+## Version map
+
+> **Status:** v4.0.0 is the current stable package line, published on 2026-12-25.
+
+| Version | Focus | Release detail |
+|---|---|---|
+| `4.0.0` | Accounting and governance evidence | [Changelog](./CHANGELOG.md). Prior release detail lives in the same reference |
+
+Planned work and evidence gates are maintained in the [roadmap](./docs/roadmap.md).
+
 ## Runtime Intelligence
 
-- **AI Request Inspector** — opt-in live traces, per-interceptor waterfall, replay, agent DAGs, RED stats, and production audit-store views.
-- **Runtime Event Export** — metadata-safe JSONL and OpenTelemetry-style span streams for gateways, observability systems, and eval workflows.
-- **Ecosystem Integrations** — compatibility matrix, metadata helpers, adapter payload helpers, conformance-generated trust evidence, and offline recipes for common gateways, observability tools, eval tools, frameworks, and provider SDKs.
-- **Prompt Registry + Evals** — file-backed semver prompt manifests, approval metadata, metadata-safe diffs, prompt lineage, deterministic eval reports, `gavio eval run` CI gates, prompt-to-eval links, triage metadata, and prompt release bundles.
-- **Cost Intelligence** — tenant/feature/user attribution, `/api/cost-report`, retry overhead, cache savings, and scoped budget fallback.
-- **v4.0.0** — released with structured cost evidence, strict per-attempt budget reservations, progress-aware loop governance, and regulatory evidence artifacts. External evidence goals remain open and are listed in the [release plan](./docs/release-v4.0.md).
-- **Cost Governance v2** — budget policy/decision contracts, projected-spend controls, fallback/downgrade/dry-run actions, budget-aware reports, and `gavio cost report`.
-- **Domain-aware Policy Packs** — signed catalog manifests for core, finance, healthcare, legal, HR, support, code security, and regional identifiers, plus custom regex-rule packs with overrides and false-positive suppression.
-- **Tool Runtime** — validate tool inputs/outputs, freshness, conflicts, permissions, approvals, replay records, and MCP provenance before tool results re-enter model context.
-- **Runtime context** — interceptors can now read first-class `tenant`, `feature`, `cost`, `retry`, `tools`, and `policy` fields derived from request metadata.
-- **Self-hosted Control Plane** — runtime projects, environments, hashed keys, policy rollout, budget config, audit/event search, workflow release import, config snapshots, v2.3.0 durable SQLite/Postgres storage, v2.6.0 Enterprise Admin v2 controls, and v3.1.0 UX v2 for local/private deployments.
-- **Production Trust Package** — build and verify metadata-only evidence bundles for release reviews, threat models, benchmarks, and production architecture signoff.
-- **EU Compliance Control Catalogue** — versioned mappings for selected DORA, GDPR, EU AI Act, and NIS2 articles with scoped evidence notes and cross-SDK integrity verification.
-- **Compliance Evidence Export** — verifiable per-framework, per-period evidence indexes embedding the verified catalogue and metadata-only Trust Bundle.
-- **Compliance Gap Report** — per-article evidence statuses and individual gaps from a Platform Runtime Profile, with no aggregate compliance score.
-- **DORA Provider Register** — export B_05.01 provider rows only for providers observed in actual Gavio provider-call events, with per-call route evidence in all three SDKs.
-- **Platform Runtime Profile** — compute metadata-only readiness scores and deterministic gaps across audit, runtime events, policies, costs, tools, and trust evidence.
-- **Platform Workflow Release** — produce reviewable release artifacts with prompt release bundles, eval gates, policy signatures, trust verification, and runtime-profile readiness.
-
----
-
-## Quick start (dev mode — no API key, no network)
-
-<table>
-<tr><th>Python</th><th>JavaScript / TypeScript</th><th>Java</th></tr>
-<tr>
-<td>
-
-```python
-import asyncio
-
-from gavio import Gateway
-from gavio.interceptors.pii import PiiGuard
-
-async def main():
-    gw = (Gateway.builder()
-          .dev_mode(True)
-          .use(PiiGuard())
-          .build())
-
-    r = await gw.complete(messages=[
-      {"role": "user",
-       "content": "mail jan@example.com"}])
-    print(r.content)        # PII restored
-    print(r.audit.pii_entity_types)
-
-asyncio.run(main())
-```
-
-</td>
-<td>
-
-```typescript
-import { Gateway } from 'gavio'
-import { piiGuard } from 'gavio/interceptors/pii'
-
-const gw = new Gateway({ devMode: true })
-  .use(piiGuard())
-
-const r = await gw.complete({ messages: [
-  { role: 'user',
-    content: 'mail jan@example.com' }] })
-console.log(r.content)   // PII restored
-console.log(r.audit.piiEntityTypes)
-```
-
-</td>
-<td>
-
-```java
-import io.gavio.Gateway;
-import io.gavio.GavioRequest;
-import io.gavio.GavioResponse;
-import io.gavio.interceptors.audit.AuditRecord;
-import io.gavio.interceptors.pii.PiiGuard;
-
-Gateway gw = Gateway.builder()
-    .devMode(true)
-    .use(new PiiGuard())
-    .build();
-
-GavioResponse r = gw.complete(GavioRequest.builder()
-    .message("user", "mail jan@example.com")
-    .build()).join();
-
-AuditRecord audit = (AuditRecord) r.audit();
-System.out.println(r.content());
-System.out.println(audit.piiEntityTypes());
-```
-
-</td>
-</tr>
-</table>
-
-All three print the reply with the email **restored**, and an audit record
-showing `EMAIL` was detected and redacted before the (mock) provider ever saw it.
-The Java snippet uses `gavio-core`, `gavio-interceptor-pii`, and
-`gavio-interceptor-audit`; the complete runnable project is
-[examples/java/01-quickstart](./examples/java/01-quickstart/).
-
----
+Current feature details are grouped under [What ships](#what-ships), with
+implementation and evidence boundaries linked from the relevant guides.
 
 ## Install
 
@@ -299,10 +313,11 @@ compared side by side.
 | 35 | Compliance Evidence Export — build and verify a framework-period index from a catalogue and residency Trust Bundle | [py](./examples/python/35-compliance-evidence-export/) | [js](./examples/javascript/35-compliance-evidence-export/) | [java](./examples/java/35-compliance-evidence-export/) | no |
 | 36 | Compliance Gap Report — list per-article evidence gaps from a catalogue and Platform Runtime Profile | [py](./examples/python/36-compliance-gap-report/) | [js](./examples/javascript/36-compliance-gap-report/) | [java](./examples/java/36-compliance-gap-report/) | no |
 | 37 | DORA Provider Register — export observed provider rows for B_05.01 from verified metadata and runtime events | [py](./examples/python/37-dora-provider-register/) | [js](./examples/javascript/37-dora-provider-register/) | [java](./examples/java/37-dora-provider-register/) | no |
-| 38 | Cost Governance Evidence — exact modeled pricing, attempt-level reconciliation, fallback, denial, cache hit, and late-usage correction | [py](./examples/python/38-cost-governance-evidence/) | [js](./examples/javascript/38-cost-governance-evidence/) | [java](./examples/java/38-cost-governance-evidence/) | no |
+| 38 | Cost Governance Evidence — fictional exact pricing, attempt-level reconciliation, fallback, refusal, cache hit, unresolved usage, late correction, and replay idempotency | [py](./examples/python/38-cost-governance-evidence/) | [js](./examples/javascript/38-cost-governance-evidence/) | [java](./examples/java/38-cost-governance-evidence/) | no |
 | 39 | Strict Budget Reservations — in-memory concurrent holds, exact settlement, and explicit bound limits | [py](./examples/python/39-strict-budget-reservations/) | [js](./examples/javascript/39-strict-budget-reservations/) | [java](./examples/java/39-strict-budget-reservations/) | no |
 | 40 | Shared Budget Journal — reopen a reservation and settle it from another SDK on the same host | [py](./examples/python/40-shared-budget-journal/) | [js](./examples/javascript/40-shared-budget-journal/) | [java](./examples/java/40-shared-budget-journal/) | no |
 | 41 | Loop Progress Governance — allow declared progress, stop stalled repeated actions, record a blocked decision, and recover | [py](./examples/python/41-loop-progress-governance/) | [js](./examples/javascript/41-loop-progress-governance/) | [java](./examples/java/41-loop-progress-governance/) | no |
+| 42 | Persisted Cost Attribution — group exact modeled spend by dispatched provider attempt and preserve fallback and missing-coverage evidence | [py](./examples/python/42-cost-attribution-report/) | [js](./examples/javascript/42-cost-attribution-report/) | [java](./examples/java/42-cost-attribution-report/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. All other examples run with

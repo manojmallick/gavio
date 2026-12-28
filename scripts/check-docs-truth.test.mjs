@@ -34,6 +34,7 @@ function baseFiles() {
       'pip install gavio==1.2.3',
       '',
     ].join('\n'),
+    'docs-vp/.vitepress/config.mts': "export default { text: 'v1.2.3' }\n",
     'spec/README.md': '| Schema | Describes |\n|---|---|\n| [`Alpha.schema.json`](./Alpha.schema.json) | A |\n',
     'spec/Alpha.schema.json': '{}\n',
     'docs/page.md': 'See [Alpha](../spec/Alpha.schema.json).\n',
@@ -77,6 +78,14 @@ test('a stale README status line fails', () => {
     f['README.md'] = f['README.md'].replace('v1.2.3 is the current', 'v1.2.2 is the current')
   })
   assertError(errors, 'status line says v1.2.2, package is 1.2.3')
+})
+
+test('a stale docs navigation version fails', () => {
+  const root = fixture((files) => {
+    files['docs-vp/.vitepress/config.mts'] = "export default { text: 'v1.2.2' }\n"
+  })
+  const result = checkDocsTruth(root)
+  assert.ok(result.errors.some((error) => error.includes('navigation says v1.2.2, package is 1.2.3')))
 })
 
 test('a matching release-candidate status passes', () => {

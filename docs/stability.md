@@ -1,8 +1,9 @@
 # Stability
 
-Gavio `1.0.0` is the stable release gate for the Python, JavaScript, and Java
-SDKs. It confirms API compatibility, release hygiene, benchmark evidence,
-security posture, and docs readiness before the first stable tag ships.
+Gavio `1.0.0` established the stable API and release gate for the Python,
+JavaScript, and Java SDKs. The current published release is `4.0.0`. This page
+records the compatibility policy, dated LTS commitment, and support terms that
+are still awaiting confirmation.
 
 ## API stability
 
@@ -25,9 +26,26 @@ Critical security fixes target patch releases within 24 hours where
 feasible, and compatibility fixes prioritize the supported Python, Node.js, and
 Java versions exercised by CI.
 
+## Supported release lines
+
+The only dated support commitment beyond the current release label is the `1.x`
+LTS end date. Terms for other lines await owner confirmation.
+
+| Line | Status | Supported scope | End date | Security contact | Migration or release reference |
+|---|---|---|---|---|---|
+| `1.x` | LTS | Security and compatibility fixes described above | `2028-07-12` | [`security@gavio.io`](mailto:security@gavio.io) or [GitHub Security Advisories](https://github.com/manojmallick/gavio/security/advisories/new) | [Changelog](../CHANGELOG.md), historical notes only |
+| `2.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](../CHANGELOG.md), no dedicated migration guide is published |
+| `3.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](../CHANGELOG.md), no dedicated migration guide is published |
+| `4.x` | Current release line is `v4.0.0` | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](../CHANGELOG.md), no dedicated migration guide is published |
+
+The changelog is a release reference and does not replace version-specific
+upgrade instructions. A published package does not imply a support window.
+
 ## Stable release gate
 
-Maintainers run the stable release gate before publishing:
+Maintainers run the release gate before publishing. The version argument must
+match the candidate being validated. The following command records the check
+used for v4.0.0:
 
 ```bash
 python3 scripts/stable_release_gate.py --version 4.0.0

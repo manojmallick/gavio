@@ -33,13 +33,18 @@ def main(argv: list[str] | None = None) -> int:
     cost = subcommands.add_parser("cost", help="Cost Governance reporting tools.")
     cost_subcommands = cost.add_subparsers(dest="cost_command", required=True)
     report = cost_subcommands.add_parser(
-        "report", help="Generate a Cost Governance v2 report from JSONL records."
+        "report", help="Generate cost reports from audit or runtime-event JSONL."
     )
-    report.add_argument(
+    report_inputs = report.add_mutually_exclusive_group(required=True)
+    report_inputs.add_argument(
         "--audit",
-        required=True,
         metavar="PATH",
-        help="JSONL audit/runtime summary file.",
+        help="AuditRecord JSONL or per-trace summary file.",
+    )
+    report_inputs.add_argument(
+        "--events",
+        metavar="PATH",
+        help="Runtime-event JSONL; requires --group-by and emits Cost Attribution v1.",
     )
     report.add_argument("--group-by", default=None)
     report.add_argument("--since", default=None)
@@ -401,6 +406,9 @@ def _inspect(args: argparse.Namespace) -> int:
 
 
 def _cost_report(args: argparse.Namespace) -> int:
+    if args.events:
+        return _cost_attribution_report(args)
+
     from .inspector.analytics import _count_missing_group_values, _filter_and_validate, _parse_since
     from .inspector.store import load_records, summary_from_record
     from .interceptors.governance import BudgetPolicy, build_cost_governance_report
@@ -441,6 +449,86 @@ def _cost_report(args: argparse.Namespace) -> int:
     indent = 2 if args.pretty else None
     print(json.dumps(report, indent=indent, sort_keys=True))
     return 0
+
+
+def _cost_attribution_report(args: argparse.Namespace) -> int:
+    from .inspector.analytics import _parse_since
+    from .inspector.cost_attribution import build_cost_attribution_report
+
+    if args.group_by is None:
+        print("gavio cost report: --events requires --group-by", file=sys.stderr)
+        return 1
+    if args.budget_policy or args.usage_elapsed_ratio != 1.0:
+        print(
+            "gavio cost report: budget policies are not supported with --events; "
+            "use --audit for Cost Governance v2 budgets.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        events = _load_jsonl(args.events)
+        if args.since is not None:
+            events = _runtime_events_since(events, _parse_since(args.since))
+        report = build_cost_attribution_report(events, args.group_by)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        print(f"gavio cost report: {error}", file=sys.stderr)
+        return 1
+
+    if report["requestsWithoutGroupValue"] or report["attemptsWithoutGroupValue"]:
+        missing = report["requestsWithoutGroupValue"]
+        total = report["requestCount"]
+        missing_attempts = report["attemptsWithoutGroupValue"]
+        total_attempts = report["providerAttempts"]
+        print(
+            f"gavio cost report: warning: {missing} of {total} request records and "
+            f"{missing_attempts} of {total_attempts} dispatched attempts lack a valid "
+            f"'{args.group_by}' value; unassigned costs remain in totals.",
+            file=sys.stderr,
+        )
+    if report["unknownDispatchedAttempts"]:
+        print(
+            f"gavio cost report: warning: {report['unknownDispatchedAttempts']} dispatched "
+            "attempts have unresolved modeled cost and are excluded from known subtotals.",
+            file=sys.stderr,
+        )
+    if report["conflictingAttempts"] or report["conflictingEventIds"]:
+        print(
+            "gavio cost report: warning: conflicting event deliveries were found; affected "
+            "attempt amounts are excluded from known subtotals when identifiable.",
+            file=sys.stderr,
+        )
+    indent = 2 if args.pretty else None
+    print(json.dumps(report, indent=indent, sort_keys=True))
+    return 0
+
+
+def _runtime_events_since(events: list[dict[str, Any]], cutoff: datetime) -> list[dict[str, Any]]:
+    from .inspector.analytics import _parse_timestamp
+
+    started: dict[str, datetime] = {}
+    trace_ids: set[str] = set()
+    for index, event in enumerate(events, 1):
+        trace_id = event.get("traceId")
+        if not isinstance(trace_id, str) or not trace_id.strip():
+            raise ValueError(f"runtime event {index} has no traceId")
+        trace_ids.add(trace_id)
+        if event.get("type") != "trace.start":
+            continue
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        timestamp = data.get("wallTimeUtc")
+        if not isinstance(timestamp, str):
+            continue
+        try:
+            parsed = _parse_timestamp(timestamp)
+        except ValueError:
+            raise ValueError("runtime trace.start has an invalid wallTimeUtc") from None
+        if trace_id in started and started[trace_id] != parsed:
+            raise ValueError("runtime trace has conflicting trace.start wallTimeUtc values")
+        started[trace_id] = parsed
+    if trace_ids - started.keys():
+        raise ValueError("--since requires a wallTimeUtc trace.start event for every trace")
+    included = {trace_id for trace_id, timestamp in started.items() if timestamp >= cutoff}
+    return [event for event in events if event.get("traceId") in included]
 
 
 def _events_convert(args: argparse.Namespace) -> int:

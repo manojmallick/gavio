@@ -38,9 +38,9 @@ def test_late_usage_reconciles_once_and_event_replay_does_not_duplicate() -> Non
     assert len(report["attempts"]) == 5
 
 
-def test_conflicting_final_amount_is_flagged_and_never_silently_summed() -> None:
+def test_different_event_ids_with_conflicting_final_amounts_are_flagged() -> None:
     conflict = {
-        "eventId": "r6-a5-conflict",
+            "eventId": "r6-a5-conflict",
         "traceId": "trace-r6",
         "type": "provider.call.end",
         "seq": 5,
@@ -62,6 +62,119 @@ def test_conflicting_final_amount_is_flagged_and_never_silently_summed() -> None
     assert report["coverage"] == "partial"
     assert report["conflictingAttempts"] == 1
     assert report["knownModeledSubtotalUsd"] == "0.009460000000"
+
+
+def test_same_event_id_with_conflicting_final_amount_is_flagged() -> None:
+    conflict = {
+        "eventId": "r6-a5-late",
+        "traceId": "trace-r6",
+        "type": "provider.call.end",
+        "seq": 5,
+        "data": {
+            "status": "ok",
+            "attempt": 1,
+            "attemptId": "trace-r6:1",
+            "gavioCostAssessment": {
+                "status": "priced",
+                "model": "dev-model",
+                "currency": "USD",
+                "amount": "0.000281000000",
+            },
+        },
+    }
+    report = build_cost_reconciliation_report(
+        _DATA["partialEvents"] + _DATA["lateEvents"] + [conflict], _DATA["taskId"]
+    )
+    assert report["coverage"] == "partial"
+    assert report["conflictingAttempts"] == 1
+    assert report["knownModeledSubtotalUsd"] == "0.009460000000"
+    attempt = next(item for item in report["attempts"] if item["attemptId"] == "trace-r6:1")
+    assert attempt["reason"] == "conflicting-event-id-payload"
+
+
+def test_same_event_id_with_conflicting_provider_start_is_flagged() -> None:
+    events = [
+        {"eventId": "s", "traceId": "t", "type": "trace.start", "data": {"rootRunId": "task"}},
+        {
+            "eventId": "p-start",
+            "traceId": "t",
+            "type": "provider.call.start",
+            "data": {"attempt": 1, "attemptId": "t:1", "provider": "mock", "model": "dev"},
+        },
+        {
+            "eventId": "p-start",
+            "traceId": "t",
+            "type": "provider.call.start",
+            "data": {"attempt": 2, "attemptId": "t:2", "provider": "backup", "model": "dev"},
+        },
+        {
+            "eventId": "p-end",
+            "traceId": "t",
+            "type": "provider.call.end",
+            "data": {
+                "status": "ok",
+                "attempt": 1,
+                "attemptId": "t:1",
+                "gavioCostAssessment": {
+                    "status": "priced",
+                    "model": "dev",
+                    "currency": "USD",
+                    "amount": "0.001000000000",
+                },
+            },
+        },
+    ]
+    report = build_cost_reconciliation_report(events, "task")
+    assert report["conflictingAttempts"] == 1
+    assert report["knownModeledSubtotalByCurrency"] == {}
+    assert report["attempts"][0]["reason"] == "conflicting-event-id-payload"
+
+
+def test_attempt_ids_are_scoped_to_their_trace() -> None:
+    events = []
+    for trace_id, amount in (("trace-a", "0.001000000000"), ("trace-b", "0.002000000000")):
+        events.extend(
+            [
+                {
+                    "eventId": f"{trace_id}:start",
+                    "traceId": trace_id,
+                    "type": "trace.start",
+                    "data": {"rootRunId": "task"},
+                },
+                {
+                    "eventId": f"{trace_id}:call-start",
+                    "traceId": trace_id,
+                    "type": "provider.call.start",
+                    "data": {
+                        "attempt": 1,
+                        "attemptId": "shared-attempt-id",
+                        "provider": "mock",
+                        "model": "dev",
+                    },
+                },
+                {
+                    "eventId": f"{trace_id}:call-end",
+                    "traceId": trace_id,
+                    "type": "provider.call.end",
+                    "data": {
+                        "status": "ok",
+                        "attempt": 1,
+                        "attemptId": "shared-attempt-id",
+                        "gavioCostAssessment": {
+                            "status": "priced",
+                            "model": "dev",
+                            "currency": "USD",
+                            "amount": amount,
+                        },
+                    },
+                },
+            ]
+        )
+
+    report = build_cost_reconciliation_report(events, "task")
+    assert report["providerAttempts"] == 2
+    assert report["knownModeledSubtotalUsd"] == "0.003000000000"
+    assert {attempt["traceId"] for attempt in report["attempts"]} == {"trace-a", "trace-b"}
 
 
 def test_blocked_trace_with_provider_dispatch_is_not_counted_as_pre_dispatch_denial() -> None:

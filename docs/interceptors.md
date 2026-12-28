@@ -54,8 +54,9 @@ PII and secret redaction on MCP arguments and results, and metadata-only audit e
 
 ## PII Guard (`F-SEC-01`)
 
-Scans every request message before the provider call and acts on detected
-entities. In `redact` mode the originals are restored in the response.
+When registered, scans request message text and supported tool-call argument
+values before provider dispatch. In `redact` mode the originals are restored
+in the response by default.
 
 **Built-in tier-1 scanners** (all validated, not just regex):
 
@@ -77,6 +78,22 @@ entities. In `redact` mode the originals are restored in the response.
 
 Overlapping matches are resolved greedily (prefer the longer / higher-confidence
 match). Only entity **types and counts** are logged — never raw values.
+
+Coverage is limited to the configured scanners and the fields they scan.
+Pattern detectors can miss variants or identifiers they do not recognize, and
+can match benign text. This is not a guarantee that all sensitive data is
+removed. `PiiGuard` must be registered explicitly. Its
+`dry_run` option (called `dryRun` in JavaScript and Java) detects matches but
+does not change the request. `tag` keeps the matched value inside the tag, so it
+does not conceal it. In `redact` mode, `restore_on_response=True` (the default)
+returns matched originals to the application. Set `restore_on_response=False`
+in Python, `restoreOnResponse: false` in JavaScript, or
+`.restoreOnResponse(false)` in Java to leave the replacement token in the
+response. While a call is in flight, redaction mode keeps originals in request
+context for restoration. PiiGuard does not persist them by itself, but restored
+responses contain those values again. See
+[Inspector capture modes](./inspector.md#capture-modes) for the separate
+content-capture and export boundary.
 
 ```python
 from gavio.interceptors.pii import PiiGuard, Sensitivity, PiiMode

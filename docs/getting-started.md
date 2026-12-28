@@ -28,52 +28,115 @@ pipeline runs in-process.
 
 **Python**
 ```python
+"""Gavio quickstart — PII redaction in dev mode.
+
+Runs with zero setup: no API key, no network. Dev mode wires a mock provider
+and a stdout audit sink automatically, so you can watch the whole pipeline.
+
+    pip install gavio
+    python quickstart.py
+"""
+
 import asyncio
+
 from gavio import Gateway
 from gavio.interceptors.pii import PiiGuard
 
-gw = Gateway.builder().dev_mode(True).use(PiiGuard()).build()
 
-async def main():
-    r = await gw.complete(
-        messages=[{"role": "user", "content": "Email jan@example.com re NL91ABNA0417164300"}],
-        agent_id="demo",
+async def main() -> None:
+    # Dev mode = MockProvider + stdout audit, all in-process.
+    gw = Gateway.builder().dev_mode(True).use(PiiGuard()).build()
+
+    resp = await gw.complete(
+        messages=[
+            {
+                "role": "user",
+                "content": "Email jan@example.com about IBAN NL91ABNA0417164300",
+            }
+        ],
+        agent_id="quickstart",
     )
-    print(r.content)                    # PII restored in the reply
-    print("pii:", r.audit.pii_entity_types, "cost:", r.cost_usd)
 
-asyncio.run(main())
+    # The email + IBAN were redacted before the (mock) provider saw them,
+    # then restored in the reply.
+    print("\nReply    :", resp.content)
+    print("PII found:", resp.audit.pii_entity_types)
+    print("Fired    :", resp.interceptors_fired)
+    print(f"Cost     : ${resp.cost_usd:.6f}   (mock = free)")
+    print("Trace    :", resp.trace_id)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 ```
 
 **JavaScript / TypeScript**
-```typescript
+```javascript
+// Gavio quickstart — PII redaction in dev mode. Plain JavaScript (ESM).
+//
+// No API key, no network: dev mode wires a mock provider + stdout audit.
+//
+//   npm install
+//   node quickstart.mjs
+
 import { Gateway } from 'gavio'
 import { piiGuard } from 'gavio/interceptors/pii'
 
 const gw = new Gateway({ devMode: true }).use(piiGuard())
 
 const r = await gw.complete({
-  messages: [{ role: 'user', content: 'Email jan@example.com re NL91ABNA0417164300' }],
-  agentId: 'demo',
+  messages: [
+    { role: 'user', content: 'Email jan@example.com about IBAN NL91ABNA0417164300' },
+  ],
+  agentId: 'quickstart',
 })
-console.log(r.content)                  // PII restored in the reply
-console.log('pii:', r.audit.piiEntityTypes, 'cost:', r.costUsd)
+
+// The email + IBAN were redacted before the mock provider, then restored.
+console.log('\nReply    :', r.content)
+console.log('PII found:', r.audit.piiEntityTypes)
+console.log('Fired    :', r.interceptorsFired)
+console.log('Cost     : $' + r.costUsd.toFixed(6) + '   (mock = free)')
+console.log('Trace    :', r.traceId)
 ```
 
 **Java**
 ```java
 import io.gavio.Gateway;
 import io.gavio.GavioRequest;
+import io.gavio.GavioResponse;
+import io.gavio.interceptors.audit.AuditRecord;
 import io.gavio.interceptors.pii.PiiGuard;
 
-Gateway gw = Gateway.builder().devMode(true).use(new PiiGuard()).build();
+/**
+ * Gavio quickstart — PII redaction in dev mode.
+ *
+ * <p>Runs with zero setup: no API key, no network. Dev mode wires a mock
+ * provider and a stdout audit sink automatically.
+ *
+ * <pre>{@code mvn -q compile exec:java}</pre>
+ */
+public class Quickstart {
 
-var r = gw.complete(GavioRequest.builder()
-        .message("user", "Email jan@example.com re NL91ABNA0417164300")
-        .agentId("demo")
-        .build()).join();
-System.out.println(r.content());        // PII restored
-System.out.println(r.audit().piiEntityTypes());
+    public static void main(String[] args) {
+        Gateway gw = Gateway.builder().devMode(true).use(new PiiGuard()).build();
+
+        GavioResponse r = gw.complete(GavioRequest.builder()
+                .message("user", "Email jan@example.com about IBAN NL91ABNA0417164300")
+                .agentId("quickstart")
+                .build()).join();
+
+        // GavioResponse.audit() is typed Object (core avoids an audit-module
+        // dependency); cast it to read the structured record.
+        AuditRecord audit = (AuditRecord) r.audit();
+
+        System.out.println();
+        System.out.println("Reply    : " + r.content());              // PII restored
+        System.out.println("PII found: " + audit.piiEntityTypes());
+        System.out.println("Fired    : " + r.interceptorsFired());
+        System.out.printf("Cost     : $%.6f   (mock = free)%n", r.costUsd());
+        System.out.println("Trace    : " + r.traceId());
+    }
+}
 ```
 
 All three detect `EMAIL` + `IBAN`, redact them **before** the provider call, and

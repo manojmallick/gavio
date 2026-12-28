@@ -63,6 +63,79 @@ class CostReconciliationReportTest {
     }
 
     @Test
+    void reusedEventIdWithConflictingFinalAmountIsFlagged() throws IOException {
+        Map<String, Object> vector = readVector();
+        List<Map<String, Object>> events = new ArrayList<>(maps(vector.get("partialEvents")));
+        events.addAll(maps(vector.get("lateEvents")));
+        Map<String, Object> conflict = new LinkedHashMap<>();
+        conflict.put("eventId", "r6-a5-late");
+        conflict.put("traceId", "trace-r6");
+        conflict.put("type", "provider.call.end");
+        conflict.put("seq", 5);
+        conflict.put("data", Map.of(
+                "status", "ok",
+                "attempt", 1,
+                "attemptId", "trace-r6:1",
+                "gavioCostAssessment", Map.of(
+                        "status", "priced",
+                        "model", "dev-model",
+                        "currency", "USD",
+                        "amount", "0.000281000000")));
+        events.add(conflict);
+        Map<String, Object> result = CostReconciliationReport.build(events, String.valueOf(vector.get("taskId")));
+        assertEquals("partial", result.get("coverage"));
+        assertEquals(1, result.get("conflictingAttempts"));
+        assertEquals("0.009460000000", result.get("knownModeledSubtotalUsd"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> attempts = (List<Map<String, Object>>) result.get("attempts");
+        Map<String, Object> disputed = attempts.stream()
+                .filter(item -> "trace-r6:1".equals(item.get("attemptId"))).findFirst().orElseThrow();
+        assertEquals("conflicting-event-id-payload", disputed.get("reason"));
+    }
+
+    @Test
+    void reusedEventIdWithConflictingProviderStartIsFlagged() {
+        List<Map<String, Object>> events = List.of(
+                event("s", "t", "trace.start", 0, Map.of("rootRunId", "task")),
+                event("p-start", "t", "provider.call.start", 1,
+                        Map.of("attempt", 1, "attemptId", "t:1", "provider", "mock", "model", "dev")),
+                event("p-start", "t", "provider.call.start", 2,
+                        Map.of("attempt", 2, "attemptId", "t:2", "provider", "backup", "model", "dev")),
+                event("p-end", "t", "provider.call.end", 3,
+                        Map.of("status", "ok", "attempt", 1, "attemptId", "t:1",
+                                "gavioCostAssessment", Map.of("status", "priced", "model", "dev",
+                                        "currency", "USD", "amount", "0.001000000000"))));
+        Map<String, Object> report = CostReconciliationReport.build(events, "task");
+        assertEquals(1, report.get("conflictingAttempts"));
+        assertEquals(Map.of(), report.get("knownModeledSubtotalByCurrency"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> attempts = (List<Map<String, Object>>) report.get("attempts");
+        assertEquals("conflicting-event-id-payload", attempts.get(0).get("reason"));
+    }
+
+    @Test
+    void attemptIdsAreScopedToTheirTrace() {
+        List<Map<String, Object>> events = new ArrayList<>();
+        for (String traceId : List.of("trace-a", "trace-b")) {
+            String amount = "trace-a".equals(traceId) ? "0.001000000000" : "0.002000000000";
+            events.add(event(traceId + ":start", traceId, "trace.start", 0, Map.of("rootRunId", "task")));
+            events.add(event(traceId + ":call-start", traceId, "provider.call.start", 1,
+                    Map.of("attempt", 1, "attemptId", "shared-attempt-id", "provider", "mock", "model", "dev")));
+            events.add(event(traceId + ":call-end", traceId, "provider.call.end", 2,
+                    Map.of("status", "ok", "attempt", 1, "attemptId", "shared-attempt-id",
+                            "gavioCostAssessment", Map.of("status", "priced", "model", "dev",
+                                    "currency", "USD", "amount", amount))));
+        }
+        Map<String, Object> report = CostReconciliationReport.build(events, "task");
+        assertEquals(2, report.get("providerAttempts"));
+        assertEquals("0.003000000000", report.get("knownModeledSubtotalUsd"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> attempts = (List<Map<String, Object>>) report.get("attempts");
+        assertEquals(List.of("trace-a", "trace-b"),
+                attempts.stream().map(item -> item.get("traceId")).toList());
+    }
+
+    @Test
     void blockedTraceWithProviderDispatchIsNotCountedAsPreDispatchDenial() {
         List<Map<String, Object>> events = List.of(
                 event("s", "t", "trace.start", 0, Map.of("rootRunId", "task")),

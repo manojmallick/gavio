@@ -90,6 +90,13 @@ implementations use mock providers and make no provider HTTP request.
 | `redacted` | Staging | Post-redaction content only; diffs omit the original text |
 | `metadata` | Production | **No content ever** — the content-bearing fields are structurally absent from every event |
 
+The live Inspector is opt-in and keeps captured traces in its in-process
+buffer. Full mode includes message and response content, so restrict access to
+the Inspector and use it only where that capture is appropriate. Exported trace
+files are outside the live buffer. Their destination and retention policy are
+controlled by the application. Metadata audit records remain a separate
+surface and do not contain raw prompt or response text.
+
 Safety rails:
 
 - `full` outside dev mode refuses to start unless you set
@@ -223,20 +230,43 @@ metadata mode.
 by `provider`, `model`, `agent_id`, `session_id`, `feature`, `tenant`, `user`,
 `endpoint`, `environment`, `workflow`, `tool`, or `middleware_chain`.
 
+The default `AuditRecord` still does not store `costDimensions`, and
+`gavio cost report --audit` keeps its existing input and output contract. The
+optional Python CLI form `gavio cost report --events runtime-events.jsonl
+--group-by tenant` reads the existing runtime-event JSONL format and emits the
+versioned [`CostAttributionReport`](../../spec/CostAttributionReport.schema.json).
+The Python, JavaScript and Java Inspector packages expose the same report
+builder. It keeps missing values as `null`, groups provider/model cost by the
+dispatched attempt, and reports replay, conflict, unknown usage, retry,
+refusal and cache evidence separately. Amounts cover only the supplied event
+window and are modeled usage, not an invoice. `--events` does not enable
+export; protect the file because cost dimensions can be pseudonymous
+identifiers. The JSONL exporter is metadata-only by default; configuring it to
+retain content-bearing fields can write prompt or response content. Issue
+[#119](https://github.com/manojmallick/gavio/issues/119) stays open pending
+owner review and release.
+
 ## Attempt-level cost reconciliation (v4 work in progress)
 
 `GET /api/cost-reconciliation?taskId=<root-run-id>` groups provider start and
-end events by stable attempt ID, deduplicates replayed event IDs, keeps missing
-usage visible, and applies later pricing assessments to the same attempt. Each
-amount is an exact decimal string grouped by currency. `coverage` describes
-only the supplied Inspector event window. A `complete` result means every
-dispatched attempt in that window has a priced or explicitly free assessment.
+end events by stable attempt ID, deduplicates identical replayed event IDs,
+marks a reused ID with a changed provider-start or provider-end payload as a
+conflict, keeps missing usage visible, and applies later pricing assessments to
+the same attempt. Each amount is an exact decimal string grouped by currency.
+`coverage` describes only the supplied Inspector event window. A `complete`
+result means every dispatched attempt in that window has a priced or explicitly
+free assessment.
 It does not prove that the window contains the task's full lifetime or that a
 provider invoice agrees. Task correctness remains ungraded.
 
 [Example 38](https://github.com/manojmallick/gavio/tree/main/examples/python/38-cost-governance-evidence)
 uses synthetic rates and events across all three SDKs. It includes a late usage
 correction and makes no provider request.
+
+[Example 42](https://github.com/manojmallick/gavio/tree/main/examples/python/42-cost-attribution-report)
+uses a synthetic persisted runtime-event fixture to show provider-attempt
+grouping and exact fallback totals. The v4.1 candidate is unreleased and does
+not validate provider invoices.
 
 ## Production mode: the read-only dashboard <Badge type="tip" text="v0.7.0" />
 

@@ -1,0 +1,160 @@
+{
+  "groupBy": "provider",
+  "events": [
+    {
+      "schemaVersion": "1.0",
+      "eventId": "trace-fallback:start",
+      "traceId": "trace-fallback",
+      "type": "trace.start",
+      "tNs": 1,
+      "seq": 0,
+      "data": {
+        "rootRunId": "trace-fallback",
+        "provider": "primary",
+        "model": "large",
+        "agentId": "demo-agent",
+        "sessionId": "demo-session",
+        "wallTimeUtc": "2026-12-27T00:00:00+00:00",
+        "mode": "metadata",
+        "costDimensions": { "tenant": "alpha" }
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "eventId": "trace-fallback:attempt:1:start",
+      "traceId": "trace-fallback",
+      "type": "provider.call.start",
+      "tNs": 2,
+      "seq": 1,
+      "data": {
+        "provider": "primary",
+        "model": "large",
+        "attempt": 1,
+        "attemptId": "trace-fallback:1"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "eventId": "trace-fallback:attempt:1:end",
+      "traceId": "trace-fallback",
+      "type": "provider.call.end",
+      "tNs": 3,
+      "seq": 2,
+      "data": {
+        "durationUs": 100,
+        "status": "ok",
+        "attempt": 1,
+        "attemptId": "trace-fallback:1",
+        "gavioCostAssessment": {
+          "status": "priced",
+          "model": "large",
+          "currency": "USD",
+          "amount": "0.001000000000",
+          "amountUsd": "0.001000000000"
+        }
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "eventId": "trace-fallback:attempt:2:start",
+      "traceId": "trace-fallback",
+      "type": "provider.call.start",
+      "tNs": 4,
+      "seq": 3,
+      "data": {
+        "provider": "backup",
+        "model": "small",
+        "attempt": 2,
+        "attemptId": "trace-fallback:2"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "eventId": "trace-fallback:attempt:2:end",
+      "traceId": "trace-fallback",
+      "type": "provider.call.end",
+      "tNs": 5,
+      "seq": 4,
+      "data": {
+        "durationUs": 100,
+        "status": "ok",
+        "attempt": 2,
+        "attemptId": "trace-fallback:2",
+        "gavioCostAssessment": {
+          "status": "priced",
+          "model": "small",
+          "currency": "USD",
+          "amount": "0.002000000000",
+          "amountUsd": "0.002000000000"
+        }
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "eventId": "trace-fallback:end",
+      "traceId": "trace-fallback",
+      "type": "trace.end",
+      "tNs": 6,
+      "seq": 5,
+      "data": {
+        "status": "ok",
+        "latencyMs": 5,
+        "interceptorsFired": ["audit"],
+        "cacheHit": false
+      }
+    }
+  ],
+  "expected": {
+    "coverage": "complete",
+    "requestCount": 1,
+    "requestsWithGroupValue": 1,
+    "requestsWithoutGroupValue": 0,
+    "attemptsWithGroupValue": 2,
+    "attemptsWithoutGroupValue": 0,
+    "providerAttempts": 2,
+    "retries": 1,
+    "knownModeledSubtotalByCurrency": { "USD": "0.003000000000" },
+    "attributedKnownSubtotalByCurrency": { "USD": "0.003000000000" },
+    "unassignedKnownSubtotalByCurrency": {},
+    "groups": [
+      {
+        "value": "backup",
+        "requests": 1,
+        "providerAttempts": 1,
+        "retries": 1,
+        "knownModeledSubtotalByCurrency": { "USD": "0.002000000000" }
+      },
+      {
+        "value": "primary",
+        "requests": 1,
+        "providerAttempts": 1,
+        "retries": 0,
+        "knownModeledSubtotalByCurrency": { "USD": "0.001000000000" }
+      }
+    ],
+    "attempts": [
+      {
+        "attemptId": "trace-fallback:1",
+        "traceId": "trace-fallback",
+        "groupValue": "primary",
+        "provider": "primary",
+        "model": "large",
+        "status": "priced",
+        "amount": "0.001000000000",
+        "currency": "USD",
+        "reason": null
+      },
+      {
+        "attemptId": "trace-fallback:2",
+        "traceId": "trace-fallback",
+        "groupValue": "backup",
+        "provider": "backup",
+        "model": "small",
+        "status": "priced",
+        "amount": "0.002000000000",
+        "currency": "USD",
+        "reason": null
+      }
+    ]
+  }
+}
