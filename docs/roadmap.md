@@ -1,6 +1,6 @@
 # Gavio roadmap: v3.2 → v5.0
 
-Status — updated 2026-12-28 · v4.0.0 released · v4.0.1 release gate held · v4.1 B1 merged; B2 cases pass in all three SDKs across six current paths · external evidence goals remain open
+Status — updated 2026-12-28 · v4.0.0 released · v4.0.1 release gate held · v4.1 B1 and B2 merged; six-path B2 baseline passed review · Bedrock F-ADP-04 offline implementation is in progress · external evidence goals remain open
 
 This roadmap tracks Gavio from the released v3.3.0 line through the planned v5.0
 platform. The release dates below are historical targets. Current release and
@@ -20,7 +20,7 @@ extension path.
 | `3.4` | Agents | Implementation merged, case study gate open, work carried into the direct v4.0 target | Task-level cost and success across multi-agent runs |
 | `4.0` | EU Compliance Edition | Released as `4.0.0` to PyPI, npm, and Maven Central on 2026-12-25; supported-runtime CI passed and external evidence goals remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
 | `4.0.1` | Cost attribution diagnostics | PR #181 and Checkpoint A in PR #182 are merged; release remains on hold pending support-policy dates and the AuditRecord compatibility decision | Report incomplete audit group dimensions without changing persisted audit records |
-| `4.1` | Provider coverage and routing | B1 implementation is merged; B2 offline cases cover six current paths with 84 test instances passing in Python, JavaScript, and Java. The full JavaScript suite, typecheck, build, and package smoke pass. [Issue #183](https://github.com/manojmallick/gavio/issues/183) remains open for review. [Issue #119](https://github.com/manojmallick/gavio/issues/119) remains open for its separate schema/persistence question | Provider path count and capability exit gate pending B2 review; policy routing and failover |
+| `4.1` | Provider coverage and routing | B1 and B2 are merged. PR #184 reconciled the six-path baseline and its offline cases. Bedrock F-ADP-04 is being implemented under [issue #185](https://github.com/manojmallick/gavio/issues/185), with local test coverage across all three SDKs in the candidate branch. Issue #119 remains open for its separate schema/persistence question | Provider breadth and capability gates remain open for Mistral, vLLM/TGI, routing/failover, and external evidence |
 | `4.2` | Ecosystem and shared governance | Planned after `4.1` | Supported framework integrations, shared budget storage, and resilient MCP |
 | `4.3` | Assurance and hardening | Planned after `4.2` | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
 | `5.0` | Platform and community | Planned | Plugin SDK, outside maintainers, API freeze |
@@ -171,13 +171,15 @@ criteria and version boundaries.
 
 Adds maintained adapters for major cloud and self-hosted inference paths, then
 routes requests with explicit policy and evidence. The original eight-path
-target used a five-current-path baseline. The B2 source inventory finds six
+target used a five-current-path baseline. The merged B2 inventory found six
 maintained inference adapters across all three SDKs, plus Discovery Engine as a
 separate search/grounding integration. OpenRouter was omitted from the original
-count even though it has a dedicated adapter. If Bedrock, Mistral, and the
-combined vLLM/TGI compatibility path all ship, the draft inference-path count
-is nine. The count and corresponding release gate remain for owner review in
-[the provider capability matrix](./provider-matrix.md) and [issue #183](https://github.com/manojmallick/gavio/issues/183).
+count. PR #184 accepted the six-path B2 baseline. The Bedrock candidate in
+[issue #185](https://github.com/manojmallick/gavio/issues/185) adds a seventh
+inference path in this worktree. If Bedrock, Mistral, and the combined vLLM/TGI
+compatibility path all ship, the v4.1 target is nine inference paths. The full
+provider and routing release gates remain open. See the [provider capability
+matrix](./provider-matrix.md).
 
 The B1 cost attribution foundation has a passing local eight-fixture 3×3
 producer/consumer matrix and merged in PR #182. Issue #119 remains open for the
@@ -187,7 +189,7 @@ limits.
 
 | ID | Feature | Done when |
 |---|---|---|
-| `F-ADP-04` | AWS Bedrock adapter with declared regions | Shared vectors pass in all three SDKs and EU residency routing is verified |
+| `F-ADP-04` | AWS Bedrock Converse adapter with request-aware region policy | Shared local vectors pass in all three SDKs; direct EU Region and geographic profile policies pass; global and unclassified profiles fail closed. No live AWS or billing evidence is implied |
 | `F-ADP-06` | Mistral La Plateforme adapter | Shared vectors cover chat, streaming, tool calls, errors, pricing metadata, and declared regions |
 | `F-ADP-07` | vLLM/TGI and OpenAI-compatible self-hosted adapter | Health checks, tool calls, streaming, and region declarations pass shared vectors; engine versions and support status are reported separately |
 | `F-ROUTE-01` | Policy-based routing by model capability, region, budget, and configured weights | All SDKs make the same routing decision for shared vectors and record the selected provider and reason |
@@ -198,7 +200,8 @@ lists capabilities and declared regions for every accepted path. Shared
 vectors pass in Python, JavaScript, and Java. Routing failure tests and
 reproducible benchmarks are published. No provider is scored as covered when
 its capability row is untested. The draft matrix currently records six
-inference paths plus three planned adapters; this is not a passed release gate.
+merged inference paths, the Bedrock candidate, and two remaining planned paths.
+The nine-path target and full release gate have not passed.
 
 The five feature IDs above remain the v4.1 implementation scope. Cost-event
 persistence has no assigned v4.1 feature ID. Shared PostgreSQL reservations

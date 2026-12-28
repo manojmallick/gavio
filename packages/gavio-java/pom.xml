@@ -51,6 +51,7 @@
     <module>gavio-provider-gemini</module>
     <module>gavio-provider-azure</module>
     <module>gavio-provider-openrouter</module>
+    <module>gavio-provider-bedrock</module>
     <module>gavio-provider-ollama</module>
     <module>gavio-provider-discovery-engine</module>
     <module>gavio-testing</module>
@@ -132,6 +133,11 @@
       <dependency>
         <groupId>io.github.manojmallick</groupId>
         <artifactId>gavio-provider-openrouter</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.manojmallick</groupId>
+        <artifactId>gavio-provider-bedrock</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

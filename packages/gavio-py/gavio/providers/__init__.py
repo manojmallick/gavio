@@ -10,6 +10,7 @@ from ..types import Provider
 from .anthropic import AnthropicAdapter
 from .azure_openai import AzureOpenAIAdapter
 from .base import ProviderAdapter
+from .bedrock import BedrockAdapter
 from .discovery_engine import DiscoveryEngineAdapter
 from .gemini import GeminiAdapter
 from .mock import MockProvider
@@ -26,6 +27,7 @@ __all__ = [
     "AnthropicAdapter",
     "GeminiAdapter",
     "AzureOpenAIAdapter",
+    "BedrockAdapter",
     "DiscoveryEngineAdapter",
     "OllamaAdapter",
     "OpenRouterAdapter",
@@ -43,6 +45,7 @@ _REGISTRY: dict[Provider, AdapterFactory] = {
     Provider.ANTHROPIC: AnthropicAdapter,
     Provider.GEMINI: GeminiAdapter,
     Provider.AZURE_OPENAI: AzureOpenAIAdapter,
+    Provider.BEDROCK: BedrockAdapter,
     Provider.DISCOVERY_ENGINE: DiscoveryEngineAdapter,
     Provider.OPENROUTER: OpenRouterAdapter,
     Provider.OLLAMA: OllamaAdapter,
@@ -60,7 +63,6 @@ def build_adapter(
     if factory is None:
         available = ", ".join(p.value for p in _REGISTRY)
         raise ConfigurationError(
-            f"Provider {provider.value!r} is not available in v0.1.0 "
-            f"(available: {available})"
+            f"Provider {provider.value!r} is not available in this SDK (available: {available})"
         )
     return factory(pricing=pricing)

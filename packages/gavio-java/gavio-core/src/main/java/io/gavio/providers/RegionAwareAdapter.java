@@ -74,4 +74,9 @@ public final class RegionAwareAdapter implements ProviderAdapter {
     public List<EndpointRegion> endpointRegions() {
         return endpointRegions;
     }
+
+    @Override
+    public Optional<List<EndpointRegion>> requestEndpointRegions(GavioRequest request) {
+        return delegate.requestEndpointRegions(request);
+    }
 }

@@ -50,6 +50,10 @@ class ProviderAdapter(ABC):
         """Explicit endpoint region declarations, empty when the location is unknown."""
         return ()
 
+    def endpoint_regions_for(self, request: GavioRequest) -> tuple[EndpointRegion, ...]:
+        """Resolve endpoint locations for a request whose route may be model-specific."""
+        return self.endpoint_regions
+
     def build_stream_response(
         self, request: GavioRequest, content: str, started_at: float
     ) -> GavioResponse:

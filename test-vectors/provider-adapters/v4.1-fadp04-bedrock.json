@@ -1,0 +1,127 @@
+{
+  "featureId": "v4.1-F-ADP-04",
+  "provider": "bedrock",
+  "status": "offline-conformance",
+  "providerCallPolicy": "local-scripted-transport-only",
+  "authentication": "AWS_BEARER_TOKEN_BEDROCK or explicit bearer token; IAM credential chain and SigV4 are out of scope",
+  "streaming": "unsupported and rejected before dispatch",
+  "request": {
+    "model": "anthropic.claude-3-5-haiku-20241022-v1:0",
+    "region": "eu-west-1",
+    "messages": [
+      { "role": "system", "content": "Use concise answers." },
+      { "role": "user", "content": "Hello" }
+    ],
+    "temperature": 0.2,
+    "maxTokens": 128
+  },
+  "expectedRequest": {
+    "messages": [{ "role": "user", "content": [{ "text": "Hello" }] }],
+    "system": [{ "text": "Use concise answers." }],
+    "inferenceConfig": { "temperature": 0.2, "maxTokens": 128 }
+  },
+  "successResponse": {
+    "output": { "message": { "role": "assistant", "content": [{ "text": "Hello there." }] } },
+    "stopReason": "end_turn",
+    "usage": { "inputTokens": 11, "outputTokens": 4 }
+  },
+  "expectedResponse": {
+    "content": "Hello there.",
+    "finishReason": "stop",
+    "promptTokens": 11,
+    "completionTokens": 4,
+    "usageBasis": "provider-reported"
+  },
+  "finishReasonCases": [
+    { "native": "end_turn", "expected": "stop" },
+    { "native": "stop_sequence", "expected": "stop" },
+    { "native": "tool_use", "expected": "tool_calls" },
+    { "native": "max_tokens", "expected": "length" },
+    { "native": "guardrail_intervened", "expected": "content_filter" },
+    { "native": "content_filtered", "expected": "content_filter" }
+  ],
+  "toolRequest": {
+    "model": "anthropic.claude-3-5-haiku-20241022-v1:0",
+    "messages": [
+      { "role": "user", "content": "Find the weather." },
+      {
+        "role": "assistant",
+        "content": "",
+        "toolCalls": [{ "id": "call-weather", "name": "get_weather", "arguments": { "city": "Paris" } }]
+      },
+      { "role": "tool", "toolCallId": "call-weather", "content": "18 C", "name": "get_weather" }
+    ],
+    "tools": [{
+      "name": "get_weather",
+      "description": "Get current weather",
+      "inputSchema": { "type": "object", "properties": { "city": { "type": "string" } }, "required": ["city"] }
+    }],
+    "toolChoice": "auto"
+  },
+  "expectedToolRequest": {
+    "inferenceConfig": { "temperature": 0.7, "maxTokens": 1024 },
+    "messages": [
+      { "role": "user", "content": [{ "text": "Find the weather." }] },
+      { "role": "assistant", "content": [{ "toolUse": { "toolUseId": "call-weather", "name": "get_weather", "input": { "city": "Paris" } } }] },
+      { "role": "user", "content": [{ "toolResult": { "toolUseId": "call-weather", "content": [{ "text": "18 C" }] } }] }
+    ],
+    "toolConfig": {
+      "tools": [{ "toolSpec": {
+        "name": "get_weather",
+        "description": "Get current weather",
+        "inputSchema": { "json": { "type": "object", "properties": { "city": { "type": "string" } }, "required": ["city"] } }
+      } }],
+      "toolChoice": { "auto": {} }
+    }
+  },
+  "toolResponse": {
+    "output": { "message": { "role": "assistant", "content": [
+      { "text": "It is mild." },
+      { "toolUse": { "toolUseId": "call-next", "name": "get_weather", "input": { "city": "Paris" } } }
+    ] } },
+    "stopReason": "tool_use",
+    "usage": { "inputTokens": 20, "outputTokens": 8 }
+  },
+  "expectedToolResponse": {
+    "content": "It is mild.",
+    "toolCalls": [{ "id": "call-next", "name": "get_weather", "arguments": { "city": "Paris" } }],
+    "finishReason": "tool_calls"
+  },
+  "missingUsageResponse": {
+    "output": { "message": { "role": "assistant", "content": [{ "text": "No usage." }] } },
+    "stopReason": "end_turn"
+  },
+  "regionCases": [
+    {
+      "model": "anthropic.claude-3-5-haiku-20241022-v1:0",
+      "region": "eu-west-1",
+      "endpointRegions": [{ "id": "eu-west-1", "jurisdiction": "eu" }],
+      "euAllowed": true,
+      "exactEuWest1Allowed": true
+    },
+    {
+      "model": "eu.anthropic.claude-3-5-haiku-20241022-v1:0",
+      "region": "us-east-1",
+      "endpointRegions": [{ "id": "bedrock-profile:eu", "jurisdiction": "eu" }],
+      "euAllowed": true,
+      "exactEuWest1Allowed": false
+    },
+    {
+      "model": "global.anthropic.claude-3-5-haiku-20241022-v1:0",
+      "region": "eu-west-1",
+      "endpointRegions": [],
+      "euAllowed": false,
+      "exactEuWest1Allowed": false
+    },
+    {
+      "model": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/custom-profile",
+      "region": "us-east-1",
+      "endpointRegions": [],
+      "euAllowed": false,
+      "exactEuWest1Allowed": false
+    }
+  ],
+  "httpStatuses": [401, 403, 429, 500],
+  "unsupportedBeforeDispatch": ["streaming", "images", "non-text-content", "prompt-management-arn"],
+  "requiredConfig": ["bearer token", "AWS region", "explicit model or inference profile ID"]
+}

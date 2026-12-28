@@ -35,6 +35,12 @@ class RegionAwareAdapter(ProviderAdapter):
     def endpoint_regions(self) -> tuple[EndpointRegion, ...]:
         return self._endpoint_regions
 
+    def endpoint_regions_for(self, request: GavioRequest) -> tuple[EndpointRegion, ...]:
+        # A provider with request-dependent routing must retain its own policy.
+        if type(self._adapter).endpoint_regions_for is not ProviderAdapter.endpoint_regions_for:
+            return self._adapter.endpoint_regions_for(request)
+        return self._endpoint_regions
+
     @property
     def reported_model_version(self) -> str | None:
         return self._adapter.reported_model_version

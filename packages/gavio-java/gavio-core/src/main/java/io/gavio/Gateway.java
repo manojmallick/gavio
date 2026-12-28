@@ -318,7 +318,8 @@ public final class Gateway {
         }
         Executor instrumented = providerExecutor;
         Executor executor = request -> {
-            ResidencyPolicy.enforce(request, adapter.endpointRegions(), ctx);
+            ResidencyPolicy.enforce(
+                    request, adapter.requestEndpointRegions(request).orElseGet(adapter::endpointRegions), ctx);
             if (request.cancellationToken() != null && request.cancellationToken().isCancelled()) {
                 Object priorDispatches = ctx.state().get("gavio:provider-dispatch-count");
                 boolean dispatched = priorDispatches instanceof Number number && number.intValue() > 0;

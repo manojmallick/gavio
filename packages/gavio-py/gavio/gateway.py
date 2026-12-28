@@ -197,7 +197,7 @@ class Gateway:
         )
 
         async def buffering_executor(req: GavioRequest) -> GavioResponse:
-            enforce_residency(req.residency, self._adapter.endpoint_regions, ctx)
+            enforce_residency(req.residency, self._adapter.endpoint_regions_for(req), ctx)
             ctx.state["gavio:provider-dispatch-count"] = (
                 int(ctx.state.get("gavio:provider-dispatch-count", 0)) + 1
             )
@@ -283,7 +283,7 @@ class Gateway:
         )
 
         async def base(request: GavioRequest) -> GavioResponse:
-            enforce_residency(request.residency, self._adapter.endpoint_regions, ctx)
+            enforce_residency(request.residency, self._adapter.endpoint_regions_for(request), ctx)
             if request.cancellation_token is not None and request.cancellation_token.cancelled:
                 dispatched = int(ctx.state.get("gavio:provider-dispatch-count", 0)) > 0
                 raise ProviderCancelledError(dispatched)
@@ -499,6 +499,8 @@ class GatewayBuilder:
 
 
 def _default_model(adapter: ProviderAdapter) -> str:
+    if adapter.provider_name == "bedrock":
+        raise ConfigurationError("Bedrock requires an explicit model or inference profile ID")
     return {
         "openai": "gpt-4o",
         "anthropic": "claude-sonnet-4-6",

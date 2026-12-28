@@ -14,6 +14,8 @@ export interface ProviderAdapter {
   readonly providerName: string
   /** Regions this adapter's endpoint may process in; absent means unknown. */
   readonly endpointRegions?: readonly EndpointRegion[]
+  /** Request-specific routing regions for adapters with model-dependent routing. */
+  endpointRegionsFor?(request: GavioRequest): readonly EndpointRegion[]
   complete(request: GavioRequest): Promise<GavioResponse>
   stream?(request: GavioRequest): AsyncIterable<string>
   /** Build a response from a fully buffered stream (F-REL-06). */

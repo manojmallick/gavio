@@ -20,6 +20,7 @@ export async function postJson(
   headers: Record<string, string>,
   timeoutSeconds = 30.0,
   signal?: AbortSignal | null,
+  includeErrorBody = true,
 ): Promise<Record<string, unknown>> {
   if (signal?.aborted) throw new ProviderCancelledError(false)
   const controller = new AbortController()
@@ -41,7 +42,9 @@ export async function postJson(
     })
     if (!resp.ok) {
       const providerRequestId = responseRequestId(resp.headers)
-      const body = (await resp.text().catch(() => '')).slice(0, 200)
+      const body = includeErrorBody
+        ? (await resp.text().catch(() => '')).slice(0, 200)
+        : 'provider rejected the request'
       if (resp.status === 429) {
         throw new RateLimitError(`429 from provider: ${body}`, { statusCode: resp.status, providerRequestId })
       }
@@ -73,7 +76,7 @@ export async function postJson(
 
 /** Normalize common provider request-ID headers without retaining other headers. */
 function responseRequestId(headers: Headers): string | undefined {
-  for (const name of ['x-request-id', 'request-id', 'anthropic-request-id', 'x-goog-request-id', 'x-ms-request-id']) {
+  for (const name of ['x-request-id', 'request-id', 'anthropic-request-id', 'x-goog-request-id', 'x-ms-request-id', 'x-amzn-requestid']) {
     const value = headers.get(name)?.trim()
     if (value) return value.slice(0, 512)
   }

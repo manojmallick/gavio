@@ -318,6 +318,7 @@ compared side by side.
 | 40 | Shared Budget Journal — reopen a reservation and settle it from another SDK on the same host | [py](./examples/python/40-shared-budget-journal/) | [js](./examples/javascript/40-shared-budget-journal/) | [java](./examples/java/40-shared-budget-journal/) | no |
 | 41 | Loop Progress Governance — allow declared progress, stop stalled repeated actions, record a blocked decision, and recover | [py](./examples/python/41-loop-progress-governance/) | [js](./examples/javascript/41-loop-progress-governance/) | [java](./examples/java/41-loop-progress-governance/) | no |
 | 42 | Persisted Cost Attribution — group exact modeled spend by dispatched provider attempt and preserve fallback and missing-coverage evidence | [py](./examples/python/42-cost-attribution-report/) | [js](./examples/javascript/42-cost-attribution-report/) | [java](./examples/java/42-cost-attribution-report/) | no |
+| 43 | AWS Bedrock Converse — offline payload preview, explicit live-call opt-in, token usage, request ID, and residency policy | [py](./examples/python/43-bedrock-converse/) | [js](./examples/javascript/43-bedrock-converse/) | [java](./examples/java/43-bedrock-converse/) | optional |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. All other examples run with
