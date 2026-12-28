@@ -112,7 +112,7 @@ before that category returns to 4.
 | Release target | Main score changes | Target equal-weight mean |
 |---|---|---:|
 | v4.0.0 | Current conditional score. Provider breadth 2, routing 2, cost and budgets 3, ecosystem 3 | 3.4 / 5 |
-| v4.1 | Conditional target: provider breadth 2 → 4 and routing 2 → 4. PR #184 accepted the six-path B2 baseline, Bedrock merged in PR #186, and Mistral merged in PR #188. Main contains eight inference paths. The working-tree candidate adds the ninth vLLM/TGI path and routing/failover. Keep the 3.8 target conditional until the candidate merges and its release gates pass | 3.8 / 5 |
+| v4.1 | Conditional target: provider breadth 2 → 4 and routing 2 → 4. PR #184 accepted the six-path B2 baseline, Bedrock merged in PR #186, Mistral merged in PR #188, and PR #197 merged the ninth vLLM/TGI path with routing/failover. Keep the 3.8 target conditional until external provider evidence and release gates pass | 3.8 / 5 |
 | v4.2 | Cost and budgets 3 → 4, ecosystem 3 → 4, and evidence gates keep the other six categories at 4 | 4.0 / 5 |
 | v5.0 | Plugin SDK, conformance kit, registry, and outside maintainers sustain and extend the 4/5 floor | At least 4.0 / 5 |
 

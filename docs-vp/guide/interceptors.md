@@ -242,7 +242,7 @@ Retry backs off exponentially with full jitter and only retries transient errors
 
 ### Policy routing and bounded fallback (`F-ROUTE-01/02`)
 
-The v4.1 candidate adds `PolicyRouter` in Python and Java, and `policyRouter()`
+The merged, unreleased v4.1 implementation adds `PolicyRouter` in Python and Java, and `policyRouter()`
 in JavaScript. It selects a model/adapter candidate, then runs retries and
 fallback through the Gateway executor so each dispatched attempt remains under
 the configured request policies.
@@ -272,7 +272,7 @@ again after `circuitResetAfterMs`. Circuit state is local to the router
 instance and is not shared between processes. Streams and embeddings are
 outside this policy.
 
-The working-tree candidate is exercised by [example 46](https://github.com/manojmallick/gavio/blob/main/examples/java/46-policy-routing/README.md).
+The merged, unreleased implementation is exercised by [example 46](https://github.com/manojmallick/gavio/blob/main/examples/java/46-policy-routing/README.md).
 Its route estimates and fixture adapters are synthetic. Cross-SDK selection
 vectors are in the repository's `test-vectors/routing/v4.1-policy-routing.json`.
 
