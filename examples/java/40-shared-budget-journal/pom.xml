@@ -15,7 +15,7 @@
     <dependency>
       <groupId>io.github.manojmallick</groupId>
       <artifactId>gavio-interceptor-governance</artifactId>
-      <version>4.0.0</version>
+      <version>4.1.0</version>
     </dependency>
   </dependencies>
   <build><plugins>

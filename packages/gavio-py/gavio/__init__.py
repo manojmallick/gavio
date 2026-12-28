@@ -1,6 +1,6 @@
 """Gavio — AI request runtime and inspector for production systems.
 
-Stable public API surface (v4.0.0):
+Stable public API surface (v4.1.0):
 
     from gavio import Gateway, GavioRequest, GavioResponse, Provider
 
@@ -119,7 +119,7 @@ from .workflow import (
     run_platform_workflow_release_file,
 )
 
-__version__ = "4.0.0"
+__version__ = "4.1.0"
 
 __all__ = [
     "__version__",

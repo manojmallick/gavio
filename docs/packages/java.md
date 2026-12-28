@@ -30,19 +30,19 @@ pull only what you need.
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-core</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-pii</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
 </dependency>
 ```
 
 **Gradle (Kotlin DSL)**
 ```kotlin
-implementation("io.github.manojmallick:gavio-core:4.0.0")
-implementation("io.github.manojmallick:gavio-interceptor-pii:4.0.0")
+implementation("io.github.manojmallick:gavio-core:4.1.0")
+implementation("io.github.manojmallick:gavio-interceptor-pii:4.1.0")
 ```
 
 > The Maven **groupId** is `io.github.manojmallick`; the Java **package** in
@@ -70,7 +70,9 @@ implementation("io.github.manojmallick:gavio-interceptor-pii:4.0.0")
 | `gavio-provider-azure` | `AzureOpenAiAdapter` |
 | `gavio-provider-openrouter` | `OpenRouterAdapter` |
 | `gavio-provider-ollama` | `OllamaAdapter` (local, free) |
-| `gavio-provider-mistral` (merged for unreleased v4.1) | `MistralAdapter` |
+| `gavio-provider-bedrock` | `BedrockAdapter` (non-streaming Converse, bearer key) |
+| `gavio-provider-mistral` (v4.1.0 candidate) | `MistralAdapter` |
+| `gavio-provider-self-hosted` (v4.1.0 candidate) | `VllmAdapter`, `TgiAdapter` |
 | `gavio-testing` | `GavioTestKit`, `MockProvider`, `GavioAssertions` |
 
 ---
@@ -435,7 +437,10 @@ var guard = PiiGuard.builder()
 | Discovery Engine / Vertex AI Search | `DISCOVERY_ENGINE` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` |
 | OpenRouter | `OPENROUTER` | `OPENROUTER_API_KEY` |
 | Ollama | `OLLAMA` | — (local; `OLLAMA_HOST`) |
-| Mistral La Plateforme (merged for unreleased v4.1) | `MISTRAL` | `MISTRAL_API_KEY` |
+| AWS Bedrock Converse | `BEDROCK` | `AWS_BEARER_TOKEN_BEDROCK`, `AWS_REGION` |
+| Mistral La Plateforme (v4.1.0 candidate) | `MISTRAL` | `MISTRAL_API_KEY` |
+| vLLM (v4.1.0 candidate) | `VLLM` | optional `VLLM_BASE_URL`, `VLLM_API_KEY` |
+| TGI (v4.1.0 candidate) | `TGI` | optional `TGI_BASE_URL`, `TGI_API_KEY` |
 | Mock | dev mode / `MockProvider` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; OpenRouter was added
@@ -447,6 +452,13 @@ declare inference jurisdiction. Global and arbitrary custom base URLs remain
 unknown for residency. Complete calls support function tools and provider
 usage. Text streams reject tools and report estimated usage because the shared
 stream API exposes strings only. No bundled Mistral rate card is implied.
+
+Bedrock uses bearer API-key authentication and non-streaming Converse requests.
+It does not use the AWS IAM credential chain or SigV4. The vLLM and TGI adapters
+use OpenAI-compatible Chat Completions. Complete calls support tools. Text
+streaming rejects tools and reports estimated usage. Endpoint regions are
+operator declared. Live evidence covers only the pinned CPU/model pairs in the
+[provider matrix](../provider-matrix.md).
 
 ### Google Discovery Engine / Vertex AI Search (F-ADP-05)
 
@@ -679,7 +691,7 @@ import io.gavio.trust.ProductionTrustVerification;
 
 Map<String, Object> bundle = ProductionTrust.builder("trust-prod-support-2026-07-12")
     .generatedAt("2026-07-12T12:00:00Z")
-    .release("4.0.0", "v4.0.0", commit)
+    .release("4.1.0", "v4.1.0", commit)
     .runtime("production", "project:prod-support", true, "metadata_only")
     .auditChain(recordCount, chainOk, headHash, tailHash)
     .build();

@@ -22,22 +22,22 @@ Multi-artifact Maven layout — depend only on what you need. `gavio-core` has
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-core</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-pii</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-audit</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.manojmallick</groupId>
   <artifactId>gavio-interceptor-reliability</artifactId>
-  <version>4.0.0</version>
+  <version>4.1.0</version>
 </dependency>
 ```
 
@@ -148,8 +148,8 @@ GavioResponse resp = gw.complete(
 ```
 
 `OpenAiAdapter`, `GeminiAdapter`, `AzureOpenAiAdapter`,
-`DiscoveryEngineAdapter`, `OpenRouterAdapter`, `OllamaAdapter`, and the merged
-but unreleased v4.1 `MistralAdapter` work the
+`DiscoveryEngineAdapter`, `OpenRouterAdapter`, `OllamaAdapter`, `BedrockAdapter`,
+`MistralAdapter`, `VllmAdapter`, and `TgiAdapter` work the
 same way — switching providers is a config change, never an application change.
 Reliability policies implement `ExecutorPolicy`
 and wrap the provider executor — the first registered is outermost.
@@ -161,7 +161,7 @@ unknown for residency. Complete calls support function tools and
 provider-reported usage. Text streaming rejects tool-bearing requests and
 reports estimated token usage because the shared stream API returns text only.
 
-The merged, unreleased v4.1 implementation adds the `gavio-provider-self-hosted` module
+The merged v4.1.0 candidate adds the `gavio-provider-self-hosted` module
 with `VllmAdapter` and `TgiAdapter`. They use OpenAI-compatible Chat
 Completions, accept an optional bearer key and operator-declared endpoint
 regions, and report unknown cost when no local rate card exists. Complete
@@ -173,7 +173,7 @@ pairs do not establish broad compatibility. See
 [example 45](../../examples/java/45-self-hosted-vllm-tgi/) and the
 [v4.1 release plan](../../docs/release-v4.1.md).
 
-The merged, unreleased v4.1 `PolicyRouter` selects routes using declared capability,
+The merged v4.1.0 candidate `PolicyRouter` selects routes using declared capability,
 residency, optional estimated-cost, and weighted-selection rules. It retries
 transient provider errors and records fallback attempts in Inspector. Cost
 estimates are filters, not billing or budget reservations. See the
@@ -295,7 +295,7 @@ import io.gavio.trust.ProductionTrustVerification;
 
 Map<String, Object> bundle = ProductionTrust.builder("trust-prod-support-2026-07-12")
     .generatedAt("2026-07-12T12:00:00Z")
-    .release("4.0.0", "v4.0.0", commit)
+    .release("4.1.0", "v4.1.0", commit)
     .runtime("production", "project:prod-support", true, "metadata_only")
     .auditChain(recordCount, chainOk, headHash, tailHash)
     .build();
@@ -392,7 +392,8 @@ Every feature is an interceptor you compose explicitly — no hidden magic.
   (`F-DX-03`), `GavioOpenAI` drop-in shim (`F-DX-04`).
 - **Providers** — OpenAI, Anthropic, Gemini, Azure OpenAI, Discovery Engine /
   Vertex AI Search, OpenRouter, Ollama, AWS Bedrock Converse, Mistral La
-  Plateforme (merged for unreleased v4.1), Mock — all over `java.net.http.HttpClient`.
+  Plateforme, vLLM, TGI, Mock — all over `java.net.http.HttpClient`. The v4.1.0
+  candidate adds Mistral, vLLM, and TGI.
 
 See the [documentation site](https://manojmallick.github.io/gavio), the
 [Java guide](../../docs/packages/java.md), the runnable
@@ -407,7 +408,7 @@ mvn test              # JUnit 5 suite, all modules
 
 ## Module map
 
-All artifacts share the `io.github.manojmallick` group id and version `4.0.0`.
+All artifacts share the `io.github.manojmallick` group id and candidate version `4.1.0`.
 
 | Artifact | Contains |
 |---|---|
@@ -420,5 +421,5 @@ All artifacts share the `io.github.manojmallick` group id and version `4.0.0`.
 | `gavio-interceptor-guardrails` | GuardrailsInterceptor, JsonSchemaValidator, regex validators |
 | `gavio-interceptor-metrics` | MetricsInterceptor, PrometheusMetrics |
 | `gavio-interceptor-quality` | RiskScorer |
-| `gavio-provider-openai` / `-anthropic` / `-gemini` / `-discovery-engine` / `-azure` / `-openrouter` / `-ollama` / `-bedrock` | Provider adapters |
+| `gavio-provider-openai` / `-anthropic` / `-gemini` / `-discovery-engine` / `-azure` / `-openrouter` / `-ollama` / `-bedrock` / `-mistral` / `-self-hosted` | Provider adapters |
 | `gavio-testing` | GavioTestKit, MockProvider, GavioAssertions, Fixtures |

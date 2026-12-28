@@ -4,9 +4,10 @@ description: "Gavio v4.1.0 release plan, implementation gates, evidence boundari
 
 # Gavio v4.1.0 release plan
 
-**Status — implementation merged, release not ready.** As of
+**Status — implementation merged and v4.1.0 release candidate metadata prepared.** As of
 2026-12-28, v4.0.0 is the latest published release. B1 and B2, Bedrock
-F-ADP-04, Mistral F-ADP-06, and F-ADP-07/F-ROUTE-01/02 are merged. PR #197
+F-ADP-04, Mistral F-ADP-06, F-ADP-07/F-ROUTE-01/02, and the Inspector
+F-DX-10 work are merged. PR #197
 merged at [commit `e65e5f5`](https://github.com/manojmallick/gavio/commit/e65e5f5a0d49eeb959667bc32e619ad9728564bf).
 Targeted local tests pass in all three SDKs, both new examples run, the example
 matrix passes, the serial routing benchmark runs, and the documentation
@@ -27,6 +28,8 @@ work in [issue #190](https://github.com/manojmallick/gavio/issues/190).
 
 | Scope item | Current status | Release evidence needed |
 |---|---|---|
+| Inspector provider and agent-flow diagnostics (`F-DX-10`) | Merged in PRs #173, #177, and #179 | Keep operation spans content-free, tool arguments hashed, and built-in HTTP streaming limits explicit |
+| Cost-report missing-dimension diagnostics | Merged in PR #181 | Warnings remain aggregate stderr output. Audit rows, JSON output, and hash-chain inputs are unchanged |
 | B1 cost attribution foundation | Merged in PR #182 | Retain its current runtime-event scope and compatibility limits. AuditRecord persistence remains a separate open design question in [issue #119](https://github.com/manojmallick/gavio/issues/119) |
 | B2 provider inventory | Merged in PR #184 | Keep the accepted six-path baseline and separate Discovery Engine retrieval from inference-path counts |
 | `F-ADP-04` Bedrock | Merged in PR #186 | Preserve the non-streaming, bearer-key-only scope and the absence of live or billing evidence |
@@ -146,21 +149,23 @@ node --test scripts/check-docs-truth.test.mjs
 Also run the full SDK test suites, example parity, and VitePress production
 build. Upload the machine-readable benchmark and conformance evidence to CI.
 
-The hosted stable-release job passes against the current 4.0.0 manifests. The
-explicit v4.1.0 invocation still fails for expected pre-release reasons. All
-three SDKs report version 4.0.0, and the changelog has no dated 4.1.0 section
-or `v4.1.0...HEAD` compare link. Create those changes only in the
-release-preparation PR after the feature scope is accepted, then rerun the
-v4.1.0 gate.
+The release-preparation branch synchronizes all SDK versions, Java modules,
+example install metadata, release-facing install snippets, navigation, and the
+dated changelog section to 4.1.0. The v4.1.0 stable-release gate and local
+release checks are recorded in the release PR. The hosted checks for that PR
+must pass before merging. External Bedrock/Mistral live and billing evidence
+remains open and is a separate publication gate.
 
 ### 5. Prepare and publish the release
 
-1. Merge all accepted feature work and freeze the scope and evidence language.
-2. Prepare a release PR that bumps Python, JavaScript, Java, runtime constants,
-   lockfiles, all Java modules, examples, version maps, and install snippets in
-   lockstep to 4.1.0.
-3. Move the completed v4.1 changelog entries into a dated `4.1.0` section and
-   keep a new `[Unreleased]` section with correct comparison links.
+1. All accepted feature work is merged and the scope and evidence language are
+   frozen in this plan.
+2. The release-preparation PR synchronizes Python, JavaScript, Java, runtime
+   constants, lockfiles, Java modules, examples, version maps, and install
+   snippets to 4.1.0.
+3. The release-preparation PR moves completed entries into the dated `4.1.0`
+   changelog section and retains a new `[Unreleased]` section with correct
+   comparison links.
 4. Pass the stable release gate and required hosted checks on the release PR.
 5. Merge the release PR. Create and push annotated tag `v4.1.0` from that exact
    merged `main` commit.
@@ -197,11 +202,12 @@ implementation work.
 
 ## Release decision
 
-**Current decision — hold.** The merged implementation's local suites,
-examples, docs truth checks, docs build, dependency audit, and hosted CI pass.
-PR #197 merged at `e65e5f5`. Narrow live CPU smokes passed for vLLM v0.36.0
-on ARM64 and TGI v3.3.7 on x86_64 with the exact Qwen model pairs recorded
-above. The v4.1 version/changelog preparation and external Bedrock/Mistral
-live and billing evidence remain open. No provider billing evidence is
-available. Do not create the release tag until the remaining evidence arrives
-or the owner approves a clearly scoped release exception.
+**Current decision — publication hold.** The merged implementation's local
+suites, examples, docs truth checks, docs build, dependency audit, and hosted
+CI pass. PR #197 merged at `e65e5f5`. Narrow live CPU smokes passed for vLLM
+v0.36.0 on ARM64 and TGI v3.3.7 on x86_64 with the exact Qwen model pairs
+recorded above. The v4.1.0 version/changelog candidate metadata is prepared.
+External Bedrock/Mistral live and billing evidence remains open, and no
+provider billing evidence is available. Do not create the release tag until
+the remaining evidence arrives or the owner approves a clearly scoped release
+exception.

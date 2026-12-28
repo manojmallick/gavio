@@ -9,6 +9,6 @@
     "start:cjs": "node quickstart.cjs"
   },
   "dependencies": {
-    "gavio": "^4.0.0"
+    "gavio": "^4.1.0"
   }
 }

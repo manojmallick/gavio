@@ -104,7 +104,7 @@ The checked-in artifacts do not close the independent gates above.
    synchronized. Package namespaces and release workflow configuration were
    checked.
 6. **Run the stable release gate.** The release-preparation branch passed
-   `python3 scripts/stable_release_gate.py --version 4.0.0` and
+   `python3 scripts/stable_release_gate.py --version 4.0.0` and <!-- docs-truth:ignore -->
    `node scripts/check-docs-truth.mjs`.
 7. **Merge the release PR.** Required CI checks passed and release PR #170 was
    merged to `main`.
@@ -153,13 +153,13 @@ The software tests establish local behavior for the tested cases. They do not es
   passed, including the stable release gate and all three package publish jobs.
 - [GitHub Release v4.0.0](https://github.com/manojmallick/gavio/releases/tag/v4.0.0)
   is published.
-- [PyPI](https://pypi.org/project/gavio/) serves `gavio==4.0.0`, which installs
+- [PyPI](https://pypi.org/project/gavio/) serves `gavio==4.0.0`, which installs <!-- docs-truth:ignore -->
   and imports in a clean Python 3.11 environment.
-- [npm](https://www.npmjs.com/package/gavio) serves `gavio@4.0.0`, which
+- [npm](https://www.npmjs.com/package/gavio) serves `gavio@4.0.0`, which <!-- docs-truth:ignore -->
   installs in a clean directory and whose ESM entry point loads.
 - The Java quickstart builds using a fresh local Maven repository and the
   [Maven Central](https://central.sonatype.com/artifact/io.github.manojmallick/gavio-core)
-  `io.github.manojmallick:gavio-core:4.0.0` artifact.
+  `io.github.manojmallick:gavio-core:4.0.0` artifact. <!-- docs-truth:ignore -->
 - The v4.0.0 Maven publish job completed after Central bundle validation. A
   separate fresh Maven build passed once the artifact was publicly available.
   This release-status update changes the Maven gate to wait for publication in

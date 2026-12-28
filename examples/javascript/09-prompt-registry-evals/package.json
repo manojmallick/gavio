@@ -6,6 +6,6 @@
     "start": "node prompt-registry-evals.mjs"
   },
   "dependencies": {
-    "gavio": "^4.0.0"
+    "gavio": "^4.1.0"
   }
 }

@@ -58,8 +58,8 @@ const r = await gw.complete({ messages: [{ role: 'user', content: 'Hi' }] })
 ```
 
 OpenAI, Gemini, Azure OpenAI, Discovery Engine / Vertex AI Search, OpenRouter,
-Ollama, and AWS Bedrock adapters work the same way
-(`provider: 'openai' | 'gemini' | 'azure_openai' | 'discovery_engine' | 'openrouter' | 'ollama' | 'bedrock'`) —
+Ollama, AWS Bedrock, Mistral, vLLM, and TGI adapters work the same way
+(`provider: 'openai' | 'gemini' | 'azure_openai' | 'discovery_engine' | 'openrouter' | 'ollama' | 'bedrock' | 'mistral' | 'vllm' | 'tgi'`) —
 switching providers is a config change, never an application change.
 
 Bedrock requires an explicit model ID and uses `AWS_BEARER_TOKEN_BEDROCK` plus
@@ -67,7 +67,7 @@ Bedrock requires an explicit model ID and uses `AWS_BEARER_TOKEN_BEDROCK` plus
 credential-chain or SigV4 support, and rejects streaming, images, and Prompt
 Management ARNs.
 
-The merged, unreleased v4.1 Mistral adapter uses the native Chat Completions endpoint and reads
+The merged v4.1.0 candidate Mistral adapter uses the native Chat Completions endpoint and reads
 `MISTRAL_API_KEY` by default. Select the official inference host with
 `mistralAdapter({ region: 'global' | 'eu' | 'us' })` from `gavio/providers`.
 Only the official EU and US hosts declare inference jurisdiction. Global and
@@ -76,7 +76,7 @@ function tools and provider usage. Text streaming rejects tool-bearing requests
 and reports estimated token usage because the shared stream API returns text
 only.
 
-The merged, unreleased v4.1 implementation also includes `vllmAdapter()` and `tgiAdapter()`
+The merged v4.1.0 candidate also includes `vllmAdapter()` and `tgiAdapter()`
 from `gavio/providers`. They use OpenAI-compatible Chat Completions, accept an
 optional bearer key and operator-declared endpoint regions, and report unknown
 cost when no local rate card exists. Complete calls support tools. Text
@@ -88,7 +88,7 @@ compatibility. See [example 45](../../examples/javascript/45-self-hosted-vllm-tg
 and the [v4.1 release plan](../../docs/release-v4.1.md).
 See [example 45](../../examples/javascript/45-self-hosted-vllm-tgi/).
 
-The merged, unreleased v4.1 `policyRouter()` selects routes using declared capability,
+The merged v4.1.0 candidate `policyRouter()` selects routes using declared capability,
 residency, optional estimated-cost, and weighted-selection rules. It retries
 transient provider errors and records fallback attempts in Inspector. Cost
 estimates are filters, not billing or budget reservations. See the
@@ -285,7 +285,7 @@ import { buildProductionTrustBundle, verifyProductionTrustBundle } from 'gavio'
 const bundle = buildProductionTrustBundle({
   bundleId: 'trust-prod-support-2026-07-12',
   generatedAt: '2026-07-12T12:00:00Z',
-  release: { version: '4.0.0', tag: 'v4.0.0' },
+  release: { version: '4.1.0', tag: 'v4.1.0' },
   runtime: {
     environment: 'production',
     policySource: 'project:prod-support',
@@ -391,7 +391,8 @@ Every feature is an interceptor you compose explicitly — no hidden magic.
   `Gateway.fromConfig()` construction (`F-DX-05`).
 - **Providers** — OpenAI, Anthropic, Gemini, Azure OpenAI, Discovery Engine /
   Vertex AI Search, OpenRouter, Ollama, AWS Bedrock Converse, Mistral La
-  Plateforme (merged for unreleased v4.1), Mock.
+  Plateforme, vLLM, TGI, Mock. The v4.1.0 candidate includes Bedrock, Mistral,
+  vLLM, and TGI.
 
 See the [documentation site](https://manojmallick.github.io/gavio), the
 [JavaScript guide](../../docs/packages/javascript.md), the runnable

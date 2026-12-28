@@ -232,10 +232,15 @@ jobs:
         id: p5
         shell: bash
         run: |
+          candidate_wheel=$(find "$RUNNER_TEMP/p5-candidate" -maxdepth 1 -type f -name 'gavio-*.whl' -print -quit)
+          if [ -z "$candidate_wheel" ]; then
+            echo "Candidate wheel was not created" >&2
+            exit 1
+          fi
           set +e
           python3 benchmarks/cost-report-p5/bench.py \
             --baseline-wheel "$RUNNER_TEMP/p5-baseline/gavio-4.0.0-py3-none-any.whl" \
-            --candidate-wheel "$RUNNER_TEMP/p5-candidate/gavio-4.0.0-py3-none-any.whl" \
+            --candidate-wheel "$candidate_wheel" \
             --out "$RUNNER_TEMP/cost-report-p5.json"
           benchmark_status=$?
           set -e

@@ -78,4 +78,4 @@ def test_java_example_poms_use_current_gavio_version():
 def test_examples_readme_names_current_package_line():
     readme = (REPO_ROOT / "examples/README.md").read_text(encoding="utf-8")
 
-    assert f"target the `{EXPECTED_VERSION}` package line" in readme
+    assert f"target the `{EXPECTED_VERSION}` candidate package line" in readme

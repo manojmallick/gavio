@@ -40,7 +40,7 @@ LTS end date. Terms for other lines await owner confirmation.
 | `1.x` | LTS | Security and compatibility fixes described above | `2028-07-12` | [`security@gavio.io`](mailto:security@gavio.io) or [GitHub Security Advisories](https://github.com/manojmallick/gavio/security/advisories/new) | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), historical notes only |
 | `2.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), no dedicated migration guide is published |
 | `3.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), no dedicated migration guide is published |
-| `4.x` | Current release line is `v4.0.0` | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), no dedicated migration guide is published |
+| `4.x` | Current published release is `v4.0.0`; v4.1.0 candidate metadata is prepared and publication is on hold for external provider evidence | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), no dedicated migration guide is published |
 
 The changelog is a release reference and does not replace version-specific
 upgrade instructions. A published package does not imply a support window.
@@ -48,11 +48,10 @@ upgrade instructions. A published package does not imply a support window.
 ## Stable release gate
 
 Maintainers run the release gate before publishing. The version argument must
-match the candidate being validated. The following command records the check
-used for v4.0.0:
+match the candidate being validated. The following command validates the v4.1.0 release candidate:
 
 ```bash
-python3 scripts/stable_release_gate.py --version 4.0.0
+python3 scripts/stable_release_gate.py --version 4.1.0
 ```
 
 The tag workflow runs the same check with the pushed tag:

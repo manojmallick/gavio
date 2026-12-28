@@ -11,7 +11,7 @@ uncached input, 0.5 for cache reads, 4 for cache writes, and 8 for output. No
 provider request is made. The modeled subtotal comes from the example's rate
 card and has no corresponding provider invoice. Task correctness remains ungraded.
 
-From this directory, run `mvn -o compile exec:java` when Gavio 4.0.0 and the Maven
+From this directory, run `mvn -o compile exec:java` when Gavio 4.1.0 and the Maven
 build plugins are already available in the local Maven repository. Other category
 examples are `02` for a mock-backed gateway, `06` for PII policy packs, `05` for
 Inspector traces, `21` for evals, and `32` through `37` for residency and compliance
