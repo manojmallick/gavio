@@ -65,9 +65,9 @@ describe('discoveryEngineAdapter (Vertex AI Search / Discovery Engine)', () => {
 
   for (const testCase of vectors.responseCases) {
     it('matches shared response vector: ' + testCase.id, () => {
-      expect(
-        discoveryEngineFromProviderResponse(testCase.payload, testCase.promptText).content,
-      ).toBe(testCase.expectedContent)
+      const completion = discoveryEngineFromProviderResponse(testCase.payload, testCase.promptText)
+      expect(completion.content).toBe(testCase.expectedContent)
+      expect(completion.usageBasis).toBe('estimated-from-text')
       expect(extractDiscoveryEngineGrounding(testCase.payload)).toEqual(testCase.expectedGrounding)
     })
   }
@@ -230,6 +230,8 @@ describe('discoveryEngineAdapter (Vertex AI Search / Discovery Engine)', () => {
 
       expect(response.content).toContain('WBSO requires 10-day')
       expect(response.provider).toBe('discovery_engine')
+      expect(response.metadata['usageBasis']).toBe('estimated-from-text')
+      expect((response.metadata['gavioCostAssessment'] as { status: string }).status).toBe('unknown')
       expect((response.metadata['grounding'] as { citationCount: number }).citationCount).toBe(1)
       expect(auditRecords).toHaveLength(1)
       expect(verifyChain(auditRecords)).toBe(true)

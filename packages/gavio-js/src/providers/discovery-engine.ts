@@ -179,6 +179,7 @@ export function fromProviderResponse(payload: Wire, promptText = ''): ProviderCo
     toolCalls: [],
     finishReason: FinishReason.STOP,
     usage: new TokenUsage(estimateTokens(promptText), estimateTokens(content)),
+    usageBasis: 'estimated-from-text',
     providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
     providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
   })
@@ -267,6 +268,7 @@ class DiscoveryEngineAdapter extends BaseProviderAdapter {
       payload,
       this.headers(token),
       this.timeoutSeconds,
+      request.signal,
     )
     const response = this.buildCompletionResponse(
       request,

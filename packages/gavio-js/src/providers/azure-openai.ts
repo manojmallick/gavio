@@ -65,6 +65,7 @@ class AzureOpenAIAdapter extends BaseProviderAdapter {
       toProviderPayload(request),
       { 'api-key': this.apiKey },
       this.timeoutSeconds,
+      request.signal,
     )
     return this.buildCompletionResponse(request, fromProviderResponse(data), started)
   }

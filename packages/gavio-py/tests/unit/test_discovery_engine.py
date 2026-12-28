@@ -55,6 +55,7 @@ def test_shared_request_vectors(case: dict[str, Any]) -> None:
 def test_shared_response_vectors(case: dict[str, Any]) -> None:
     completion = from_provider_response(case["payload"], case["promptText"])
     assert completion.content == case["expectedContent"]
+    assert completion.usage_basis == "estimated-from-text"
     assert extract_grounding_metadata(case["payload"]) == case["expectedGrounding"]
 
 
@@ -213,6 +214,8 @@ async def test_gateway_redacts_dutch_pii_and_records_audit_chain(
     assert "[BSN_1]" in captured["body"]
     assert "[EMAIL_1]" in captured["body"]
     assert resp.provider == "discovery_engine"
+    assert resp.metadata["usageBasis"] == "estimated-from-text"
+    assert resp.metadata["gavioCostAssessment"]["status"] == "unknown"
     assert resp.metadata["grounding"]["citationCount"] == 1
     assert len(records) == 1
     assert verify_chain(records) is True

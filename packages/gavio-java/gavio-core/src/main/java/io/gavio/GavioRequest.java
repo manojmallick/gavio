@@ -39,7 +39,8 @@ public record GavioRequest(
         PromptLineage lineage,
         List<Map<String, Object>> tools,
         ToolChoice toolChoice,
-        ResidencyRequirement residency) {
+        ResidencyRequirement residency,
+        CancellationToken cancellationToken) {
 
     public GavioRequest {
         messages = List.copyOf(messages);
@@ -52,6 +53,17 @@ public record GavioRequest(
         }
     }
 
+    /** Constructor retained for source compatibility before request cancellation. */
+    public GavioRequest(
+            List<Message> messages, String model, Provider provider, String traceId,
+            String agentId, String parentTraceId, String sessionId,
+            Map<String, Object> options, Map<String, Object> metadata, List<byte[]> images,
+            PromptLineage lineage, List<Map<String, Object>> tools, ToolChoice toolChoice,
+            ResidencyRequirement residency) {
+        this(messages, model, provider, traceId, agentId, parentTraceId, sessionId,
+                options, metadata, images, lineage, tools, toolChoice, residency, null);
+    }
+
     /** Constructor retained for source compatibility before F-RES-01 residency metadata. */
     public GavioRequest(
             List<Message> messages, String model, Provider provider, String traceId,
@@ -59,7 +71,7 @@ public record GavioRequest(
             Map<String, Object> options, Map<String, Object> metadata, List<byte[]> images,
             PromptLineage lineage, List<Map<String, Object>> tools, ToolChoice toolChoice) {
         this(messages, model, provider, traceId, agentId, parentTraceId, sessionId,
-                options, metadata, images, lineage, tools, toolChoice, null);
+                options, metadata, images, lineage, tools, toolChoice, null, null);
     }
 
     /** A request without tool declarations — the shape before F-ADP-03. */
@@ -76,7 +88,7 @@ public record GavioRequest(
             List<byte[]> images,
             PromptLineage lineage) {
         this(messages, model, provider, traceId, agentId, parentTraceId, sessionId,
-                options, metadata, images, lineage, null, null, null);
+                options, metadata, images, lineage, null, null, null, null);
     }
 
     @SuppressWarnings("unchecked")
@@ -124,21 +136,24 @@ public record GavioRequest(
     public GavioRequest withMessages(List<Message> newMessages) {
         return new GavioRequest(
                 newMessages, model, provider, traceId, agentId,
-                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency);
+                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency,
+                cancellationToken);
     }
 
     /** Return a copy with a different provider (used by fallback rerouting). */
     public GavioRequest withProvider(Provider newProvider) {
         return new GavioRequest(
                 messages, model, newProvider, traceId, agentId,
-                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency);
+                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency,
+                cancellationToken);
     }
 
     /** Return a copy with a different model (used by cost-optimiser rerouting). */
     public GavioRequest withModel(String newModel) {
         return new GavioRequest(
                 messages, newModel, provider, traceId, agentId,
-                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency);
+                parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency,
+                cancellationToken);
     }
 
     /** Return a copy with different tool declarations and choice. */
@@ -146,7 +161,7 @@ public record GavioRequest(
         return new GavioRequest(
                 messages, model, provider, traceId, agentId,
                 parentTraceId, sessionId, options, metadata, images, lineage,
-                newTools, newToolChoice, residency);
+                newTools, newToolChoice, residency, cancellationToken);
     }
 
     public static Builder builder() {
@@ -169,6 +184,7 @@ public record GavioRequest(
         private final List<Map<String, Object>> tools = new ArrayList<>();
         private ToolChoice toolChoice;
         private ResidencyRequirement residency;
+        private CancellationToken cancellationToken;
 
         public Builder messages(List<Message> messages) {
             this.messages.clear();
@@ -268,6 +284,12 @@ public record GavioRequest(
             return this;
         }
 
+        /** Attach a cancellation signal to this request. */
+        public Builder cancellationToken(CancellationToken cancellationToken) {
+            this.cancellationToken = cancellationToken;
+            return this;
+        }
+
         /**
          * Steer tool use with a wire-shaped choice: {@code "auto"}, {@code "none"},
          * {@code "required"} or a map with a {@code name}.
@@ -284,7 +306,8 @@ public record GavioRequest(
                     new ArrayList<>(messages), model, provider, traceId,
                     agentId, parentTraceId, sessionId,
                     new HashMap<>(options), new HashMap<>(metadata),
-                    new ArrayList<>(images), lineage, new ArrayList<>(tools), toolChoice, residency);
+                    new ArrayList<>(images), lineage, new ArrayList<>(tools), toolChoice, residency,
+                    cancellationToken);
         }
     }
 }

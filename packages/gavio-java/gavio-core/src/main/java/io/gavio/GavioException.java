@@ -63,6 +63,35 @@ public class GavioException extends RuntimeException {
         }
     }
 
+    /** A provider request was cancelled before or after dispatch. */
+    public static class ProviderCancelledException extends GavioException {
+        private final boolean providerDispatched;
+        private final Map<String, Object> costAssessment;
+
+        public ProviderCancelledException(boolean providerDispatched) {
+            super(providerDispatched
+                    ? "provider request cancelled after dispatch; spend is unknown"
+                    : "provider request cancelled before dispatch");
+            this.providerDispatched = providerDispatched;
+            Map<String, Object> assessment = new LinkedHashMap<>();
+            assessment.put("status", providerDispatched ? "unknown" : "not-applicable");
+            assessment.put("amount", null);
+            assessment.put("amountUsd", null);
+            assessment.put("reason", providerDispatched
+                    ? "provider-acceptance-unknown"
+                    : "cancelled-before-provider-dispatch");
+            this.costAssessment = Collections.unmodifiableMap(assessment);
+        }
+
+        public boolean providerDispatched() {
+            return providerDispatched;
+        }
+
+        public Map<String, Object> costAssessment() {
+            return costAssessment;
+        }
+    }
+
     /** The provider could not be reached (network / health-check failure). */
     public static class ProviderUnavailableException extends ProviderException {
         public ProviderUnavailableException(String message) {

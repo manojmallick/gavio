@@ -102,8 +102,12 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
     toolCalls,
     finishReason: normaliseFinishReason(candidate['finishReason'], FINISH_REASONS, toolCalls),
     usage: new TokenUsage(promptTokens, completionTokens),
+    modelVersion: payload['modelVersion'] as string | undefined,
     providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
     providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
+    usageBasis: Object.hasOwn(usage, 'promptTokenCount') && Object.hasOwn(usage, 'candidatesTokenCount')
+      ? 'provider-reported'
+      : 'unknown',
     usageBreakdown: Object.hasOwn(usage, 'cachedContentTokenCount')
       ? {
           inputTokens: promptTokens,
@@ -226,7 +230,7 @@ class GeminiAdapter extends BaseProviderAdapter {
     if (!this.apiKey) throw new ConfigurationError('GEMINI_API_KEY not set')
     const started = performance.now()
     const url = `${this.baseUrl}/models/${request.model}:generateContent?key=${this.apiKey}`
-    const data = await postJson(url, toProviderPayload(request), {}, this.timeoutSeconds)
+    const data = await postJson(url, toProviderPayload(request), {}, this.timeoutSeconds, request.signal)
     return this.buildCompletionResponse(request, fromProviderResponse(data), started)
   }
 

@@ -51,7 +51,7 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
     protected GavioResponse buildCompletionResponse(
             GavioRequest request, ProviderCompletion completion, long startedNanos) {
         GavioResponse response = buildResponse(request, completion.content(), completion.usage(),
-                completion.modelVersion(), startedNanos)
+                completion.modelVersion(), startedNanos, null, "chat", completion.usageBasis())
                 .withToolCalls(completion.toolCalls())
                 .withFinishReason(completion.finishReason());
         if (completion.providerRequestId() != null) {
@@ -76,7 +76,7 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
                     String.valueOf(rawUsageBreakdown.getOrDefault("inputBasis", "exclusive")));
         }
         GavioResponse response = buildResponse(request, completion.content(), completion.usage(), completion.modelVersion(),
-                startedNanos, breakdown, "chat", "provider-reported")
+                startedNanos, breakdown, "chat", completion.usageBasis())
                 .withToolCalls(completion.toolCalls())
                 .withFinishReason(completion.finishReason());
         if (completion.providerRequestId() != null) {
@@ -115,7 +115,12 @@ public abstract class AbstractProviderAdapter implements ProviderAdapter {
         double costUsd = assessment.amountUsd() != null && "USD".equals(assessment.currency())
                 ? Double.parseDouble(assessment.amountUsd()) : pricing.estimate(request.model(), usage);
         Map<String, Object> assessmentData = new java.util.LinkedHashMap<>(assessment.toMap());
-        if ("estimated-from-text".equals(usageBasis) && !"free".equals(assessment.status())) {
+        if ("unknown".equals(usageBasis)) {
+            assessmentData.put("status", "unknown");
+            assessmentData.put("amount", null);
+            assessmentData.put("amountUsd", null);
+            assessmentData.put("reason", "provider-usage-unavailable");
+        } else if ("estimated-from-text".equals(usageBasis) && !"free".equals(assessment.status())) {
             assessmentData.put("estimatedAmount", assessment.amount());
             assessmentData.put("status", "unknown");
             assessmentData.put("amount", null);

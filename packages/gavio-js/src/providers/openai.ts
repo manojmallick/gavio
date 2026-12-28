@@ -88,6 +88,9 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
     modelVersion: payload['model'] ?? null,
     providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
     providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
+    usageBasis: Object.hasOwn(usage, 'prompt_tokens') && Object.hasOwn(usage, 'completion_tokens')
+      ? 'provider-reported'
+      : 'unknown',
   })
 }
 
@@ -178,6 +181,7 @@ class OpenAIAdapter extends BaseProviderAdapter {
       toProviderPayload(request),
       this.headers(),
       this.timeoutSeconds,
+      request.signal,
     )
     return this.buildCompletionResponse(request, fromProviderResponse(data), started)
   }

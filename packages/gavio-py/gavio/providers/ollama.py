@@ -32,7 +32,7 @@ from ..tool_calling import (
     tool_specs,
 )
 from ..types import FinishReason, Message, TokenUsage, ToolCall
-from ._http import post_json
+from ._http import cancellation_kwargs, post_json
 from .base import ProviderAdapter
 
 _DEFAULT_BASE_URL = "http://localhost:11434"
@@ -78,6 +78,11 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
         model_version=payload.get("model"),
         provider_request_id=payload.get("__gavioProviderRequestId"),
         provider_status_code=payload.get("__gavioProviderStatusCode"),
+        usage_basis=(
+            "provider-reported"
+            if "prompt_eval_count" in payload and "eval_count" in payload
+            else "unknown"
+        ),
     )
 
 
@@ -156,6 +161,7 @@ class OllamaAdapter(ProviderAdapter):
             to_provider_payload(request),
             {},
             timeout=self.timeout_seconds,
+            **cancellation_kwargs(request.cancellation_token),
         )
         return self._build_completion_response(request, from_provider_response(data), started)
 

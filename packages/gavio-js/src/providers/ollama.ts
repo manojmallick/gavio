@@ -74,6 +74,9 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
     modelVersion: payload['model'] ?? null,
     providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
     providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
+    usageBasis: Object.hasOwn(payload, 'prompt_eval_count') && Object.hasOwn(payload, 'eval_count')
+      ? 'provider-reported'
+      : 'unknown',
   })
 }
 
@@ -152,6 +155,7 @@ class OllamaAdapter extends BaseProviderAdapter {
       toProviderPayload(request),
       {},
       this.timeoutSeconds,
+      request.signal,
     )
     return this.buildCompletionResponse(request, fromProviderResponse(data), started)
   }

@@ -6,6 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 
+from ..exceptions import ProviderError
 from ..pricing import PricingProvider, UsageBreakdown, estimate_tokens
 from ..request import GavioRequest
 from ..residency import EndpointRegion
@@ -28,7 +29,7 @@ class ProviderAdapter(ABC):
     async def complete(self, request: GavioRequest) -> GavioResponse: ...
 
     async def stream(self, request: GavioRequest) -> AsyncIterator[str]:
-        raise NotImplementedError(f"{self.provider_name} does not support streaming")
+        raise ProviderError(f"{self.provider_name} does not support streaming")
         yield ""  # pragma: no cover - makes this an async generator
 
     async def embed(self, request: GavioRequest) -> GavioResponse:
@@ -102,6 +103,7 @@ class ProviderAdapter(ABC):
             completion.usage,
             completion.model_version or request.model,
             started_at,
+            usage_basis=completion.usage_basis,
             usage_breakdown=(
                 UsageBreakdown(
                     input_tokens=int(
@@ -156,7 +158,12 @@ class ProviderAdapter(ABC):
             else self._pricing.estimate(request.model, usage)
         )
         assessment_data = assessment.to_dict()
-        if usage_basis == "estimated-from-text" and assessment.status != "free":
+        if usage_basis == "unknown":
+            assessment_data["status"] = "unknown"
+            assessment_data["amount"] = None
+            assessment_data["amountUsd"] = None
+            assessment_data["reason"] = "provider-usage-unavailable"
+        elif usage_basis == "estimated-from-text" and assessment.status != "free":
             assessment_data["estimatedAmount"] = assessment_data.get("amount")
             assessment_data["status"] = "unknown"
             assessment_data["amount"] = None

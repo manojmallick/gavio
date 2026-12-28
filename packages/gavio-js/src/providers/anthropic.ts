@@ -79,6 +79,9 @@ export function fromProviderResponse(payload: Wire): ProviderCompletion {
     modelVersion: payload['model'] ?? null,
     providerRequestId: payload['__gavioProviderRequestId'] as string | undefined,
     providerStatusCode: payload['__gavioProviderStatusCode'] as number | undefined,
+    usageBasis: Object.hasOwn(usage, 'input_tokens') && Object.hasOwn(usage, 'output_tokens')
+      ? 'provider-reported'
+      : 'unknown',
     usageBreakdown: (
       Object.hasOwn(usage, 'cache_read_input_tokens') || Object.hasOwn(usage, 'cache_creation_input_tokens')
         ? {
@@ -206,6 +209,7 @@ class AnthropicAdapter extends BaseProviderAdapter {
       toProviderPayload(request),
       this.headers(),
       this.timeoutSeconds,
+      request.signal,
     )
     return this.buildCompletionResponse(request, fromProviderResponse(data), started)
   }

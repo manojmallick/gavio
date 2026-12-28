@@ -32,7 +32,7 @@ from ..tool_calling import (
     tool_specs,
 )
 from ..types import FinishReason, Message, TokenUsage, ToolCall
-from ._http import post_json
+from ._http import cancellation_kwargs, post_json
 from .base import ProviderAdapter
 
 _DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
@@ -81,7 +81,8 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
         call = part.get("functionCall")
         if call is not None:
             tool_calls.append(_from_native_call(len(tool_calls), call))
-    usage = payload.get("usageMetadata") or {}
+    raw_usage = payload.get("usageMetadata")
+    usage = raw_usage if isinstance(raw_usage, dict) else {}
     prompt_tokens = usage.get("promptTokenCount", 0)
     completion_tokens = usage.get("candidatesTokenCount", 0)
     usage_breakdown = (
@@ -107,7 +108,13 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
         ),
+        model_version=payload.get("modelVersion"),
         usage_breakdown=usage_breakdown,
+        usage_basis=(
+            "provider-reported"
+            if "promptTokenCount" in usage and "candidatesTokenCount" in usage
+            else "unknown"
+        ),
     )
 
 
@@ -236,7 +243,11 @@ class GeminiAdapter(ProviderAdapter):
             f"?key={self._api_key}"
         )
         data = await post_json(
-            url, to_provider_payload(request), {}, timeout=self.timeout_seconds
+            url,
+            to_provider_payload(request),
+            {},
+            timeout=self.timeout_seconds,
+            **cancellation_kwargs(request.cancellation_token),
         )
         return self._build_completion_response(request, from_provider_response(data), started)
 

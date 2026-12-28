@@ -22,7 +22,21 @@ public record ProviderCompletion(
         TokenUsage usage,
         String modelVersion,
         String providerRequestId,
-        Integer providerStatusCode) {
+        Integer providerStatusCode,
+        String usageBasis) {
+
+    /** Existing constructor for provider parsers before usage-basis tracking. */
+    public ProviderCompletion(
+            String content,
+            List<ToolCall> toolCalls,
+            FinishReason finishReason,
+            TokenUsage usage,
+            String modelVersion,
+            String providerRequestId,
+            Integer providerStatusCode) {
+        this(content, toolCalls, finishReason, usage, modelVersion,
+                providerRequestId, providerStatusCode, "provider-reported");
+    }
 
     /** Existing constructor for hand-built completions and vector tests. */
     public ProviderCompletion(
@@ -38,6 +52,7 @@ public record ProviderCompletion(
         content = content == null ? "" : content;
         toolCalls = toolCalls == null ? List.of() : List.copyOf(toolCalls);
         usage = usage == null ? new TokenUsage() : usage;
+        usageBasis = usageBasis == null ? "provider-reported" : usageBasis;
     }
 
     /** The spec (camelCase) shape the shared test vectors use. */

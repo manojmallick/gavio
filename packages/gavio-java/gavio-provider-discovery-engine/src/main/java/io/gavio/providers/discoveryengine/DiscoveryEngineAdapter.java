@@ -201,7 +201,8 @@ public final class DiscoveryEngineAdapter extends AbstractProviderAdapter {
                         PricingProvider.estimateTokens(content)),
                 null,
                 payload.get("__gavioProviderRequestId") instanceof String requestId ? requestId : null,
-                payload.get("__gavioProviderStatusCode") instanceof Number status ? status.intValue() : null);
+                payload.get("__gavioProviderStatusCode") instanceof Number status ? status.intValue() : null,
+                "estimated-from-text");
     }
 
     @Override
@@ -214,7 +215,8 @@ public final class DiscoveryEngineAdapter extends AbstractProviderAdapter {
                 request, mode, includeCitations, ignoreAdversarialQuery, pageSize);
         Map<String, String> requestHeaders = headers();
         long started = System.nanoTime();
-        return HttpJson.postJson(url(mode), payload, requestHeaders, timeoutSeconds)
+        return HttpJson.postJson(url(mode), payload, requestHeaders, timeoutSeconds,
+                        request.cancellationToken())
                 .thenApply(data -> {
                     GavioResponse response = buildCompletionResponse(
                             request,

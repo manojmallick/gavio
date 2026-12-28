@@ -38,6 +38,28 @@ class ProviderError(GavioError):
         )
 
 
+class ProviderCancelledError(GavioError):
+    """A provider request was cancelled before or after dispatch."""
+
+    def __init__(self, provider_dispatched: bool) -> None:
+        self.provider_dispatched = provider_dispatched
+        self.cost_assessment = {
+            "status": "unknown" if provider_dispatched else "not-applicable",
+            "amount": None,
+            "amountUsd": None,
+            "reason": (
+                "provider-acceptance-unknown"
+                if provider_dispatched
+                else "cancelled-before-provider-dispatch"
+            ),
+        }
+        super().__init__(
+            "provider request cancelled after dispatch; spend is unknown"
+            if provider_dispatched
+            else "provider request cancelled before dispatch"
+        )
+
+
 class MalformedToolCallError(ProviderError):
     """The provider returned a tool call whose arguments are not a JSON object.
 

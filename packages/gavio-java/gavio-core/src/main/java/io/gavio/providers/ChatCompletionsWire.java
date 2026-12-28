@@ -97,7 +97,9 @@ public final class ChatCompletionsWire {
                 ToolCalling.normaliseFinishReason(
                         finish == null ? null : finish.toString(), FINISH_REASONS, toolCalls),
                 new TokenUsage(asInt(usage.get("prompt_tokens")), asInt(usage.get("completion_tokens"))),
-                model == null ? null : model.toString(), requestId, statusCode);
+                model == null ? null : model.toString(), requestId, statusCode,
+                usage.containsKey("prompt_tokens") && usage.containsKey("completion_tokens")
+                        ? "provider-reported" : "unknown");
     }
 
     /** Return an inclusive input/cache breakdown when cached prompt tokens are reported. */

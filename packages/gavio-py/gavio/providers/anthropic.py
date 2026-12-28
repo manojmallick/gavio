@@ -27,7 +27,7 @@ from ..tool_calling import (
     tool_specs,
 )
 from ..types import FinishReason, Message, TokenUsage, ToolCall
-from ._http import post_json
+from ._http import cancellation_kwargs, post_json
 from .base import ProviderAdapter
 
 _DEFAULT_BASE_URL = "https://api.anthropic.com/v1"
@@ -72,7 +72,8 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
     blocks = payload.get("content") or []
     content = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
     tool_calls = [_from_native_block(b) for b in blocks if b.get("type") == "tool_use"]
-    usage = payload.get("usage") or {}
+    raw_usage = payload.get("usage")
+    usage = raw_usage if isinstance(raw_usage, dict) else {}
     return ProviderCompletion(
         content=content,
         tool_calls=tool_calls,
@@ -86,6 +87,11 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
         model_version=payload.get("model"),
         provider_request_id=payload.get("__gavioProviderRequestId"),
         provider_status_code=payload.get("__gavioProviderStatusCode"),
+        usage_basis=(
+            "provider-reported"
+            if "input_tokens" in usage and "output_tokens" in usage
+            else "unknown"
+        ),
         usage_breakdown=(
             {
                 "inputTokens": int(usage.get("input_tokens", 0)),
@@ -211,6 +217,7 @@ class AnthropicAdapter(ProviderAdapter):
             to_provider_payload(request),
             self._headers(),
             timeout=self.timeout_seconds,
+            **cancellation_kwargs(request.cancellation_token),
         )
         return self._build_completion_response(request, from_provider_response(data), started)
 

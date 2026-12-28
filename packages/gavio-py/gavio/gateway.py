@@ -10,8 +10,9 @@ from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
 
+from .cancellation import CancellationToken
 from .context import InterceptorContext
-from .exceptions import ConfigurationError
+from .exceptions import ConfigurationError, ProviderCancelledError
 from .exporters.base import GavioRuntimeExporter
 from .inspector import Inspector, InspectorConfig
 from .inspector.emitter import TraceEmitter
@@ -116,6 +117,7 @@ class Gateway:
         parent_trace_id: str | None = None,
         session_id: str | None = None,
         residency: str | list[str] | None = None,
+        cancellation_token: CancellationToken | None = None,
         metadata: dict[str, Any] | None = None,
         images: list[bytes] | None = None,
         lineage: PromptLineage | None = None,
@@ -131,6 +133,7 @@ class Gateway:
             parent_trace_id=parent_trace_id,
             session_id=session_id,
             residency=residency,
+            cancellation_token=cancellation_token,
             options=options,
             metadata=metadata or {},
             images=images or [],
@@ -281,6 +284,9 @@ class Gateway:
 
         async def base(request: GavioRequest) -> GavioResponse:
             enforce_residency(request.residency, self._adapter.endpoint_regions, ctx)
+            if request.cancellation_token is not None and request.cancellation_token.cancelled:
+                dispatched = int(ctx.state.get("gavio:provider-dispatch-count", 0)) > 0
+                raise ProviderCancelledError(dispatched)
             ctx.state["gavio:provider-dispatch-count"] = (
                 int(ctx.state.get("gavio:provider-dispatch-count", 0)) + 1
             )

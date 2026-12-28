@@ -88,7 +88,7 @@ public final class OpenRouterAdapter extends AbstractProviderAdapter {
         Map<String, String> headers = headers();
         Map<String, Object> payload = toProviderPayload(request);
 
-        return HttpJson.postJson(url(), payload, headers, timeoutSeconds)
+        return HttpJson.postJson(url(), payload, headers, timeoutSeconds, request.cancellationToken())
                 .thenApply(data -> buildCompletionResponse(
                         request, fromProviderResponse(data), started,
                         ChatCompletionsWire.usageBreakdownFromResponse(data)));

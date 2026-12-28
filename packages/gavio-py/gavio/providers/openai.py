@@ -29,7 +29,7 @@ from ..tool_calling import (
     tool_specs,
 )
 from ..types import FinishReason, Message, TokenUsage, ToolCall
-from ._http import post_json
+from ._http import cancellation_kwargs, post_json
 from .base import ProviderAdapter
 
 _DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -69,7 +69,8 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
     tool_calls = [
         _from_native_call(index, raw) for index, raw in enumerate(message.get("tool_calls") or [])
     ]
-    usage = payload.get("usage") or {}
+    raw_usage = payload.get("usage")
+    usage = raw_usage if isinstance(raw_usage, dict) else {}
     prompt_tokens = usage.get("prompt_tokens", 0)
     completion_tokens = usage.get("completion_tokens", 0)
     prompt_details = usage.get("prompt_tokens_details") or {}
@@ -97,6 +98,11 @@ def from_provider_response(payload: dict[str, Any]) -> ProviderCompletion:
         model_version=payload.get("model"),
         provider_request_id=payload.get("__gavioProviderRequestId"),
         provider_status_code=payload.get("__gavioProviderStatusCode"),
+        usage_basis=(
+            "provider-reported"
+            if "prompt_tokens" in usage and "completion_tokens" in usage
+            else "unknown"
+        ),
         usage_breakdown=usage_breakdown,
     )
 
@@ -186,6 +192,7 @@ class OpenAIAdapter(ProviderAdapter):
             to_provider_payload(request),
             self._headers(),
             timeout=self.timeout_seconds,
+            **cancellation_kwargs(request.cancellation_token),
         )
         return self._build_completion_response(request, from_provider_response(data), started)
 

@@ -4,7 +4,7 @@ description: "Current Gavio roadmap, release status, feature IDs, implementation
 
 # Gavio roadmap: v3.2 → v5.0
 
-Status — updated 2026-12-27 · v4.0.0 released · v4.0.1 release gate held · v4.1 B1 matrix passed locally, owner review pending · external evidence goals remain open
+Status — updated 2026-12-28 · v4.0.0 released · v4.0.1 release gate held · v4.1 B1 merged; B2 cases pass in all three SDKs across six current paths · external evidence goals remain open
 
 This roadmap tracks Gavio from the released v3.3.0 line through the planned v5.0
 platform. The release dates below are historical targets. Current release and
@@ -23,8 +23,8 @@ extension path.
 | `3.3` | Semantic eval | Released as `3.3.0` on 2026-12-20 | Tiered LLM-judge eval inside the eval runner |
 | `3.4` | Agents | Implementation merged, case study gate open, work carried into the direct v4.0 target | Task-level cost and success across multi-agent runs |
 | `4.0` | EU Compliance Edition | Released as `4.0.0` to PyPI, npm, and Maven Central on 2026-12-25; supported-runtime CI passed and external evidence goals remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
-| `4.0.1` | Cost attribution diagnostics | PR #181 merged; release remains on hold pending checkpoint evidence and owner review | Report incomplete audit group dimensions without changing persisted audit records |
-| `4.1` | Provider coverage and routing | Planned after the `4.0.1` checkpoint; B1 attribution implementation and its eight-fixture 3×3 matrix pass locally, with owner review pending under [issue #119](https://github.com/manojmallick/gavio/issues/119) | At least eight maintained provider paths, policy routing, and failover |
+| `4.0.1` | Cost attribution diagnostics | PR #181 and Checkpoint A in PR #182 are merged; release remains on hold pending support-policy dates and the AuditRecord compatibility decision | Report incomplete audit group dimensions without changing persisted audit records |
+| `4.1` | Provider coverage and routing | B1 implementation is merged; B2 offline cases cover six current paths with 84 test instances passing in Python, JavaScript, and Java. The full JavaScript suite, typecheck, build, and package smoke pass. [Issue #183](https://github.com/manojmallick/gavio/issues/183) remains open for review. [Issue #119](https://github.com/manojmallick/gavio/issues/119) remains open for its separate schema/persistence question | Provider path count and capability exit gate pending B2 review; policy routing and failover |
 | `4.2` | Ecosystem and shared governance | Planned after `4.1` | Supported framework integrations, shared budget storage, and resilient MCP |
 | `4.3` | Assurance and hardening | Planned after `4.2` | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
 | `5.0` | Platform and community | Planned | Plugin SDK, outside maintainers, API freeze |
@@ -164,35 +164,42 @@ stderr, applies the report's `--since` filter, and leaves JSON output unchanged.
 The audit schema and hash-chain inputs stay unchanged. The JSONL audit sink
 does not persist `costDimensions` by default. The separate v4.1 B1 foundation
 reads the existing runtime-event JSONL. Its eight P1 fixtures and 3×3 local
-producer/consumer matrix pass, with owner review pending under issue
-[#119](https://github.com/manojmallick/gavio/issues/119). See the [v4.0.1 and
-v4.1 status](./v4.0.1-v4.1-status.md).
+producer/consumer matrix pass and merged in PR #182. Issue
+[#119](https://github.com/manojmallick/gavio/issues/119) remains open for the
+separate AuditRecord schema and persistence decision. See the [v4.0.1 and v4.1
+status](./v4.0.1-v4.1-status.md).
 
 ## v4.1: Provider coverage and routing
 
 Adds maintained adapters for major cloud and self-hosted inference paths, then
-routes requests with explicit policy and evidence. The target is eight
-maintained provider paths across the three SDKs, based on the five current
-paths plus Bedrock, Mistral, and vLLM/TGI. This is practical breadth for the
-target enterprise use cases, with a maintained catalogue and shared conformance
-coverage.
+routes requests with explicit policy and evidence. The original eight-path
+target used a five-current-path baseline. The B2 source inventory finds six
+maintained inference adapters across all three SDKs, plus Discovery Engine as a
+separate search/grounding integration. OpenRouter was omitted from the original
+count even though it has a dedicated adapter. If Bedrock, Mistral, and the
+combined vLLM/TGI compatibility path all ship, the draft inference-path count
+is nine. The count and corresponding release gate remain for owner review in
+[the provider capability matrix](./provider-matrix.md) and [issue #183](https://github.com/manojmallick/gavio/issues/183).
 
 The B1 cost attribution foundation has a passing local eight-fixture 3×3
-producer/consumer matrix. Owner review remains open. See the [v4.0.1 and v4.1
+producer/consumer matrix and merged in PR #182. Issue #119 remains open for the
+separate AuditRecord persistence and schema decision. See the [v4.0.1 and v4.1
 status](./v4.0.1-v4.1-status.md) for results and limits.
 
 | ID | Feature | Done when |
 |---|---|---|
 | `F-ADP-04` | AWS Bedrock adapter with declared regions | Shared vectors pass in all three SDKs and EU residency routing is verified |
 | `F-ADP-06` | Mistral La Plateforme adapter | Shared vectors cover chat, streaming, tool calls, errors, pricing metadata, and declared regions |
-| `F-ADP-07` | vLLM/TGI and OpenAI-compatible self-hosted adapter | Health checks, tool calls, streaming, and region declarations pass the shared vectors |
+| `F-ADP-07` | vLLM/TGI and OpenAI-compatible self-hosted adapter | Health checks, tool calls, streaming, and region declarations pass shared vectors; engine versions and support status are reported separately |
 | `F-ROUTE-01` | Policy-based routing by model capability, region, budget, and configured weights | All SDKs make the same routing decision for shared vectors and record the selected provider and reason |
 | `F-ROUTE-02` | Ordered fallback, bounded retries, and circuit breaking | Fault-injection tests cover timeout, rate limit, authentication, and server errors without bypassing residency or budget policy |
 
-**Exit gate:** the provider matrix lists capabilities and declared regions for
-all eight paths. Shared vectors pass in Python, JavaScript, and Java. Routing
-failure tests and reproducible benchmarks are published. No provider is scored
-as covered when its capability row is untested.
+**Exit gate:** the owner accepts a canonical provider-path count and the matrix
+lists capabilities and declared regions for every accepted path. Shared
+vectors pass in Python, JavaScript, and Java. Routing failure tests and
+reproducible benchmarks are published. No provider is scored as covered when
+its capability row is untested. The draft matrix currently records six
+inference paths plus three planned adapters; this is not a passed release gate.
 
 The five feature IDs above remain the v4.1 implementation scope. Cost-event
 persistence has no assigned v4.1 feature ID. Shared PostgreSQL reservations
@@ -244,7 +251,7 @@ below 4 until the listed evidence is public and reviewable.
 | Category | Target release | Evidence required to claim at least 4/5 |
 |---|---|---|
 | Policy and guardrails | v4.0, sustained through v4.2 | 120-label privacy suite with false-positive and false-negative results. External review of policy mappings and no SDK parity gaps |
-| Provider breadth | v4.1 | Eight maintained provider paths with a public capability and region matrix and shared conformance vectors in all three SDKs |
+| Provider breadth | v4.1 | Nine inference paths (six current plus Bedrock, Mistral, and vLLM/TGI) with a public capability and region matrix and passing shared conformance vectors in all three SDKs; Discovery Engine is tracked separately |
 | Routing and failover | v4.1 | Weighted and policy routing plus ordered fallback. Failure injection proves budget and residency rules hold through retries |
 | Observability and tracing | v4.0 | Correlated trace, attempt, provider, model, event, and cost identifiers survive retries and appear in generated evidence across SDKs |
 | Evaluation and quality workflows | v4.0 | Independent 300-case evaluation publishes agreement and cost per case. Rubric calibration catches known-bad outputs |

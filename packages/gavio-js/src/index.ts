@@ -289,6 +289,7 @@ export {
   GavioError,
   ConfigurationError,
   ProviderError,
+  ProviderCancelledError,
   ProviderUnavailableError,
   RateLimitError,
   ServerError,

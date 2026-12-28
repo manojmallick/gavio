@@ -74,6 +74,7 @@ export class OpenRouterAdapter extends BaseProviderAdapter {
       toProviderPayload(request),
       this.headers(),
       this.timeoutSeconds,
+      request.signal,
     )
     return this.buildCompletionResponse(request, fromProviderResponse(data), started)
   }

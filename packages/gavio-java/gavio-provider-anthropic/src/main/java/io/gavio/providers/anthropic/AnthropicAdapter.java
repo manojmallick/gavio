@@ -144,7 +144,9 @@ public final class AnthropicAdapter extends AbstractProviderAdapter {
                 ToolCalling.normaliseFinishReason(
                         stopReason == null ? null : stopReason.toString(), FINISH_REASONS, toolCalls),
                 new TokenUsage(asInt(usage.get("input_tokens")), asInt(usage.get("output_tokens"))),
-                model == null ? null : model.toString(), requestId, statusCode);
+                model == null ? null : model.toString(), requestId, statusCode,
+                usage.containsKey("input_tokens") && usage.containsKey("output_tokens")
+                        ? "provider-reported" : "unknown");
     }
 
     /** Return a cache-aware usage breakdown when the provider supplied cache fields. */
@@ -170,7 +172,8 @@ public final class AnthropicAdapter extends AbstractProviderAdapter {
         Map<String, String> headers = headers();
         Map<String, Object> payload = toProviderPayload(request);
 
-        return HttpJson.postJson(baseUrl + "/messages", payload, headers, timeoutSeconds)
+        return HttpJson.postJson(baseUrl + "/messages", payload, headers, timeoutSeconds,
+                        request.cancellationToken())
                 .thenApply(data -> buildCompletionResponse(
                         request, fromProviderResponse(data), started, usageBreakdownFromResponse(data)));
     }

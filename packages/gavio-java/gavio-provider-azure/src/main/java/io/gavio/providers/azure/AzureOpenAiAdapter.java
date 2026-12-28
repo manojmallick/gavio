@@ -64,7 +64,8 @@ public final class AzureOpenAiAdapter extends AbstractProviderAdapter {
         long started = System.nanoTime();
         Map<String, Object> payload = toProviderPayload(request);
 
-        return HttpJson.postJson(url(request), payload, Map.of("api-key", apiKey), timeoutSeconds)
+        return HttpJson.postJson(url(request), payload, Map.of("api-key", apiKey), timeoutSeconds,
+                        request.cancellationToken())
                 .thenApply(data -> buildCompletionResponse(
                         request, fromProviderResponse(data), started,
                         ChatCompletionsWire.usageBreakdownFromResponse(data)));

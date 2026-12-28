@@ -79,6 +79,7 @@ class DiscoveryEngineAdapterTest {
             var completion = DiscoveryEngineAdapter.fromProviderResponse(
                     payload, String.valueOf(testCase.get("promptText")));
             assertEquals(testCase.get("expectedContent"), completion.content());
+            assertEquals("estimated-from-text", completion.usageBasis());
             assertEquals(
                     Json.parse(Json.write(testCase.get("expectedGrounding"))),
                     Json.parse(Json.write(DiscoveryEngineAdapter.extractGroundingMetadata(payload))));
@@ -128,6 +129,8 @@ class DiscoveryEngineAdapterTest {
                     Json.parseObject(requestBody.get()));
             assertEquals("Grounded answer.", response.content());
             assertEquals("discovery_engine", response.provider());
+            assertEquals("estimated-from-text", response.metadata().get("usageBasis"));
+            assertEquals("unknown", map(response.metadata().get("gavioCostAssessment")).get("status"));
             assertEquals("answer", map(response.metadata().get("grounding")).get("mode"));
         } finally {
             server.stop(0);

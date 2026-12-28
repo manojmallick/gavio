@@ -106,7 +106,9 @@ public final class OllamaAdapter extends AbstractProviderAdapter {
                 ToolCalling.normaliseFinishReason(
                         done == null ? null : done.toString(), FINISH_REASONS, toolCalls),
                 new TokenUsage(asInt(payload.get("prompt_eval_count")), asInt(payload.get("eval_count"))),
-                model == null ? null : model.toString(), requestId, statusCode);
+                model == null ? null : model.toString(), requestId, statusCode,
+                payload.containsKey("prompt_eval_count") && payload.containsKey("eval_count")
+                        ? "provider-reported" : "unknown");
     }
 
     @Override
@@ -114,7 +116,8 @@ public final class OllamaAdapter extends AbstractProviderAdapter {
         long started = System.nanoTime();
         Map<String, Object> payload = toProviderPayload(request);
 
-        return HttpJson.postJson(baseUrl + "/api/chat", payload, Map.of(), timeoutSeconds)
+        return HttpJson.postJson(baseUrl + "/api/chat", payload, Map.of(), timeoutSeconds,
+                        request.cancellationToken())
                 .thenApply(data -> buildCompletionResponse(
                         request, fromProviderResponse(data), started));
     }
