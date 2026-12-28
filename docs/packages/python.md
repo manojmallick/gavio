@@ -207,10 +207,19 @@ PiiGuard(scanners=policy_pack_scanners(core_policy_pack(), fintech, custom))
 | Discovery Engine / Vertex AI Search | `"discovery_engine"` / `Provider.DISCOVERY_ENGINE` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` | `discovery_engine` (default label) |
 | OpenRouter | `"openrouter"` / `Provider.OPENROUTER` | `OPENROUTER_API_KEY` | `openai/gpt-4o` (default) |
 | Ollama | `"ollama"` / `Provider.OLLAMA` | — (local; `OLLAMA_HOST`) | any pulled model, e.g. `llama3.2` — cost $0 |
+| Mistral La Plateforme (v4.1 candidate) | `"mistral"` / `Provider.MISTRAL` | `MISTRAL_API_KEY` | e.g. `mistral-small-latest` |
 | Mock | `"mock"` / dev mode | — | `mock` |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; OpenRouter was added
 in **v0.13.0**. Every adapter uses stdlib HTTP (no vendor SDK).
+
+The v4.1 Mistral candidate uses native `/v1/chat/completions`. Select an
+official host with `MistralAdapter(region="global" | "eu" | "us")`. Only
+official EU/US hosts declare inference jurisdiction. Global and arbitrary
+custom base URLs remain unknown for residency. Complete calls support function
+tools and provider usage. Text streaming rejects tools and reports estimated
+usage because the shared stream API exposes strings only. No bundled Mistral
+rate card is implied.
 
 ### Google Discovery Engine / Vertex AI Search (F-ADP-05)
 
@@ -257,7 +266,7 @@ gw = (Gateway.builder()
 
 ### Tool calling (F-ADP-03)
 
-OpenAI, Azure OpenAI, OpenRouter, Anthropic, Gemini, and Ollama share one tool-calling
+OpenAI, Azure OpenAI, OpenRouter, Mistral, Anthropic, Gemini, and Ollama share one tool-calling
 shape. Declare `tools` (the same `ToolDefinition` dicts Tool Runtime uses), read
 `response.tool_calls`, and answer with tool-role messages — the adapter translates to and
 from each provider's native format, parallel calls included.

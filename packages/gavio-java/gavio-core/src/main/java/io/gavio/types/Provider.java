@@ -10,6 +10,7 @@ public enum Provider {
     OPENROUTER("openrouter"),
     OLLAMA("ollama"),
     BEDROCK("bedrock"),
+    MISTRAL("mistral"),
     COHERE("cohere"),
     MOCK("mock");
 

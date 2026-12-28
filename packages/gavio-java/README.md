@@ -148,10 +148,18 @@ GavioResponse resp = gw.complete(
 ```
 
 `OpenAiAdapter`, `GeminiAdapter`, `AzureOpenAiAdapter`,
-`DiscoveryEngineAdapter`, `OpenRouterAdapter`, and `OllamaAdapter` work the
+`DiscoveryEngineAdapter`, `OpenRouterAdapter`, `OllamaAdapter`, and the v4.1
+candidate `MistralAdapter` work the
 same way — switching providers is a config change, never an application change.
 Reliability policies implement `ExecutorPolicy`
 and wrap the provider executor — the first registered is outermost.
+
+The Mistral candidate reads `MISTRAL_API_KEY` by default and supports the
+official `global`, `eu`, and `us` inference hosts. Only official EU/US hosts
+declare inference jurisdiction. Global and arbitrary custom base URLs remain
+unknown for residency. Complete calls support function tools and
+provider-reported usage. Text streaming rejects tool-bearing requests and
+reports estimated token usage because the shared stream API returns text only.
 
 Streaming buffers the provider stream (`F-REL-06`) so post-interceptors run on
 the complete response — the publisher emits the fully processed content:
@@ -364,7 +372,8 @@ Every feature is an interceptor you compose explicitly — no hidden magic.
   `GavioTestKit` + `MockProvider` + `GavioAssertions` in `gavio-testing`
   (`F-DX-03`), `GavioOpenAI` drop-in shim (`F-DX-04`).
 - **Providers** — OpenAI, Anthropic, Gemini, Azure OpenAI, Discovery Engine /
-  Vertex AI Search, OpenRouter, Ollama, AWS Bedrock Converse, Mock — all over `java.net.http.HttpClient`.
+  Vertex AI Search, OpenRouter, Ollama, AWS Bedrock Converse, Mistral La
+  Plateforme (v4.1 candidate), Mock — all over `java.net.http.HttpClient`.
 
 See the [documentation site](https://manojmallick.github.io/gavio), the
 [Java guide](../../docs/packages/java.md), the runnable

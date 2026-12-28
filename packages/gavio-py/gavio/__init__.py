@@ -87,7 +87,7 @@ from .prompts import (
     evaluate_prompt_version_gate,
     evaluate_prompt_workflow,
 )
-from .providers import BedrockAdapter, RegionAwareAdapter, with_endpoint_regions
+from .providers import BedrockAdapter, MistralAdapter, RegionAwareAdapter, with_endpoint_regions
 from .request import GavioRequest
 from .residency import EndpointRegion, ResidencyRequirement, evaluate_residency
 from .response import GavioResponse
@@ -145,6 +145,7 @@ __all__ = [
     "evaluate_residency",
     "RegionAwareAdapter",
     "BedrockAdapter",
+    "MistralAdapter",
     "with_endpoint_regions",
     "GavioResponse",
     "PricingProvider",

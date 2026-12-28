@@ -241,10 +241,19 @@ const guard = piiGuard({ scanners: policyPackScanners(corePolicyPack(), fintech,
 | Discovery Engine / Vertex AI Search | `'discovery_engine'` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` |
 | OpenRouter | `'openrouter'` | `OPENROUTER_API_KEY` |
 | Ollama | `'ollama'` | — (local; `OLLAMA_HOST`) |
+| Mistral La Plateforme (v4.1 candidate) | `'mistral'` | `MISTRAL_API_KEY` |
 | Mock | dev mode / `mockProvider()` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; OpenRouter was added
 in **v0.13.0**.
+
+The v4.1 Mistral candidate uses native `/v1/chat/completions`. Select an
+official host with `mistralAdapter({ region: 'global' | 'eu' | 'us' })` from
+`gavio/providers`. Only official EU/US hosts declare inference jurisdiction.
+Global and arbitrary custom base URLs remain unknown for residency. Complete
+requests support function tools and provider usage. Text streams reject tools
+and report estimated token usage because the shared stream API exposes strings
+only. No bundled Mistral rate card is implied.
 
 ### Google Discovery Engine / Vertex AI Search (F-ADP-05)
 
@@ -289,7 +298,7 @@ Adapters use native `fetch` — no `node-fetch` or vendor SDK.
 
 ### Tool calling (F-ADP-03)
 
-OpenAI, Azure OpenAI, OpenRouter, Anthropic, Gemini, and Ollama share one tool-calling
+OpenAI, Azure OpenAI, OpenRouter, Mistral, Anthropic, Gemini, and Ollama share one tool-calling
 shape. Declare `tools` (the same `ToolDefinition` objects Tool Runtime uses), read
 `response.toolCalls`, and answer with tool-role messages — the adapter translates to and
 from each provider's native format, parallel calls included.
@@ -327,7 +336,8 @@ from `gavio/interceptors/tool-runtime`. Cached responses never replay a tool cal
 requests that declare `tools` skip the semantic cache level.
 
 The pure translators are exported from `gavio/providers` as `openaiToProviderPayload` /
-`openaiFromProviderResponse` (OpenRouter uses the same pair), `azureOpenai…`, `anthropic…`,
+`openaiFromProviderResponse` (OpenRouter uses the same pair), `mistralToProviderPayload` /
+`mistralFromProviderResponse`, `azureOpenai…`, `anthropic…`,
 `gemini…`, and `ollama…` — no network involved. Arguments are hashed over canonical JSON, so
 keep integers and strings in arguments you intend to audit: JavaScript cannot tell `1.0` from
 `1`, and numbers beyond 2^53 lose precision.

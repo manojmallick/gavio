@@ -70,6 +70,7 @@ implementation("io.github.manojmallick:gavio-interceptor-pii:4.0.0")
 | `gavio-provider-azure` | `AzureOpenAiAdapter` |
 | `gavio-provider-openrouter` | `OpenRouterAdapter` |
 | `gavio-provider-ollama` | `OllamaAdapter` (local, free) |
+| `gavio-provider-mistral` (v4.1 candidate) | `MistralAdapter` |
 | `gavio-testing` | `GavioTestKit`, `MockProvider`, `GavioAssertions` |
 
 ---
@@ -434,10 +435,18 @@ var guard = PiiGuard.builder()
 | Discovery Engine / Vertex AI Search | `DISCOVERY_ENGINE` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` |
 | OpenRouter | `OPENROUTER` | `OPENROUTER_API_KEY` |
 | Ollama | `OLLAMA` | — (local; `OLLAMA_HOST`) |
+| Mistral La Plateforme (v4.1 candidate) | `MISTRAL` | `MISTRAL_API_KEY` |
 | Mock | dev mode / `MockProvider` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; OpenRouter was added
 in **v0.13.0** (add the matching `gavio-provider-*` artifact).
+
+The Mistral candidate uses native `/v1/chat/completions` and supports the
+official `global`, `eu`, and `us` inference hosts. Only official EU/US hosts
+declare inference jurisdiction. Global and arbitrary custom base URLs remain
+unknown for residency. Complete calls support function tools and provider
+usage. Text streams reject tools and report estimated usage because the shared
+stream API exposes strings only. No bundled Mistral rate card is implied.
 
 ### Google Discovery Engine / Vertex AI Search (F-ADP-05)
 
@@ -481,7 +490,7 @@ JSON reader/writer — no external JSON dependency.
 
 ### Tool calling (F-ADP-03)
 
-OpenAI, Azure OpenAI, OpenRouter, Anthropic, Gemini, and Ollama share one tool-calling
+OpenAI, Azure OpenAI, OpenRouter, Mistral, Anthropic, Gemini, and Ollama share one tool-calling
 shape. Declare `tools` (the same `ToolDefinition` maps Tool Runtime uses), read
 `response.toolCalls()`, and answer with tool-role messages — the adapter translates to and
 from each provider's native format, parallel calls included.
@@ -525,7 +534,7 @@ and requests that declare `tools` skip the semantic cache level.
 
 The pure translators are public static methods on each adapter — `toProviderPayload(request)`
 and `fromProviderResponse(map)` on `OpenAiAdapter`, `AzureOpenAiAdapter`, `OpenRouterAdapter`,
-`AnthropicAdapter`, `GeminiAdapter`, and `OllamaAdapter` — with no network involved. The
+`AnthropicAdapter`, `GeminiAdapter`, `OllamaAdapter`, and `MistralAdapter` — with no network involved. The
 Chat Completions mapping the first three share lives in `gavio-core`, so none of those modules
 depends on another. A provider tool call whose arguments are not a JSON object raises
 `MalformedToolCallException`; its message names the tool, never the arguments. Arguments are
