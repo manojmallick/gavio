@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "algorithm": "fnv1a32-weighted-v1",
+  "cases": [
+    {
+      "id": "weighted-sorted-routes",
+      "seed": "v4.1-demo",
+      "requestKey": "case-001",
+      "routes": [
+        { "routeId": "gamma", "weight": 2 },
+        { "routeId": "alpha", "weight": 1 },
+        { "routeId": "beta", "weight": 3 }
+      ],
+      "expectedHash": "4142fdac",
+      "expectedBucket": 4,
+      "expectedRoute": "gamma"
+    },
+    {
+      "id": "same-weight-tie",
+      "seed": "shared-seed",
+      "requestKey": "tools-request",
+      "routes": [
+        { "routeId": "c", "weight": 1 },
+        { "routeId": "b", "weight": 2 },
+        { "routeId": "a", "weight": 2 }
+      ],
+      "expectedHash": "4e075571",
+      "expectedBucket": 3,
+      "expectedRoute": "b"
+    },
+    {
+      "id": "weighted-region-pool",
+      "seed": "gavio-route-v1",
+      "requestKey": "trace-0003",
+      "routes": [
+        { "routeId": "us", "weight": 4 },
+        { "routeId": "eu", "weight": 1 }
+      ],
+      "expectedHash": "8e40b92a",
+      "expectedBucket": 3,
+      "expectedRoute": "us"
+    },
+    {
+      "id": "unicode-route-id-order",
+      "seed": "route-unicode-v1",
+      "requestKey": "unicode-key",
+      "routes": [
+        { "routeId": "z-route", "weight": 1 },
+        { "routeId": "ä-route", "weight": 1 },
+        { "routeId": "alpha", "weight": 1 }
+      ],
+      "expectedHash": "715565a3",
+      "expectedBucket": 0,
+      "expectedRoute": "alpha"
+    }
+  ]
+}

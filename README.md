@@ -212,7 +212,7 @@ pipeline in reverse order:
           │                                             │ Discovery Engine ·   │        │
           │                                             │ OpenRouter · Ollama ·│        │
           │                                             │ Bedrock · Mistral ·  │        │
-          │                                             │ Mock                 │        │
+          │                                             │ vLLM/TGI · Mock      │        │
           │                                             └──────────┬──────────┘        │
           │           Guardrails ◀─ RiskScorer ◀─ PiiRestore ◀─────┘                   │
  ◀─────── │   POST ◀─ Metrics ◀─ AuditInterceptor (hash-chained record)                │ response
@@ -321,11 +321,16 @@ compared side by side.
 | 42 | Persisted Cost Attribution — group exact modeled spend by dispatched provider attempt and preserve fallback and missing-coverage evidence | [py](./examples/python/42-cost-attribution-report/) | [js](./examples/javascript/42-cost-attribution-report/) | [java](./examples/java/42-cost-attribution-report/) | no |
 | 43 | AWS Bedrock Converse — offline payload preview, explicit live-call opt-in, token usage, request ID, and residency policy | [py](./examples/python/43-bedrock-converse/) | [js](./examples/javascript/43-bedrock-converse/) | [java](./examples/java/43-bedrock-converse/) | optional |
 | 44 | Mistral Chat and Token Accounting — offline native payload preview, explicit live-call opt-in, token usage, cost assessment, request ID, text streaming, and region caveats | [py](./examples/python/44-mistral-chat/) | [js](./examples/javascript/44-mistral-chat/) | [java](./examples/java/44-mistral-chat/) | optional |
+| 45 | Self-hosted vLLM and TGI — scripted local call, token tracking, unknown self-hosted pricing, live opt-in, and engine limits | [py](./examples/python/45-self-hosted-vllm-tgi/) | [js](./examples/javascript/45-self-hosted-vllm-tgi/) | [java](./examples/java/45-self-hosted-vllm-tgi/) | no |
+| 46 | Policy Routing and Fallback — deterministic selection, capability/residency/estimate filters, retries, circuit-aware fallback, and Inspector attempts | [py](./examples/python/46-policy-routing/) | [js](./examples/javascript/46-policy-routing/) | [java](./examples/java/46-policy-routing/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. Examples 43 and 44 remain
-offline unless their explicit live-call opt-ins are set. All other examples run
-with no API key and no network.
+offline unless their explicit live-call opt-ins are set. Example 45 uses a
+scripted local server by default and requires `GAVIO_SELF_HOSTED_LIVE=1` before
+it contacts a running vLLM or TGI endpoint. Example 46 uses scripted adapters
+and does not contact a provider. The other examples run without provider
+credentials.
 
 ---
 
@@ -498,6 +503,8 @@ gated by the same [shared test vectors](./test-vectors/).
 | **Google Vertex AI Search / Discovery Engine adapter** — answer/search modes with grounding metadata in all three SDKs | `F-ADP-05` | 3.3.0 |
 | **OpenRouter provider adapter** — direct OpenAI-compatible integration with attribution headers | `F-ADP-02` | 0.13.0 |
 | **Mistral La Plateforme adapter** — native Chat Completions, function calls, text streaming, and official EU/US inference endpoint declarations | `F-ADP-06` | Merged in PR #188; broader v4.1 release gates remain open |
+| **Self-hosted vLLM and TGI adapters** — OpenAI-compatible chat completions and text streaming, tool calls on complete, operator-declared endpoint regions | `F-ADP-07` | Open PR #197; hosted checks pass; narrow vLLM v0.36.0 ARM64 and TGI v3.3.7 x86_64 CPU smokes passed with Qwen2.5-0.5B-Instruct; support claims remain limited to tested pairs |
+| **Policy routing and bounded fallback** — deterministic weighted selection, capability/residency/estimated-cost filters, transient retries, circuit breaking, and Inspector attempt records | `F-ROUTE-01/02` | Open PR #197; shared vectors, local fault-injection tests, and hosted checks pass |
 
 Conformance-tested across all three SDKs on every push and PR
 ([`ci.yml`](./.github/workflows/ci.yml) runs Python 3.10–3.12, Node 18/20/22,

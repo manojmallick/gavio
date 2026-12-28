@@ -21,6 +21,7 @@ from .interceptors.audit import AuditInterceptor
 from .interceptors.base import Interceptor
 from .interceptors.chain import Executor, InterceptorChain
 from .interceptors.reliability.policy import ExecutorPolicy
+from .interceptors.reliability.routing import ACTIVE_ADAPTER_KEY
 from .interceptors.reliability.stream_buffer import StreamBuffer
 from .pricing import PricingProvider
 from .providers import ProviderAdapter, build_adapter
@@ -190,8 +191,9 @@ class Gateway:
             return self._adapter.build_stream_response(req, buffer.text(), started)
 
         emitter = self._inspector.emitter(request) if self._inspector else None
+
         provider_executor = (
-            emitter.wrap_provider_call(self._adapter.provider_name, provider_call)
+            emitter.wrap_provider_call(self._adapter.provider_name, provider_call, ctx)
             if emitter is not None
             else provider_call
         )
@@ -275,22 +277,28 @@ class Gateway:
         emitter: TraceEmitter | None = None,
         call: Executor | None = None,
     ) -> Executor:
-        provider_call = call or self._adapter.complete
-        provider_executor = (
-            emitter.wrap_provider_call(self._adapter.provider_name, provider_call)
-            if emitter is not None
-            else provider_call
-        )
-
         async def base(request: GavioRequest) -> GavioResponse:
-            enforce_residency(request.residency, self._adapter.endpoint_regions_for(request), ctx)
+            active_adapter = ctx.state.get(ACTIVE_ADAPTER_KEY, self._adapter)
+            enforce_residency(request.residency, active_adapter.endpoint_regions_for(request), ctx)
             if request.cancellation_token is not None and request.cancellation_token.cancelled:
                 dispatched = int(ctx.state.get("gavio:provider-dispatch-count", 0)) > 0
                 raise ProviderCancelledError(dispatched)
             ctx.state["gavio:provider-dispatch-count"] = (
                 int(ctx.state.get("gavio:provider-dispatch-count", 0)) + 1
             )
-            return await provider_executor(request)
+            if call is None:
+                provider_call = active_adapter.complete
+            elif active_adapter is self._adapter:
+                provider_call = call
+            elif request.metadata.get("call_type") == "embedding":
+                provider_call = active_adapter.embed
+            else:
+                provider_call = active_adapter.complete
+            if emitter is not None:
+                return await emitter.wrap_provider_call(
+                    active_adapter.provider_name, provider_call, ctx
+                )(request)
+            return await provider_call(request)
 
         executor: Executor = base
         # Wrap so the first-registered policy ends up outermost.

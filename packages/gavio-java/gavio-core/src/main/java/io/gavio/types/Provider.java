@@ -11,6 +11,8 @@ public enum Provider {
     OLLAMA("ollama"),
     BEDROCK("bedrock"),
     MISTRAL("mistral"),
+    VLLM("vllm"),
+    TGI("tgi"),
     COHERE("cohere"),
     MOCK("mock");
 

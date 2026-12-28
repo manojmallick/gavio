@@ -1,0 +1,8 @@
+{
+  "name": "gavio-example-self-hosted-vllm-tgi",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node self-hosted-chat.mjs" },
+  "dependencies": { "gavio": "file:../../../packages/gavio-js" }
+}

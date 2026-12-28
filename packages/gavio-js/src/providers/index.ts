@@ -14,6 +14,7 @@ import { mistralAdapter } from './mistral.js'
 import { ollamaAdapter } from './ollama.js'
 import { openaiAdapter } from './openai.js'
 import { openrouterAdapter } from './openrouter.js'
+import { tgiAdapter, vllmAdapter } from './vllm-tgi.js'
 
 export type { ProviderAdapter } from './base.js'
 export { BaseProviderAdapter } from './base.js'
@@ -48,6 +49,16 @@ export { ollamaAdapter } from './ollama.js'
 export type { OllamaAdapterOptions } from './ollama.js'
 export { mistralAdapter } from './mistral.js'
 export type { MistralAdapterOptions, MistralRegion } from './mistral.js'
+export { tgiAdapter, vllmAdapter } from './vllm-tgi.js'
+export type { SelfHostedAdapterOptions, SelfHostedEngine } from './vllm-tgi.js'
+export {
+  fromProviderResponse as tgiFromProviderResponse,
+  toProviderPayload as tgiToProviderPayload,
+} from './vllm-tgi.js'
+export {
+  fromProviderResponse as vllmFromProviderResponse,
+  toProviderPayload as vllmToProviderPayload,
+} from './vllm-tgi.js'
 export {
   fromProviderResponse as mistralFromProviderResponse,
   toProviderPayload as mistralToProviderPayload,
@@ -101,6 +112,10 @@ export function buildAdapter(
       return bedrockAdapter(opts)
     case Provider.MISTRAL:
       return mistralAdapter(opts)
+    case Provider.VLLM:
+      return vllmAdapter(opts)
+    case Provider.TGI:
+      return tgiAdapter(opts)
     case Provider.DISCOVERY_ENGINE:
       return discoveryEngineAdapter(opts)
     case Provider.OPENROUTER:

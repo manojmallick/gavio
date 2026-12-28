@@ -348,6 +348,22 @@
       "python": { "path": "examples/python/44-mistral-chat" },
       "javascript": { "path": "examples/javascript/44-mistral-chat" },
       "java": { "path": "examples/java/44-mistral-chat" }
+    },
+    {
+      "id": "45",
+      "title": "Self-hosted vLLM and TGI",
+      "needsKey": "no",
+      "python": { "path": "examples/python/45-self-hosted-vllm-tgi" },
+      "javascript": { "path": "examples/javascript/45-self-hosted-vllm-tgi" },
+      "java": { "path": "examples/java/45-self-hosted-vllm-tgi" }
+    },
+    {
+      "id": "46",
+      "title": "Policy Routing and Fallback",
+      "needsKey": "no",
+      "python": { "path": "examples/python/46-policy-routing" },
+      "javascript": { "path": "examples/javascript/46-policy-routing" },
+      "java": { "path": "examples/java/46-policy-routing" }
     }
   ]
 }

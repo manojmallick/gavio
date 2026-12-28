@@ -51,6 +51,7 @@ export interface RetryCause {
   providerRequestId?: string
   retrying: boolean
   delayMs?: number
+  routeId?: string
 }
 
 /**

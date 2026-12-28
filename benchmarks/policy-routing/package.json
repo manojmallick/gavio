@@ -1,0 +1,11 @@
+{
+  "name": "gavio-policy-routing-benchmark",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node bench.mjs"
+  },
+  "dependencies": {
+    "gavio": "file:../../packages/gavio-js"
+  }
+}

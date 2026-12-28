@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "feature": "F-ADP-07",
+  "provider": "self-hosted",
+  "engines": ["vllm", "tgi"],
+  "description": "Scripted OpenAI Chat Completions compatibility vectors shared by the vLLM and TGI adapters. These vectors do not establish live engine compatibility or a tested engine release.",
+  "request": {
+    "model": "fixture-chat-model",
+    "provider": "vllm",
+    "messages": [
+      { "role": "system", "content": "Use concise answers." },
+      { "role": "user", "content": "Hello" }
+    ],
+    "options": { "temperature": 0.2, "max_tokens": 128 }
+  },
+  "expectedRequest": {
+    "model": "fixture-chat-model",
+    "messages": [
+      { "role": "system", "content": "Use concise answers." },
+      { "role": "user", "content": "Hello" }
+    ],
+    "temperature": 0.2,
+    "max_tokens": 128
+  },
+  "successResponse": {
+    "id": "chatcmpl-self-hosted-fixture",
+    "model": "fixture-chat-model-v2",
+    "choices": [
+      {
+        "index": 0,
+        "message": { "role": "assistant", "content": "Hello there." },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": { "prompt_tokens": 11, "completion_tokens": 6, "total_tokens": 17 }
+  },
+  "expectedResponse": {
+    "content": "Hello there.",
+    "finishReason": "stop",
+    "promptTokens": 11,
+    "completionTokens": 6,
+    "modelVersion": "fixture-chat-model-v2",
+    "usageBasis": "provider-reported"
+  },
+  "missingUsageResponse": {
+    "id": "chatcmpl-self-hosted-no-usage",
+    "model": "fixture-chat-model-v2",
+    "choices": [
+      {
+        "index": 0,
+        "message": { "role": "assistant", "content": "Hello there." },
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "toolRequest": {
+    "model": "fixture-chat-model",
+    "provider": "tgi",
+    "messages": [{ "role": "user", "content": "What's the weather in Paris?" }],
+    "options": { "temperature": 0.2, "max_tokens": 128 },
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "inputSchema": {
+          "type": "object",
+          "properties": { "city": { "type": "string" } },
+          "required": ["city"]
+        }
+      }
+    ],
+    "toolChoice": "auto"
+  },
+  "expectedToolRequest": {
+    "model": "fixture-chat-model",
+    "messages": [{ "role": "user", "content": "What's the weather in Paris?" }],
+    "temperature": 0.2,
+    "max_tokens": 128,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "get_weather",
+          "description": "Get the current weather for a city",
+          "parameters": {
+            "type": "object",
+            "properties": { "city": { "type": "string" } },
+            "required": ["city"]
+          }
+        }
+      }
+    ],
+    "tool_choice": "auto"
+  },
+  "toolResponse": {
+    "id": "chatcmpl-self-hosted-tool-fixture",
+    "model": "fixture-chat-model-v2",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call-weather-1",
+              "type": "function",
+              "function": { "name": "get_weather", "arguments": "{\"city\":\"Paris\"}" }
+            }
+          ]
+        },
+        "finish_reason": "tool_calls"
+      }
+    ],
+    "usage": { "prompt_tokens": 19, "completion_tokens": 9, "total_tokens": 28 }
+  },
+  "expectedToolResponse": {
+    "content": "",
+    "finishReason": "tool_calls",
+    "promptTokens": 19,
+    "completionTokens": 9,
+    "toolCalls": [
+      { "id": "call-weather-1", "name": "get_weather", "arguments": { "city": "Paris" } }
+    ]
+  },
+  "finishReasonCases": [
+    { "native": "stop", "expected": "stop" },
+    { "native": "length", "expected": "length" },
+    { "native": "model_length", "expected": "length" },
+    { "native": "tool_calls", "expected": "tool_calls" },
+    { "native": "unrecognized-provider-reason", "expected": "other" }
+  ],
+  "streamEvents": [
+    { "choices": [{ "index": 0, "delta": { "content": "Hello " } }] },
+    { "choices": [{ "index": 0, "delta": { "content": "there." } }] },
+    { "choices": [], "usage": { "prompt_tokens": 11, "completion_tokens": 6, "total_tokens": 17 } }
+  ],
+  "expectedStream": {
+    "content": "Hello there.",
+    "usageBasis": "estimated-from-text",
+    "providerFinalUsageIsNotExposedByCurrentStringStreamContract": true
+  },
+  "httpErrorCases": [
+    { "status": 401, "error": "ProviderUnavailableError" },
+    { "status": 429, "error": "RateLimitError" },
+    { "status": 500, "error": "ServerError" }
+  ],
+  "healthCases": [
+    { "status": 200, "expected": true },
+    { "status": 503, "expected": false }
+  ],
+  "endpointCases": [
+    { "baseUrl": "http://localhost:8000", "declaredRegions": [] },
+    {
+      "baseUrl": "https://llm.internal.example/v1",
+      "declaredRegions": [{ "id": "corp:eu-west-1", "jurisdiction": "eu" }]
+    },
+    { "baseUrl": "http://127.0.0.1:8080/v1", "declaredRegions": [] }
+  ],
+  "compatibilityEvidence": {
+    "mode": "scripted-http-only",
+    "vllmVersion": null,
+    "tgiVersion": null,
+    "liveRuntimeValidated": false,
+    "billingValidated": false
+  }
+}

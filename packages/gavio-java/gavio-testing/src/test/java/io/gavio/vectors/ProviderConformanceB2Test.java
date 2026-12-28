@@ -143,29 +143,30 @@ class ProviderConformanceB2Test {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             byte[] body = responseBody.getBytes(StandardCharsets.UTF_8);
             server.createContext("/", exchange -> {
-                dispatches.incrementAndGet();
-                dispatched.countDown();
-                exchange.getRequestBody().readAllBytes();
-                if (delayMillis > 0) {
-                    try {
-                        Thread.sleep(delayMillis);
-                    } catch (InterruptedException interrupted) {
-                        Thread.currentThread().interrupt();
-                        exchange.close();
-                        return;
-                    }
-                }
-                exchange.getResponseHeaders().add("Content-Type", "application/json");
-                exchange.getResponseHeaders().add("x-request-id", "b2-scripted-request");
                 try {
-                    exchange.sendResponseHeaders(status, body.length);
-                    exchange.getResponseBody().write(body);
-                } catch (IOException ignored) {
-                    // The client may have timed out before the scripted response was sent.
+                    dispatches.incrementAndGet();
+                    dispatched.countDown();
+                    exchange.getRequestBody().readAllBytes();
+                    if (delayMillis > 0) {
+                        try {
+                            Thread.sleep(delayMillis);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            return;
+                        }
+                    }
+                    exchange.getResponseHeaders().add("Content-Type", "application/json");
+                    exchange.getResponseHeaders().add("x-request-id", "b2-scripted-request");
+                    try {
+                        exchange.sendResponseHeaders(status, body.length);
+                        exchange.getResponseBody().write(body);
+                    } catch (IOException ignored) {
+                        // The client may have timed out before the scripted response was sent.
+                    }
                 } finally {
                     responseFinished.countDown();
+                    exchange.close();
                 }
-                exchange.close();
             });
             server.start();
         }

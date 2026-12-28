@@ -240,6 +240,42 @@ All three implement `ExecutorPolicy` and wrap the provider call
 Retry backs off exponentially with full jitter and only retries transient errors
 (`RateLimitError`, `TimeoutError`, `ServerError`, `ProviderUnavailableError`).
 
+### Policy routing and bounded fallback (`F-ROUTE-01/02`)
+
+The v4.1 candidate adds `PolicyRouter` in Python and Java, and `policyRouter()`
+in JavaScript. It selects a model/adapter candidate, then runs retries and
+fallback through the Gateway executor so each dispatched attempt remains under
+the configured request policies.
+
+Each route has a unique `routeId`, adapter, model, optional capabilities,
+positive integer weight, priority, and optional caller-supplied
+`estimatedCostUsd`. Required capabilities can be configured explicitly. A
+request with tools also requires a route that declares the `tools` capability.
+With `maxEstimatedCostUsd`, routes without an estimate or above the limit are
+excluded. These estimates only filter routes. They do not reserve, meter, or
+establish billed provider cost.
+
+Residency filtering uses the adapter's declared endpoint regions. Unknown or
+disallowed regions are excluded before dispatch. The first attempt is selected
+by a seeded weighted FNV-1a hash over a stable request key. Set
+`metadata.routingKey` to keep a session's route assignment stable, or allow the
+request trace ID to supply the key. Inspector records the selected route,
+exclusions, fallback order, request-key hash, and each dispatched attempt.
+Only the key hash is emitted.
+
+After a transient timeout, rate limit, server error, or provider-unavailable
+error, the router retries the same route up to `maxAttemptsPerRoute` and then
+tries the remaining eligible routes by priority and route ID. Authentication
+and other non-transient errors fail without fallback. A per-route in-memory
+circuit opens after `circuitFailureThreshold` failures and becomes eligible
+again after `circuitResetAfterMs`. Circuit state is local to the router
+instance and is not shared between processes. Streams and embeddings are
+outside this policy.
+
+The working-tree candidate is exercised by [example 46](https://github.com/manojmallick/gavio/blob/main/examples/java/46-policy-routing/README.md).
+Its route estimates and fixture adapters are synthetic. Cross-SDK selection
+vectors are in the repository's `test-vectors/routing/v4.1-policy-routing.json`.
+
 ---
 
 ## Audit (`F-OBS-01`)

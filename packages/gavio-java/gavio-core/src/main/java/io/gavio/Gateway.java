@@ -36,6 +36,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class Gateway {
 
+    private static final String ACTIVE_ADAPTER_KEY = "gavio:active-provider-adapter";
+
     private final ProviderAdapter adapter;
     private final String model;
     private final boolean dryRun;
@@ -312,14 +314,14 @@ public final class Gateway {
     /** Compose all executor policies or only strict reservations around a provider call. */
     private Executor buildExecutor(
             InterceptorContext ctx, Executor call, TraceEmitter emitter, boolean strictReservationsOnly) {
-        Executor providerExecutor = call;
-        if (emitter != null) {
-            providerExecutor = instrumentProviderCall(providerExecutor, emitter);
-        }
-        Executor instrumented = providerExecutor;
+        AtomicInteger attempts = new AtomicInteger();
         Executor executor = request -> {
+            Object selectedValue = ctx.state().get(ACTIVE_ADAPTER_KEY);
+            ProviderAdapter activeAdapter = selectedValue instanceof ProviderAdapter selected ? selected : adapter;
             ResidencyPolicy.enforce(
-                    request, adapter.requestEndpointRegions(request).orElseGet(adapter::endpointRegions), ctx);
+                    request,
+                    activeAdapter.requestEndpointRegions(request).orElseGet(activeAdapter::endpointRegions),
+                    ctx);
             if (request.cancellationToken() != null && request.cancellationToken().isCancelled()) {
                 Object priorDispatches = ctx.state().get("gavio:provider-dispatch-count");
                 boolean dispatched = priorDispatches instanceof Number number && number.intValue() > 0;
@@ -328,6 +330,10 @@ public final class Gateway {
             Object value = ctx.state().get("gavio:provider-dispatch-count");
             int count = value instanceof Number number ? number.intValue() : 0;
             ctx.state().put("gavio:provider-dispatch-count", count + 1);
+            Executor selectedCall = activeAdapter == adapter ? call : activeAdapter::complete;
+            Executor instrumented = emitter == null
+                    ? selectedCall
+                    : instrumentProviderCall(selectedCall, emitter, attempts, ctx);
             return instrumented.execute(request);
         };
         // Wrap so the first-registered policy ends up outermost.
@@ -340,11 +346,11 @@ public final class Gateway {
         return executor;
     }
 
-    private static Executor instrumentProviderCall(Executor inner, TraceEmitter emitter) {
-        AtomicInteger attempts = new AtomicInteger();
+    private static Executor instrumentProviderCall(
+            Executor inner, TraceEmitter emitter, AtomicInteger attempts, InterceptorContext ctx) {
         return request -> {
             int attempt = attempts.incrementAndGet();
-            emitter.providerCallStart(request, attempt);
+            emitter.providerCallStart(request, attempt, ctx);
             long started = System.nanoTime();
             try {
                 return inner.execute(request).whenComplete((response, error) -> {

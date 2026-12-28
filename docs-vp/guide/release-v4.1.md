@@ -4,11 +4,21 @@ description: "Gavio v4.1.0 release plan, implementation gates, evidence boundari
 
 # Gavio v4.1.0 release plan
 
-**Status — not ready to release.** As of 2026-12-28, v4.0.0 is the latest
-release. B1 and B2 are merged, along with Bedrock F-ADP-04 in [PR #186](https://github.com/manojmallick/gavio/pull/186)
+**Status — implementation candidate, not ready to release.** As of
+2026-12-28, v4.0.0 is the latest release. B1 and B2 are merged, along with
+Bedrock F-ADP-04 in [PR #186](https://github.com/manojmallick/gavio/pull/186)
 and Mistral F-ADP-06 in [PR #188](https://github.com/manojmallick/gavio/pull/188).
-Those two adapters passed their hosted checks. The planned v4.1 scope still
-has three unfinished feature IDs and eight of the nine target inference paths.
+The F-ADP-07 self-hosted adapters and F-ROUTE-01/02 policy router are in open
+[PR #197](https://github.com/manojmallick/gavio/pull/197). Targeted local tests pass in all
+three SDKs, both new examples run, the example matrix passes, the serial
+routing benchmark runs, and the documentation audit/build pass. The full local
+Python (888), JavaScript (855), and Java reactor suites pass. A live vLLM
+v0.36.0 ARM64 CPU smoke test with Qwen2.5-0.5B-Instruct passes through all
+three SDKs, with a JavaScript text-stream smoke test as well. Hosted CI and
+benchmark checks pass on commit `bbbb0cf` in [CI run 52350586097](https://github.com/manojmallick/gavio/actions/runs/52350586097)
+and [benchmark run 52350586008](https://github.com/manojmallick/gavio/actions/runs/52350586008).
+PR #197 remains open and unmerged. A narrow TGI live smoke also passed, while
+external provider evidence remains open.
 
 Do not create the `v4.1.0` tag until the implementation and release gates below
 are met, or the release scope is explicitly revised and documented. Track this
@@ -22,9 +32,9 @@ work in [issue #190](https://github.com/manojmallick/gavio/issues/190).
 | B2 provider inventory | Merged in PR #184 | Keep the accepted six-path baseline and separate Discovery Engine retrieval from inference-path counts |
 | `F-ADP-04` Bedrock | Merged in PR #186 | Preserve the non-streaming, bearer-key-only scope and the absence of live or billing evidence |
 | `F-ADP-06` Mistral | Merged in PR #188 | Preserve text-only streaming limits, estimated stream usage, and the absence of live or rate-card evidence |
-| `F-ADP-07` vLLM/TGI | Not implemented | One maintained self-hosted compatibility path with pinned engine/version evidence and shared vectors |
-| `F-ROUTE-01` policy routing | Not implemented | Deterministic capability, region, budget, and weight decisions with a recorded selection reason |
-| `F-ROUTE-02` bounded fallback | Not implemented | Ordered fallback, bounded retries, and circuit breaking with fault-injection proof that residency and budget rules hold |
+| `F-ADP-07` vLLM/TGI | Implemented in open PR #197; hosted checks pass; narrow live smokes pass for vLLM v0.36.0 ARM64 CPU and TGI v3.3.7 x86_64 CPU with Qwen2.5-0.5B-Instruct | Merge PR #197 and keep compatibility claims tied to the exact tested engine, model, and CPU platform pairs below |
+| `F-ROUTE-01` policy routing | Implemented in open PR #197; shared weighted-selection vectors pass in all three SDKs and hosted checks pass | Merge PR #197 and final review of capability, residency, estimated-cost, UTF-8 ordering, and Inspector evidence |
+| `F-ROUTE-02` bounded fallback | Implemented in open PR #197; local tests cover 429, timeout, 5xx, auth rejection, bounded retries, fallback, circuit exclusion, and route filters; hosted checks pass | Merge PR #197 and preserve the demonstrated boundary that every dispatched attempt stays under the Gateway's request policies |
 
 The target count is nine maintained inference paths. It includes the six B2
 paths, Bedrock, Mistral, and one combined vLLM/TGI compatibility path.
@@ -36,57 +46,95 @@ provider status and feature acceptance criteria are recorded in the
 
 ### 1. Complete provider coverage
 
-- Implement F-ADP-07 with an explicit compatibility contract. Record the
-  supported vLLM and TGI versions, model/tool requirements, and differences
-  between engine variants. TGI's maintenance status must be stated clearly.
-- Add shared request, response, tool, streaming, error, timeout, cancellation,
-  and region-declaration vectors where those capabilities are supported.
-- Pass the accepted vectors in Python, JavaScript, and Java. Unsupported
-  behavior must reject before dispatch.
-- Update the provider matrix to nine paths and keep Discovery Engine separate.
+- The candidate uses OpenAI-compatible `/v1/chat/completions`, supports tools
+  on complete calls and text-only streams, and accepts only operator-declared
+  endpoint regions. Tool-bearing streams reject before dispatch. Stream usage
+  is estimated because the shared stream contract returns text only.
+- Shared local vectors cover request/response, tools, usage, finish reasons,
+  stream deltas, HTTP errors, health, and endpoint declarations in all SDKs.
+- A live vLLM v0.36.0 ARM64 CPU image test with Qwen2.5-0.5B-Instruct passed
+  complete calls in Python, JavaScript, and Java. JavaScript text streaming
+  also passed. Provider-reported usage was preserved and the unpriced cost
+  assessment remained unknown. The endpoint region stayed undeclared. The
+  exact image digest and invocation are recorded below. This smoke does not
+  prove all models, templates, tool parsers, or production deployments.
+- TGI v3.3.7 has one narrow live result from the opt-in
+  [TGI live smoke run 52350620177](https://github.com/manojmallick/gavio/actions/runs/52350620177).
+  The hosted workflow built the pinned TGI source commit
+  `dfb3fbe78e0d1d69251bd33065591c61bafdfaa8` as a CPU backend image with
+  local image ID `sha256:2c19b0d271eac369216bb6d7e5d7f010082e9d6a2058eb3a14c79b923b426534`,
+  then served `Qwen/Qwen2.5-0.5B-Instruct` at revision
+  `7ae557604adf67be50417f59c2c2f167def9a775` on `linux/amd64`. Example 45
+  returned non-empty assistant content and provider-reported usage of 29
+  prompt tokens and 11 completion tokens. Cost stayed unknown because no
+  operator rate card was configured. The uploaded artifact is
+  [`tgi-v3.3.7-cpu-live-smoke`](https://github.com/manojmallick/gavio/actions/runs/52350620177).
+  This result covers only that pinned CPU/model pair. Keep it separate from
+  vLLM evidence. TGI remains in maintenance mode and is documented separately.
+- An opt-in [TGI live smoke workflow](https://github.com/manojmallick/gavio/blob/main/.github/workflows/tgi-live-smoke.yml)
+  now builds pinned TGI v3.3.7 CPU source and calls example 45 against a pinned
+  public model. It is triggered with the `tgi-live-smoke` PR label. The
+  successful run and evidence artifact are linked above. Reruns rebuild the
+  source with Rust 1.91.1 because the pinned upstream Dockerfile's Rust 1.85.1
+  cannot compile the currently locked `cargo-chef` dependency.
+- The vLLM test used `vllm/vllm-openai-cpu:v0.36.0-arm64` with image digest
+  `sha256:285fc0a44769c35eb97b5e8f024fd3d7226fa3a59c7fff2a3cfdad77e7838d12`,
+  Qwen2.5-0.5B-Instruct, Docker Desktop on ARM64, a 1 GiB shared-memory mount,
+  and `--max-model-len=256`. Example 45 set `maxTokens` to 64 to fit the
+  configured server limit. The limit and local CPU setup are smoke-test
+  settings, not deployment recommendations.
+- The provider matrix now lists the ninth candidate path and keeps Discovery
+  Engine separate. The path count is not accepted as a released inventory
+  until PR #197 merges and the remaining release gates pass.
 
 ### 2. Complete routing and failover
 
-- Implement F-ROUTE-01 so the same shared input produces the same selected
-  provider and reason across all three SDKs. Include capability, region,
-  budget, and configured-weight constraints.
-- Implement F-ROUTE-02 with ordered fallback, bounded retries, and circuit
-  breaking. Inject timeout, rate-limit, authentication, and server failures.
-- Prove that retries and fallback cannot bypass residency or budget policy,
-  erase uncertain dispatched spend, or misreport the selected provider.
-- Publish reproducible routing and failure-path benchmark results with the
-  commands, environment, seed, and interpretation limits.
+- Shared selection vectors now match across Python, JavaScript, and Java,
+  including UTF-8 route-ID ordering. Inspector records the selected route,
+  exclusions, a hash of the stable request key, fallback order, and attempts.
+- Local scripted tests cover timeout, rate-limit, server, authentication,
+  retry bounds, circuit exclusion, residency, tool capability, and estimated
+  cost filtering. Each attempt goes through the Gateway executor. Estimates
+  are caller-supplied route filters and do not reserve spend.
+- The repository benchmark at `benchmarks/policy-routing/README.md` runs
+  local healthy and rate-limit-fallback cases in all three SDKs. Results
+  measure synthetic in-process overhead only. They are not provider throughput,
+  provider failure, savings, or billing evidence. The serial baseline results
+  and complete runtime details are recorded in
+  `benchmarks/policy-routing/RESULTS.md`.
 
 ### 3. Finish examples and documentation
 
-- Add or update runnable examples for route selection and constrained
-  fallback. Run them through the cross-SDK example matrix.
-- Update the canonical provider matrix, roadmap, SDK guides, comparison,
-  changelog, and VitePress pages from the merged implementation and evidence.
+- Examples 45 and 46 now cover a scripted self-hosted request and constrained
+  route selection/fallback. `node scripts/check-example-matrix.mjs --check`
+  passes. The examples run in all three SDKs; example 45 also passed live
+  against the pinned vLLM image and model above.
+- The provider matrix, roadmap, SDK READMEs, comparison notes, changelog, and
+  VitePress pages now describe the candidate APIs and evidence boundaries.
 - Keep live compatibility, invoice accuracy, and regional processing claims
   separate from scripted-transport and mock evidence. Document unsupported
   capabilities and provider-specific limits.
-- Review and resolve the docs build-tool dependency audit before release
-  sign-off, or record a bounded owner-approved exception.
+- The local docs build and `npm audit` pass with zero reported vulnerabilities.
+  Both are also covered by the green hosted checks on PR #197. Review the Vite
+  version override again at the release cut.
 
-A fresh `npm audit` on `docs-vp` reports eight findings in the documentation
-build dependency tree, including one critical, five high, and two moderate
-advisories. The critical Vite advisory applies when a Vite development server
-is exposed to the network. The production static build passed, and the finding
-does not affect the published SDK runtime. This checkout resolves VitePress
-1.6.4 to Vite 5.4.21, and npm reports no compatible automatic fix. Upgrade to a
-compatible patched toolchain and rerun the audit and build, or record owner
-approval with development servers restricted to loopback. See the [Vite
-advisory](https://github.com/advisories/GHSA-p4f5-76q4-ffq7).
-- Carry the Mistral status refresh from [PR #189](https://github.com/manojmallick/gavio/pull/189)
-into the final release notes and site. The docs-only change passed 15 of 15
-  hosted checks and records the merged adapter separately from release readiness.
+`docs-vp` now overrides VitePress 1.6.4's Vite dependency to patched Vite
+6.4.6. A fresh `npm audit` reports zero vulnerabilities and the production
+static build passes. The override is documented in `docs-vp/package.json` and
+the lockfile. Recheck it when upgrading VitePress.
+- The Mistral status refresh from [PR #189](https://github.com/manojmallick/gavio/pull/189)
+  passed 15 of 15 hosted checks and is reflected in the provider matrix. Keep
+  its merged-adapter status separate from live-evidence and release gates.
 
 ### 4. Validate a release candidate
 
-Run the full CI matrix and review its artifacts, including Python 3.10–3.12,
-Node.js 18/20/22, Java 17/21, shared conformance vectors, examples, docs truth,
-production documentation build, stable release gate, and benchmark checks.
+The full CI matrix passed on PR #197 at commit `bbbb0cf`, including Python
+3.10–3.12, Node.js 18/20/22, Java 17/21, shared conformance vectors, examples,
+docs truth, production documentation build, stable release gate, and benchmark
+checks. See [the hosted CI run](https://github.com/manojmallick/gavio/actions/runs/52350586097)
+and [benchmark run](https://github.com/manojmallick/gavio/actions/runs/52350586008).
+The separate TGI live smoke passed in
+[run 52350620177](https://github.com/manojmallick/gavio/actions/runs/52350620177).
 
 The final release branch must pass at least these local checks:
 
@@ -99,10 +147,12 @@ node --test scripts/check-docs-truth.test.mjs
 Also run the full SDK test suites, example parity, and VitePress production
 build. Upload the machine-readable benchmark and conformance evidence to CI.
 
-The v4.1.0 stable gate currently fails because package versions and the docs
-navigation still say 4.0.0, and the 4.1.0 changelog section and comparison
-links do not exist yet. Those failures are expected before release preparation.
-They must all pass on the release candidate.
+The hosted stable-release job passes against the current 4.0.0 manifests. The
+explicit v4.1.0 invocation still fails for expected pre-release reasons. All
+three SDKs report version 4.0.0, and the changelog has no dated 4.1.0 section
+or `v4.1.0...HEAD` compare link. Create those changes only in the
+release-preparation PR after the feature scope is accepted, then rerun the
+v4.1.0 gate.
 
 ### 5. Prepare and publish the release
 
@@ -148,8 +198,11 @@ implementation work.
 
 ## Release decision
 
-**Current decision — hold.** F-ADP-07, F-ROUTE-01, and F-ROUTE-02 are
-unfinished, the nine-path inventory is incomplete, and external provider
-evidence remains open. Begin version bumps and tag preparation only after the
-implementation and evidence gates pass or the release exception is approved
-and documented.
+**Current decision — hold.** The candidate's local suites, examples, docs
+truth checks, docs build, dependency audit, and latest hosted CI pass. PR #197
+is mergeable and remains open and unmerged. Narrow live CPU smokes passed for
+vLLM v0.36.0 on ARM64 and TGI v3.3.7 on x86_64 with the exact Qwen model pairs
+recorded above. The v4.1 version/changelog preparation and external
+Bedrock/Mistral live and billing evidence remain open. No provider billing
+evidence is available. Do not create the release tag until the remaining
+evidence arrives or the owner approves a clearly scoped release exception.
