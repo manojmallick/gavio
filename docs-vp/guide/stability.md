@@ -40,7 +40,7 @@ LTS end date. Terms for other lines await owner confirmation.
 | `1.x` | LTS | Security and compatibility fixes described above | `2028-07-12` | [`security@gavio.io`](mailto:security@gavio.io) or [GitHub Security Advisories](https://github.com/manojmallick/gavio/security/advisories/new) | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), historical notes only |
 | `2.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), no dedicated migration guide is published |
 | `3.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), no dedicated migration guide is published |
-| `4.x` | Current published release is `v4.0.0`; v4.1.0 candidate metadata is prepared and publication is on hold for external provider evidence | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), no dedicated migration guide is published |
+| `4.x` | Current published release is `v4.0.0`; v4.1.0 publication is authorized under a scoped owner exception while external Bedrock/Mistral evidence remains open | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](https://github.com/manojmallick/gavio/blob/main/CHANGELOG.md), no dedicated migration guide is published |
 
 The changelog is a release reference and does not replace version-specific
 upgrade instructions. A published package does not imply a support window.
