@@ -246,6 +246,10 @@ async def test_http_server_endpoints() -> None:
         assert "Your application executes tools" in html
         assert "Agent flow" in html
         assert "/api/operations?rootRunId=" in html
+        assert "FLOW_REFRESH_INTERVAL_MS = 1500" in html
+        assert "startFlowRefresh" in html
+        assert "stopFlowRefresh" in html
+        assert "live updates" in html
     finally:
         gw.inspector.stop()
 

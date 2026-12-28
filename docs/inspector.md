@@ -96,9 +96,10 @@ separately.
 ## Agent Flow: tool and memory work
 
 Use the **Flow** tab to see model calls, model-requested tools, and application
-operations in one chronological view. Application code records a tool, memory,
-or approval span explicitly. Gavio does not run or automatically instrument
-your tools or memory store.
+operations in one chronological view. The view refreshes while it is open, so
+running operation rows update when their spans finish. Application code records
+a tool, memory, or approval span explicitly. Gavio does not run or automatically
+instrument your tools or memory store.
 
 Use the same root run ID on the operation and on each gateway call. Gateway
 calls use `metadata.runId` in JavaScript and Java, or `metadata={"run_id": ...}`

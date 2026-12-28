@@ -16,6 +16,7 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 - **Provider-call debugging details (F-DX-10).** Inspector trace details now show per-attempt token counts and usage basis, model version, attempt ID, provider request ID and HTTP status when available, provider duration, and structured pricing assessment with rate-card components when available. Retry diagnostics include failure type, status, request ID, retry decision, and chosen backoff. Mock provider usage is identified as estimated across Python, JavaScript, and Java. Request-ID capture covers built-in JSON HTTP requests. Built-in HTTP provider adapters do not currently implement streaming.
 - **Tool request visibility (F-DX-10).** Inspector trace details show model-requested tool IDs and names with an argument hash. Application-side tool execution remains outside the recorded request unless the application instruments it.
 - **Agent operation tracing (F-DX-10).** Adds bounded app-side tool, memory, and approval spans with duration, outcome, and safe counters, plus a shared chronological Flow view correlated by `rootRunId`. Raw arguments, results, prompts, and memory text are not captured.
+- **Live Inspector Agent Flow (F-DX-10).** Refreshes the active Flow view so new model traces and operation completions appear without manual reload. Refresh stops when the user leaves the tab and serializes requests to avoid overlap.
 
 ## [4.0.0] — 2026-12-25
 

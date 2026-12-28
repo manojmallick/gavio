@@ -134,7 +134,8 @@ that all three suites run.
 ## Agent Flow: tool and memory work <Badge type="tip" text="unreleased" />
 
 The Flow tab combines model calls with application-side work in chronological
-order. Gavio does not run or automatically instrument tools or memory stores:
+order and refreshes while open. A running operation updates when its span
+finishes. Gavio does not run or automatically instrument tools or memory stores:
 wrap the operation in a span and finish it with a status and safe counters.
 Use the same root run ID on the operation and on gateway requests
 (`metadata.runId` in JavaScript and Java, `metadata.run_id` in Python).

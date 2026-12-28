@@ -181,6 +181,10 @@ class InspectorServerTest {
         assertTrue(ui.body().contains("Your application executes tools"));
         assertTrue(ui.body().contains("Agent flow"));
         assertTrue(ui.body().contains("/api/operations?rootRunId="));
+        assertTrue(ui.body().contains("FLOW_REFRESH_INTERVAL_MS = 1500"));
+        assertTrue(ui.body().contains("startFlowRefresh"));
+        assertTrue(ui.body().contains("stopFlowRefresh"));
+        assertTrue(ui.body().contains("live updates"));
 
         Map<String, Object> pipeline = Json.parseObject(get(base + "/api/pipeline").body());
         assertEquals("mock", pipeline.get("provider"));
