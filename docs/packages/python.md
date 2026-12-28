@@ -207,13 +207,13 @@ PiiGuard(scanners=policy_pack_scanners(core_policy_pack(), fintech, custom))
 | Discovery Engine / Vertex AI Search | `"discovery_engine"` / `Provider.DISCOVERY_ENGINE` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` | `discovery_engine` (default label) |
 | OpenRouter | `"openrouter"` / `Provider.OPENROUTER` | `OPENROUTER_API_KEY` | `openai/gpt-4o` (default) |
 | Ollama | `"ollama"` / `Provider.OLLAMA` | — (local; `OLLAMA_HOST`) | any pulled model, e.g. `llama3.2` — cost $0 |
-| Mistral La Plateforme (v4.1 candidate) | `"mistral"` / `Provider.MISTRAL` | `MISTRAL_API_KEY` | e.g. `mistral-small-latest` |
+| Mistral La Plateforme (merged for unreleased v4.1) | `"mistral"` / `Provider.MISTRAL` | `MISTRAL_API_KEY` | e.g. `mistral-small-latest` |
 | Mock | `"mock"` / dev mode | — | `mock` |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; OpenRouter was added
 in **v0.13.0**. Every adapter uses stdlib HTTP (no vendor SDK).
 
-The v4.1 Mistral candidate uses native `/v1/chat/completions`. Select an
+The merged v4.1 Mistral adapter uses native `/v1/chat/completions`. Select an
 official host with `MistralAdapter(region="global" | "eu" | "us")`. Only
 official EU/US hosts declare inference jurisdiction. Global and arbitrary
 custom base URLs remain unknown for residency. Complete calls support function

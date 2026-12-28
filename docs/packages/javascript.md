@@ -241,13 +241,13 @@ const guard = piiGuard({ scanners: policyPackScanners(corePolicyPack(), fintech,
 | Discovery Engine / Vertex AI Search | `'discovery_engine'` | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` |
 | OpenRouter | `'openrouter'` | `OPENROUTER_API_KEY` |
 | Ollama | `'ollama'` | — (local; `OLLAMA_HOST`) |
-| Mistral La Plateforme (v4.1 candidate) | `'mistral'` | `MISTRAL_API_KEY` |
+| Mistral La Plateforme (merged for unreleased v4.1) | `'mistral'` | `MISTRAL_API_KEY` |
 | Mock | dev mode / `mockProvider()` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; OpenRouter was added
 in **v0.13.0**.
 
-The v4.1 Mistral candidate uses native `/v1/chat/completions`. Select an
+The merged v4.1 Mistral adapter uses native `/v1/chat/completions`. Select an
 official host with `mistralAdapter({ region: 'global' | 'eu' | 'us' })` from
 `gavio/providers`. Only official EU/US hosts declare inference jurisdiction.
 Global and arbitrary custom base URLs remain unknown for residency. Complete

@@ -1,12 +1,12 @@
 # Provider capability matrix (v4.1 working evidence)
 
-The six-path B2 baseline merged in PR #184 at `355b8f9`. Bedrock F-ADP-04 merged in [PR #186](https://github.com/manojmallick/gavio/pull/186), closing issue #185. Mistral F-ADP-06 is in progress under [issue #187](https://github.com/manojmallick/gavio/issues/187). This page tracks offline evidence only and does not certify live compatibility, billing, or processing geography.
+The six-path B2 baseline merged in PR #184 at `355b8f9`. Bedrock F-ADP-04 merged in [PR #186](https://github.com/manojmallick/gavio/pull/186), closing issue #185. Mistral F-ADP-06 merged in [PR #188](https://github.com/manojmallick/gavio/pull/188), closing issue #187. This page tracks offline evidence only and does not certify live compatibility, billing, or processing geography.
 
 ## Count under review
 
-The merged B2 baseline has six maintained inference paths—OpenAI, Anthropic, Gemini, Azure OpenAI, OpenRouter, and Ollama—plus the separate Discovery Engine search/grounding adapter. Merged Bedrock is the seventh inference path. The Mistral candidate would add the eighth. OpenRouter counts as its own path because Gavio maintains a dedicated integration with its own authentication, model namespace, endpoint, and attribution headers. Generic OpenAI-compatible URLs do not count as separate paths. vLLM and TGI are one planned self-hosted compatibility path.
+The merged B2 baseline has six maintained inference paths—OpenAI, Anthropic, Gemini, Azure OpenAI, OpenRouter, and Ollama—plus the separate Discovery Engine search/grounding adapter. Merged Bedrock is the seventh inference path and merged Mistral is the eighth. OpenRouter counts as its own path because Gavio maintains a dedicated integration with its own authentication, model namespace, endpoint, and attribution headers. Generic OpenAI-compatible URLs do not count as separate paths. vLLM and TGI are one planned self-hosted compatibility path.
 
-The old path count omitted the existing OpenRouter integration. The v4.1 target remains nine inference paths after Mistral and one vLLM/TGI compatibility path are implemented. Discovery Engine remains separate. B2 review and Bedrock implementation are merged. The separate Bedrock and Mistral tests use local scripted HTTP and do not establish live service behavior. No Mistral request has been made.
+The old path count omitted the existing OpenRouter integration. The v4.1 target remains nine inference paths after one vLLM/TGI compatibility path is implemented. Discovery Engine remains separate. B2 review, Bedrock, and Mistral implementation are merged. Their tests use local scripted HTTP and do not establish live service behavior. No Mistral request has been made.
 
 | Integration | Maintainer | SDKs | Current status | Counted? | Key evidence or limitation |
 |---|---|---|---|---:|---|
@@ -18,8 +18,8 @@ The old path count omitted the existing OpenRouter integration. The v4.1 target 
 | Ollama `/api/chat` | Ollama | Python, JS, Java | Tested offline | Yes | Local shape tests; no live Ollama-server run is evidenced |
 | Discovery Engine / Vertex AI Search | Google Cloud | Python, JS, Java | Tested offline | No; separate retrieval path | Shared three-SDK vectors; token use is estimated, not provider-reported |
 | AWS Bedrock | AWS | Python, JS, Java | Merged PR #186; local F-ADP-04 tests | Yes | Bearer API keys only; local tests; no live evidence |
-| Mistral La Plateforme | Mistral AI | Candidate in all three | Offline F-ADP-06 fixture tests | Candidate path | Text streaming, function calls on complete, official EU/US declarations; no live evidence or bundled rate card |
-| vLLM / TGI | vLLM project / Hugging Face | Not present | Blocked | Planned, one path | No adapter or conformance fixtures; keep engine variants in evidence |
+| Mistral La Plateforme | Mistral AI | Python, JS, Java | Merged PR #188; offline F-ADP-06 fixtures | Yes | Text streaming, function calls on complete, official EU/US declarations; no live evidence or bundled rate card |
+| vLLM / TGI | vLLM project / Hugging Face | Not present | Not implemented | Planned, one path | No adapter or conformance fixtures; keep engine variants in evidence |
 | Cohere | Cohere | Enum only | Unsupported in this snapshot | No | No registered adapter |
 | Mock | Gavio | Python, JS, Java | Tested offline | No | Local development/test behavior only |
 
@@ -28,10 +28,10 @@ The old path count omitted the existing OpenRouter integration. The v4.1 target 
 ## Important capability gaps and boundaries
 
 - Gavio's Bedrock adapter does not implement streaming even though AWS Converse has a streaming API. The adapter rejects streaming before dispatch.
-- The Mistral candidate reads streamed text deltas but rejects tool-bearing streams. Mistral can include token usage in the final SSE event, yet Gavio's shared string-only stream interface cannot expose it, so streamed usage is explicitly estimated from text.
+- The Mistral adapter reads streamed text deltas but rejects tool-bearing streams. Mistral can include token usage in the final SSE event, yet Gavio's shared string-only stream interface cannot expose it, so streamed usage is explicitly estimated from text.
 - Caller-selected models are not covered by an exhaustive, version-pinned model catalogue. Azure uses an operator deployment name; Ollama uses a local model tag; OpenRouter uses a provider/model identifier.
 - Current inference adapters distinguish missing provider usage through an `unknown` cost assessment. Backward-compatible numeric token counters still read as zero when provider usage is absent, so callers should use the structured assessment.
-- Six inference adapters have normalized non-streaming tool translators. Ollama only accepts automatic tool choice. Streaming tool-call deltas are unsupported.
+- The merged inference adapters have normalized non-streaming tool translators. Ollama only accepts automatic tool choice. Streaming tool-call deltas are unsupported.
 - Discovery Engine rejects requests containing tool declarations before dispatch so tool input cannot be silently lost.
 - Bedrock resolves residency per request. Direct model IDs use the configured Region, geographic profile prefixes provide a jurisdiction hint, and global, unclassified, custom-endpoint, or mismatched-ARN routes remain unknown and fail closed for scoped calls. AWS notes that profile destinations can depend on the source Region and recommends checking `GetInferenceProfile` from every source Region for residency requirements. A custom base URL does not establish where a proxy processes requests. The region-aware wrapper preserves this model-dependent policy.
 - Mistral declares only its official EU and US endpoint hosts. Its global endpoint and arbitrary custom base URLs remain region-unknown. Regional inference applies to supported inference models and features. Account, key, billing, and usage-analytics data do not inherit that inference location guarantee.
@@ -60,7 +60,7 @@ For every accepted inference path, use local scripted transports and fabricated 
 11. `request.timeout` — enforce a local deadline and count dispatches.
 12. `request.cancel` — represent cancellation without erasing uncertain spend.
 
-The B2 baseline implements all 12 named groups across six paths. The Bedrock fixture separately tests successful Converse mapping, tool round trip, absent usage, unsupported capability dispatch, direct and profile residency, authentication/configuration, error mapping, timeout, and cancellation. The Mistral fixture covers request/response mapping, tools, usage, finish reasons, streamed text, and endpoint declarations in all three SDKs. No AWS or Mistral request was sent.
+The B2 baseline implements all 12 named groups across six paths. The Bedrock fixture separately tests successful Converse mapping, tool round trip, absent usage, unsupported capability dispatch, direct and profile residency, authentication/configuration, error mapping, timeout, and cancellation. Mistral local tests cover request/response mapping, tools, usage, finish reasons, streamed text, timeout, cancellation, and endpoint declarations in all three SDKs. No AWS or Mistral request was sent.
 
 ## Cancellation behavior
 

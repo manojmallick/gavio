@@ -15,7 +15,7 @@ Set the variable that matches your provider and Gavio reads it when the gateway 
 | Discovery Engine / Vertex AI Search | `DISCOVERY_ENGINE_PROJECT_ID`, `DISCOVERY_ENGINE_ENGINE_ID`, `DISCOVERY_ENGINE_ACCESS_TOKEN` | `https://discoveryengine.googleapis.com` |
 | OpenRouter | `OPENROUTER_API_KEY`, optional `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` |
 | Ollama (local) | none. Optional `OLLAMA_HOST` | `http://localhost:11434` |
-| Mistral La Plateforme (v4.1 candidate) | `MISTRAL_API_KEY`, optional in-code `region` / `baseUrl` | `https://api.mistral.ai/v1` (`global`), `https://api.eu.mistral.ai/v1`, or `https://api.us.mistral.ai/v1` |
+| Mistral La Plateforme | `MISTRAL_API_KEY`, optional in-code `region` / `baseUrl` | `https://api.mistral.ai/v1` (`global`), `https://api.eu.mistral.ai/v1`, or `https://api.us.mistral.ai/v1` |
 | Mock (dev mode) | none | in process |
 
 Dev mode (`.dev_mode(True)` / `devMode: true`) uses the mock provider and needs no key or network. Never commit keys; keep them in your environment or a secret manager.
