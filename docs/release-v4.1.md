@@ -1,20 +1,19 @@
 # Gavio v4.1.0 release plan
 
-**Status — implementation candidate, not ready to release.** As of
-2026-12-28, v4.0.0 is the latest release. B1 and B2 are merged, along with
-Bedrock F-ADP-04 in [PR #186](https://github.com/manojmallick/gavio/pull/186)
-and Mistral F-ADP-06 in [PR #188](https://github.com/manojmallick/gavio/pull/188).
-The F-ADP-07 self-hosted adapters and F-ROUTE-01/02 policy router are in open
-[PR #197](https://github.com/manojmallick/gavio/pull/197). Targeted local tests pass in all
-three SDKs, both new examples run, the example matrix passes, the serial
-routing benchmark runs, and the documentation audit/build pass. The full local
-Python (888), JavaScript (855), and Java reactor suites pass. A live vLLM
-v0.36.0 ARM64 CPU smoke test with Qwen2.5-0.5B-Instruct passes through all
-three SDKs, with a JavaScript text-stream smoke test as well. Hosted CI and
-benchmark checks pass on commit `bbbb0cf` in [CI run 52350586097](https://github.com/manojmallick/gavio/actions/runs/52350586097)
-and [benchmark run 52350586008](https://github.com/manojmallick/gavio/actions/runs/52350586008).
-PR #197 remains open and unmerged. A narrow TGI live smoke also passed, while
-external provider evidence remains open.
+**Status — implementation merged, release not ready.** As of
+2026-12-28, v4.0.0 is the latest published release. B1 and B2, Bedrock
+F-ADP-04, Mistral F-ADP-06, and F-ADP-07/F-ROUTE-01/02 are merged. PR #197
+merged at [commit `e65e5f5`](https://github.com/manojmallick/gavio/commit/e65e5f5a0d49eeb959667bc32e619ad9728564bf).
+Targeted local tests pass in all three SDKs, both new examples run, the example
+matrix passes, the serial routing benchmark runs, and the documentation
+audit/build pass. The full local Python (888), JavaScript (855), and Java
+reactor suites pass. A live vLLM v0.36.0 ARM64 CPU smoke test with
+Qwen2.5-0.5B-Instruct passes through all three SDKs, with a JavaScript
+text-stream smoke test as well. All 15 hosted PR checks passed. CI and
+benchmark results are recorded in [run 52350586097](https://github.com/manojmallick/gavio/actions/runs/52350586097)
+and [run 52350586008](https://github.com/manojmallick/gavio/actions/runs/52350586008).
+A separate narrow TGI live smoke passed in [run 52350620177](https://github.com/manojmallick/gavio/actions/runs/52350620177).
+External Bedrock/Mistral live and billing evidence remains open.
 
 Do not create the `v4.1.0` tag until the implementation and release gates below
 are met, or the release scope is explicitly revised and documented. Track this
@@ -28,9 +27,9 @@ work in [issue #190](https://github.com/manojmallick/gavio/issues/190).
 | B2 provider inventory | Merged in PR #184 | Keep the accepted six-path baseline and separate Discovery Engine retrieval from inference-path counts |
 | `F-ADP-04` Bedrock | Merged in PR #186 | Preserve the non-streaming, bearer-key-only scope and the absence of live or billing evidence |
 | `F-ADP-06` Mistral | Merged in PR #188 | Preserve text-only streaming limits, estimated stream usage, and the absence of live or rate-card evidence |
-| `F-ADP-07` vLLM/TGI | Implemented in open PR #197; hosted checks pass; narrow live smokes pass for vLLM v0.36.0 ARM64 CPU and TGI v3.3.7 x86_64 CPU with Qwen2.5-0.5B-Instruct | Merge PR #197 and keep compatibility claims tied to the exact tested engine, model, and CPU platform pairs below |
-| `F-ROUTE-01` policy routing | Implemented in open PR #197; shared weighted-selection vectors pass in all three SDKs and hosted checks pass | Merge PR #197 and final review of capability, residency, estimated-cost, UTF-8 ordering, and Inspector evidence |
-| `F-ROUTE-02` bounded fallback | Implemented in open PR #197; local tests cover 429, timeout, 5xx, auth rejection, bounded retries, fallback, circuit exclusion, and route filters; hosted checks pass | Merge PR #197 and preserve the demonstrated boundary that every dispatched attempt stays under the Gateway's request policies |
+| `F-ADP-07` vLLM/TGI | Merged in PR #197; hosted checks pass; narrow live smokes pass for vLLM v0.36.0 ARM64 CPU and TGI v3.3.7 x86_64 CPU with Qwen2.5-0.5B-Instruct | Keep compatibility claims tied to the exact tested engine, model, and CPU platform pairs below |
+| `F-ROUTE-01` policy routing | Merged in PR #197; shared weighted-selection vectors pass in all three SDKs and hosted checks pass | Preserve the demonstrated capability, residency, estimated-cost, UTF-8 ordering, and Inspector evidence boundaries |
+| `F-ROUTE-02` bounded fallback | Merged in PR #197; local tests cover 429, timeout, 5xx, auth rejection, bounded retries, fallback, circuit exclusion, and route filters; hosted checks pass | Preserve the demonstrated boundary that every dispatched attempt stays under the Gateway's request policies |
 
 The target count is nine maintained inference paths. It includes the six B2
 paths, Bedrock, Mistral, and one combined vLLM/TGI compatibility path.
@@ -79,9 +78,9 @@ provider status and feature acceptance criteria are recorded in the
   and `--max-model-len=256`. Example 45 set `maxTokens` to 64 to fit the
   configured server limit. The limit and local CPU setup are smoke-test
   settings, not deployment recommendations.
-- The provider matrix now lists the ninth candidate path and keeps Discovery
-  Engine separate. The path count is not accepted as a released inventory
-  until PR #197 merges and the remaining release gates pass.
+- The provider matrix lists nine merged implementation paths and keeps
+  Discovery Engine separate. The nine-path inventory is in `main`, while the
+  v4.1 package release and external provider evidence gates remain open.
 
 ### 2. Complete routing and failover
 
@@ -194,11 +193,11 @@ implementation work.
 
 ## Release decision
 
-**Current decision — hold.** The candidate's local suites, examples, docs
-truth checks, docs build, dependency audit, and latest hosted CI pass. PR #197
-is mergeable and remains open and unmerged. Narrow live CPU smokes passed for
-vLLM v0.36.0 on ARM64 and TGI v3.3.7 on x86_64 with the exact Qwen model pairs
-recorded above. The v4.1 version/changelog preparation and external
-Bedrock/Mistral live and billing evidence remain open. No provider billing
-evidence is available. Do not create the release tag until the remaining
-evidence arrives or the owner approves a clearly scoped release exception.
+**Current decision — hold.** The merged implementation's local suites,
+examples, docs truth checks, docs build, dependency audit, and hosted CI pass.
+PR #197 merged at `e65e5f5`. Narrow live CPU smokes passed for vLLM v0.36.0
+on ARM64 and TGI v3.3.7 on x86_64 with the exact Qwen model pairs recorded
+above. The v4.1 version/changelog preparation and external Bedrock/Mistral
+live and billing evidence remain open. No provider billing evidence is
+available. Do not create the release tag until the remaining evidence arrives
+or the owner approves a clearly scoped release exception.

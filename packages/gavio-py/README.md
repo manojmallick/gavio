@@ -90,7 +90,7 @@ remain unknown for residency. Complete calls support function tools and
 provider usage. Text streaming rejects tool-bearing requests and reports
 estimated token usage because the shared stream API returns text only.
 
-The v4.1 working-tree candidate also includes `VLLMAdapter` and `TGIAdapter`
+The merged, unreleased v4.1 implementation also includes `VLLMAdapter` and `TGIAdapter`
 from `gavio.providers`. They use OpenAI-compatible Chat Completions, accept an
 optional bearer key and operator-declared endpoint regions, and report unknown
 cost when no local rate card exists. Complete calls support tools. Text
@@ -102,7 +102,7 @@ compatibility. See [example 45](../../examples/python/45-self-hosted-vllm-tgi/)
 and the [v4.1 release plan](../../docs/release-v4.1.md).
 See [example 45](../../examples/python/45-self-hosted-vllm-tgi/).
 
-The v4.1 `PolicyRouter` candidate selects routes using declared capability,
+The merged, unreleased v4.1 `PolicyRouter` selects routes using declared capability,
 residency, optional estimated-cost, and weighted-selection rules. It retries
 transient provider errors and records fallback attempts in Inspector. Cost
 estimates are filters, not billing or budget reservations. See the

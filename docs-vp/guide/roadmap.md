@@ -4,7 +4,7 @@ description: "Current Gavio roadmap, release status, feature IDs, implementation
 
 # Gavio roadmap: v3.2 → v5.0
 
-Status — updated 2026-12-28 · v4.0.0 released · v4.0.1 release gate held · v4.1 B1/B2, Bedrock, and Mistral merged · PR #197 adds vLLM/TGI and policy routing with all hosted checks passing · narrow vLLM and TGI CPU smokes passed for pinned pairs · v4.1 still held for external provider evidence and release preparation
+Status — updated 2026-12-28 · v4.0.0 released · v4.0.1 release gate held · v4.1 implementation merged in PR #197 at `e65e5f5` · nine inference paths in main · vLLM/TGI smoke evidence is limited to pinned CPU/model pairs · v4.1 release held for external Bedrock/Mistral evidence and release preparation
 
 This roadmap tracks Gavio from the released v3.3.0 line through the planned v5.0
 platform. The release dates below are historical targets. Current release and
@@ -24,7 +24,7 @@ extension path.
 | `3.4` | Agents | Implementation merged, case study gate open, work carried into the direct v4.0 target | Task-level cost and success across multi-agent runs |
 | `4.0` | EU Compliance Edition | Released as `4.0.0` to PyPI, npm, and Maven Central on 2026-12-25; supported-runtime CI passed and external evidence goals remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
 | `4.0.1` | Cost attribution diagnostics | PR #181 and Checkpoint A in PR #182 are merged; release remains on hold pending support-policy dates and the AuditRecord compatibility decision | Report incomplete audit group dimensions without changing persisted audit records |
-| `4.1` | Provider coverage and routing | B1 and B2 are merged. Bedrock F-ADP-04 merged in [PR #186](https://github.com/manojmallick/gavio/pull/186), closing issue #185. Mistral F-ADP-06 merged in [PR #188](https://github.com/manojmallick/gavio/pull/188), closing issue #187. F-ADP-07 and F-ROUTE-01/02 are in open [PR #197](https://github.com/manojmallick/gavio/pull/197); full local SDK suites and all hosted checks pass. Issue #119 remains open for its separate schema/persistence question | Nine inference-path adapters exist in the candidate source. Narrow vLLM ARM64 and TGI x86_64 CPU smokes passed with pinned Qwen2.5-0.5B-Instruct revisions. External provider evidence and release preparation remain open |
+| `4.1` | Provider coverage and routing | B1/B2, Bedrock F-ADP-04, Mistral F-ADP-06, and F-ADP-07/F-ROUTE-01/02 are merged. PR #197 merged at `e65e5f5`; all 15 hosted PR checks passed. Issue #119 remains open for its separate schema/persistence question | Nine inference-path adapters are implemented in `main`. Narrow vLLM ARM64 and TGI x86_64 CPU smokes passed with pinned Qwen2.5-0.5B-Instruct revisions. External Bedrock/Mistral live and billing evidence and release preparation remain open |
 | `4.2` | Ecosystem and shared governance | Planned after `4.1` | Supported framework integrations, shared budget storage, and resilient MCP |
 | `4.3` | Assurance and hardening | Planned after `4.2` | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
 | `5.0` | Platform and community | Planned | Plugin SDK, outside maintainers, API freeze |
@@ -178,16 +178,16 @@ maintained inference adapters across all three SDKs, plus Discovery Engine as a
 separate search/grounding integration. OpenRouter was omitted from the original
 count. PR #184 accepted the six-path B2 baseline. Bedrock merged in PR #186 as
 the seventh path. Mistral F-ADP-06 merged in [PR #188](https://github.com/manojmallick/gavio/pull/188)
-as the eighth path and closed issue #187. Open PR #197 adds a ninth path and
-its hosted checks pass. Narrow live CPU smokes passed for vLLM v0.36.0 on
-ARM64 and TGI v3.3.7 on x86_64 with Qwen2.5-0.5B-Instruct. The exact model
+as the eighth path and closed issue #187. PR #197 merged the ninth path and
+routing/failover implementation into `main`, with all 15 hosted checks passing.
+Narrow live CPU smokes passed for vLLM v0.36.0 on ARM64 and TGI v3.3.7 on x86_64 with Qwen2.5-0.5B-Instruct. The exact model
 revisions and run evidence are recorded in the
 [provider capability matrix](./provider-matrix.md).
-The routing candidate adds weighted selection, capability, residency and
-estimate filtering, bounded transient retries, ordered fallback, and
+The merged routing implementation adds weighted selection, capability,
+residency and estimate filtering, bounded transient retries, ordered fallback, and
 process-local route circuits. Local shared-vector and fault-injection checks
 and hosted CI pass. TGI's one pinned CPU/model smoke passed. External provider
-evidence, release preparation, and merge are still open. See the
+evidence and release preparation remain open. See the
 [provider capability matrix](./provider-matrix.md).
 
 The B1 cost attribution foundation has a passing local eight-fixture 3×3
@@ -199,7 +199,7 @@ status](./v4.0.1-v4.1-status.md) for results and limits.
 |---|---|---|
 | `F-ADP-04` | AWS Bedrock Converse adapter with request-aware region policy | Shared local vectors pass in all three SDKs; direct EU Region and geographic profile policies pass; global and unclassified profiles fail closed. No live AWS or billing evidence is implied |
 | `F-ADP-06` | Mistral La Plateforme adapter | Shared vectors cover native chat, text streaming, function calls, errors, usage metadata, and official EU/US regions across all three SDKs. Stream usage is estimated by the string-only stream contract, global/custom endpoints remain region-unknown, and no bundled Mistral rate card is implied |
-| `F-ADP-07` | vLLM/TGI and OpenAI-compatible self-hosted adapter | PR #197 adapters and shared scripted vectors pass locally in all three SDKs, and hosted checks pass. Narrow vLLM v0.36.0 ARM64 and TGI v3.3.7 x86_64 CPU smokes passed with the pinned Qwen2.5-0.5B-Instruct revision. Keep TGI's maintenance status explicit and do not generalize either result |
+| `F-ADP-07` | vLLM/TGI and OpenAI-compatible self-hosted adapter | Merged PR #197 adapters and shared scripted vectors pass locally in all three SDKs, and hosted checks pass. Narrow vLLM v0.36.0 ARM64 and TGI v3.3.7 x86_64 CPU smokes passed with the pinned Qwen2.5-0.5B-Instruct revision. Keep TGI's maintenance status explicit and do not generalize either result |
 | `F-ROUTE-01` | Policy-based routing by model capability, region, budget, and configured weights | Python, JavaScript, and Java match the shared deterministic weighted-selection vectors and record selection, exclusions, and request-key hash |
 | `F-ROUTE-02` | Ordered fallback, bounded retries, and circuit breaking | Local fault-injection tests and the hosted full-suite checks cover timeout, rate-limit and server fallback, authentication rejection, bounded retries, and circuit exclusion |
 
@@ -207,9 +207,9 @@ status](./v4.0.1-v4.1-status.md) for results and limits.
 lists capabilities and declared regions for every accepted path. Shared
 vectors pass in Python, JavaScript, and Java. Routing failure tests and
 reproducible benchmarks are published. No provider is scored as covered when
-its capability row is untested. PR #197 is open and all hosted checks pass.
-One narrow TGI runtime smoke passed. External provider evidence and final
-release gates remain open.
+its capability row is untested. PR #197 is merged and all 15 hosted checks
+passed. Narrow vLLM and TGI runtime smokes passed for the exact pairs listed
+in the matrix. External provider evidence and final release gates remain open.
 
 The five feature IDs above remain the v4.1 implementation scope. Cost-event
 persistence has no assigned v4.1 feature ID. Shared PostgreSQL reservations
