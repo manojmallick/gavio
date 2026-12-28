@@ -228,6 +228,7 @@ public final class GavioBuilder {
             case "ollama" -> "io.gavio.providers.ollama.OllamaAdapter";
             case "openrouter" -> "io.gavio.providers.openrouter.OpenRouterAdapter";
             case "bedrock" -> "io.gavio.providers.bedrock.BedrockAdapter";
+            case "mistral" -> "io.gavio.providers.mistral.MistralAdapter";
             default -> null;
         };
         if (className == null) {

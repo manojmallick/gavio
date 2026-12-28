@@ -67,6 +67,12 @@ class MistralAdapterTest {
     }
 
     @Test
+    void resolvesThroughTheDefaultJavaProviderBuilder() {
+        Gateway gateway = Gateway.builder().provider(Provider.MISTRAL).model("mistral-small-latest").build();
+        assertEquals("mistral", gateway.providerName());
+    }
+
+    @Test
     void implementsSharedRequestResponseToolAndFinishReasonVectors() throws Exception {
         Map<String, Object> vector = vectors();
         String model = (String) map(vector.get("request")).get("model");
