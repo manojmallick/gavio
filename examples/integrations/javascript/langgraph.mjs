@@ -1,9 +1,14 @@
+import { webcrypto } from 'node:crypto'
 import { HumanMessage } from '@langchain/core/messages'
 import { END, MessagesAnnotation, START, StateGraph } from '@langchain/langgraph'
 import { Gateway } from 'gavio'
 import { auditInterceptor } from 'gavio/interceptors/audit'
 import { mockProvider } from 'gavio/providers'
 import { GavioChatModel } from 'gavio/frameworks/langchain'
+
+if (!globalThis.crypto) {
+  Object.defineProperty(globalThis, 'crypto', { value: webcrypto })
+}
 
 const gateway = new Gateway({
   adapter: mockProvider({ response: 'Gavio governed this LangGraph call.' }),
