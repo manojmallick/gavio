@@ -176,9 +176,9 @@ PiiGuard(scanners=policy_pack_scanners(core_policy_pack(), fintech, custom))
 | OpenRouter | `"openrouter"` / `Provider.OPENROUTER` | `OPENROUTER_API_KEY` | `openai/gpt-4o` (default) |
 | Ollama | `"ollama"` / `Provider.OLLAMA` | — (local; `OLLAMA_HOST`) | any pulled model, e.g. `llama3.2` — cost $0 |
 | AWS Bedrock Converse | `"bedrock"` / `Provider.BEDROCK` | `AWS_BEARER_TOKEN_BEDROCK`, `AWS_REGION` | explicit Bedrock model ID |
-| Mistral La Plateforme (v4.1.0 candidate) | `"mistral"` / `Provider.MISTRAL` | `MISTRAL_API_KEY` | e.g. `mistral-small-latest` |
-| vLLM (v4.1.0 candidate) | `"vllm"` / `Provider.VLLM` | optional `VLLM_BASE_URL`, `VLLM_API_KEY` | model served by vLLM |
-| TGI (v4.1.0 candidate) | `"tgi"` / `Provider.TGI` | optional `TGI_BASE_URL`, `TGI_API_KEY` | model served by TGI |
+| Mistral La Plateforme (v4.1.0) | `"mistral"` / `Provider.MISTRAL` | `MISTRAL_API_KEY` | e.g. `mistral-small-latest` |
+| vLLM (v4.1.0) | `"vllm"` / `Provider.VLLM` | optional `VLLM_BASE_URL`, `VLLM_API_KEY` | model served by vLLM |
+| TGI (v4.1.0) | `"tgi"` / `Provider.TGI` | optional `TGI_BASE_URL`, `TGI_API_KEY` | model served by TGI |
 | Mock | `"mock"` / dev mode | — | `mock` |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**; every adapter uses

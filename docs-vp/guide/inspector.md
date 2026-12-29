@@ -18,7 +18,7 @@ persisted audit store.
 Since v0.11.0 it also adds **Cost Intelligence**: attribution dimensions,
 spend grouping, retry overhead, cache savings, and scoped budget events.
 
-The unreleased **Agent Flow** view joins model calls with explicitly
+The v4.1.0 **Agent Flow** view joins model calls with explicitly
 instrumented tool, memory, and approval operations under a shared root run ID.
 
 It is **off by default** — dev mode does *not* enable it implicitly.
@@ -138,7 +138,7 @@ Cross-SDK parity is enforced by shared
 [event-sequence test vectors](https://github.com/manojmallick/gavio/tree/main/test-vectors/inspector)
 that all three suites run.
 
-## Agent Flow: tool and memory work <Badge type="tip" text="unreleased" />
+## Agent Flow: tool and memory work <Badge type="tip" text="v4.1.0" />
 
 The Flow tab combines model calls with application-side work in chronological
 order and refreshes while open. A running operation updates when its span
@@ -265,8 +265,8 @@ correction and makes no provider request.
 
 [Example 42](https://github.com/manojmallick/gavio/tree/main/examples/python/42-cost-attribution-report)
 uses a synthetic persisted runtime-event fixture to show provider-attempt
-grouping and exact fallback totals. The v4.1 candidate is unreleased and does
-not validate provider invoices.
+grouping and exact fallback totals. The released v4.1.0 report uses synthetic data and does not validate
+provider invoices.
 
 ## Production mode: the read-only dashboard <Badge type="tip" text="v0.7.0" />
 

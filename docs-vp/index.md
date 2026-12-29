@@ -26,7 +26,7 @@ features:
     linkText: Detector limits and modes →
   - icon: 🔁
     title: Request runtime, not a black box
-    details: Retry with backoff, fallback, timeouts, circuit breaker, and load balancing wrap every call. The Inspector shows live traces, agent graphs, replay, RED stats, a read-only production dashboard, and a v4.1.0 candidate Agent Flow timeline for model calls plus app-instrumented tool and memory work. v3.3.0 added semantic judges and task-level agent evidence. v4.0.0 shipped request-level residency, regulatory evidence artifacts, exact cost reconciliation, strict budget reservations, and progress-aware loop governance. The v4.1.0 candidate adds Bedrock, Mistral, vLLM/TGI, policy routing, and persisted cost attribution. External provider live and billing evidence remains open in the release plan.
+    details: Retry with backoff, fallback, timeouts, circuit breaker, and load balancing wrap every call. The Inspector shows live traces, agent graphs, replay, RED stats, a read-only production dashboard, and a v4.1.0 Agent Flow timeline for model calls plus app-instrumented tool and memory work. v3.3.0 added semantic judges and task-level agent evidence. v4.0.0 shipped request-level residency, regulatory evidence artifacts, exact cost reconciliation, strict budget reservations, and progress-aware loop governance. The v4.1.0 release adds Bedrock, Mistral, vLLM/TGI, policy routing, and persisted cost attribution. External provider live and billing evidence remains open in the release plan.
     link: /guide/interceptors
     linkText: Production core →
   - icon: 🌐

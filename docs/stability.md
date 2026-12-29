@@ -1,7 +1,7 @@
 # Stability
 
 Gavio `1.0.0` established the stable API and release gate for the Python,
-JavaScript, and Java SDKs. The current published release is `4.0.0`. This page
+JavaScript, and Java SDKs. The current published release is `4.1.0`. This page
 records the compatibility policy, dated LTS commitment, and support terms that
 are still awaiting confirmation.
 
@@ -36,7 +36,7 @@ LTS end date. Terms for other lines await owner confirmation.
 | `1.x` | LTS | Security and compatibility fixes described above | `2028-07-12` | [`security@gavio.io`](mailto:security@gavio.io) or [GitHub Security Advisories](https://github.com/manojmallick/gavio/security/advisories/new) | [Changelog](../CHANGELOG.md), historical notes only |
 | `2.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](../CHANGELOG.md), no dedicated migration guide is published |
 | `3.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](../CHANGELOG.md), no dedicated migration guide is published |
-| `4.x` | Current published release is `v4.0.0`; v4.1.0 publication is authorized under a scoped owner exception while external Bedrock/Mistral evidence remains open | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](../CHANGELOG.md), no dedicated migration guide is published |
+| `4.x` | Current published release is `v4.1.0`, published under a scoped owner exception while external Bedrock/Mistral evidence remains open | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](../CHANGELOG.md), no dedicated migration guide is published |
 
 The changelog is a release reference and does not replace version-specific
 upgrade instructions. A published package does not imply a support window.
@@ -44,7 +44,8 @@ upgrade instructions. A published package does not imply a support window.
 ## Stable release gate
 
 Maintainers run the release gate before publishing. The version argument must
-match the candidate being validated. The following command validates the v4.1.0 release candidate:
+match the candidate being validated. The following command is the
+version-specific release gate used for v4.1.0:
 
 ```bash
 python3 scripts/stable_release_gate.py --version 4.1.0

@@ -244,7 +244,7 @@ pipeline in reverse order:
 
 - [v4.0.0 release record](./docs/release-v4.0.md) describes shipped software checks and the external evidence gates that remain open.
 - [Cost evidence example 38](./examples/python/38-cost-governance-evidence/) uses fictional rates and modeled usage. It does not validate provider invoices.
-- [Persisted cost attribution example 42](./examples/python/42-cost-attribution-report/) exercises the unreleased v4.1 candidate report on synthetic events. It reports modeled event-window totals, not provider invoices.
+- [Persisted cost attribution example 42](./examples/python/42-cost-attribution-report/) exercises the v4.1.0 report from the released SDK on synthetic events. It reports modeled event-window totals, not provider invoices.
 - [Strict budget examples 39 and 40](./examples/README.md#39-strict-budget-reservations) document caller-supplied bounds and same-host journal limits. They do not establish multi-host budget enforcement.
 - [Benchmarks](./benchmarks/RESULTS.md) identify local runs and their protocol. They do not replace independent reruns or customer studies.
 - Compliance evidence artifacts help reviewers examine named controls. They do not establish legal compliance or certification.
@@ -468,7 +468,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | Dev-time visualizer — live traces (SSE), waterfalls, PII diffs, pipeline lints, embedded UI | `F-DX-09/10` | 0.6.0 |
 | Agent call graphs + session views (`/api/dag`, `/api/sessions`) | `F-OBS-10` | 0.7.0 |
 | Root-run TaskRecords — per-task outcome, cost, tokens, call latency, tool counts, retries; `/api/tasks`, Tasks tab, and Python cost report | `F-AGT-01` | 3.3.0 |
-| Agent Flow — app-side tool, memory, and approval spans joined with model calls by root run; `/api/operations`, Flow tab, content-free `AgentOperation` records | `F-DX-10` | v4.1.0 candidate |
+| Agent Flow — app-side tool, memory, and approval spans joined with model calls by root run; `/api/operations`, Flow tab, content-free `AgentOperation` records | `F-DX-10` | v4.1.0 |
 | Trace replay & edit-resend (full capture mode only) | `F-DX-11` | 0.7.0 |
 | Read-only production dashboard — RED stats, hash-chain verifier, `gavio inspect --store` | `F-DX-08` | 0.7.0 |
 | Export any trace as a PII-sanitized `GavioTestKit` test / test vector | `F-DX-12` | 0.7.0 |
@@ -505,10 +505,10 @@ gated by the same [shared test vectors](./test-vectors/).
 | **Google Vertex AI Search / Discovery Engine adapter** — answer/search modes with grounding metadata in all three SDKs | `F-ADP-05` | 3.3.0 |
 | **OpenRouter provider adapter** — direct OpenAI-compatible integration with attribution headers | `F-ADP-02` | 0.13.0 |
 | **AWS Bedrock Converse adapter** — bearer-key non-streaming calls, request-aware region policy, tool and usage mapping | `F-ADP-04` | Merged in PR #186; live AWS and billing evidence remain open |
-| **Mistral La Plateforme adapter** — native Chat Completions, function calls, text streaming, and official EU/US inference endpoint declarations | `F-ADP-06` | v4.1.0 candidate; live-provider and billing evidence remain open |
-| **Self-hosted vLLM and TGI adapters** — OpenAI-compatible chat completions and text streaming, tool calls on complete, operator-declared endpoint regions | `F-ADP-07` | v4.1.0 candidate; narrow vLLM v0.36.0 ARM64 and TGI v3.3.7 x86_64 CPU smokes passed with Qwen2.5-0.5B-Instruct; claims remain limited to tested pairs |
-| **Policy routing and bounded fallback** — deterministic weighted selection, capability/residency/estimated-cost filters, transient retries, circuit breaking, and Inspector attempt records | `F-ROUTE-01/02` | v4.1.0 candidate; shared vectors and local fault-injection checks pass |
-| Persisted cost attribution from runtime-event JSONL | B1 | v4.1.0 candidate; modeled event-window data, not invoice reconciliation |
+| **Mistral La Plateforme adapter** — native Chat Completions, function calls, text streaming, and official EU/US inference endpoint declarations | `F-ADP-06` | v4.1.0; live-provider and billing evidence remain open |
+| **Self-hosted vLLM and TGI adapters** — OpenAI-compatible chat completions and text streaming, tool calls on complete, operator-declared endpoint regions | `F-ADP-07` | v4.1.0; narrow vLLM v0.36.0 ARM64 and TGI v3.3.7 x86_64 CPU smokes passed with Qwen2.5-0.5B-Instruct; claims remain limited to tested pairs |
+| **Policy routing and bounded fallback** — deterministic weighted selection, capability/residency/estimated-cost filters, transient retries, circuit breaking, and Inspector attempt records | `F-ROUTE-01/02` | v4.1.0; shared vectors and local fault-injection checks pass |
+| Persisted cost attribution from runtime-event JSONL | B1 | v4.1.0; modeled event-window data, not invoice reconciliation |
 
 Conformance-tested across all three SDKs on every push and PR
 ([`ci.yml`](./.github/workflows/ci.yml) runs Python 3.10–3.12, Node 18/20/22,

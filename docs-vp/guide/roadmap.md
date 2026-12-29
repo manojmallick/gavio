@@ -4,7 +4,7 @@ description: "Current Gavio roadmap, release status, feature IDs, implementation
 
 # Gavio roadmap: v3.2 → v5.0
 
-Status — updated 2026-12-28 · v4.0.0 released · v4.0.1 release gate held · v4.1 implementation merged in PR #197 at `e65e5f5` · v4.1.0 candidate PR #199 merged at `3322ebd` · nine inference paths in main · vLLM/TGI smoke evidence is limited to pinned CPU/model pairs · publication authorized under a scoped owner exception with Bedrock/Mistral live and billing evidence open · tag and registry checks pending
+Status — updated 2026-12-28 · v4.0.0 released · v4.0.1 release gate held · v4.1.0 released under the scoped owner exception in PR #200 at `0471ace` · tag release and GitHub Packages workflows passed · PyPI, npmjs.com, Maven Central, and GitHub Release verified · fresh PyPI/npm installs and Maven dependency resolution passed · nine inference paths in main · vLLM/TGI evidence remains limited to pinned CPU/model pairs · external Bedrock/Mistral live and billing evidence remains open · issue #119 schema/persistence decision remains open
 
 This roadmap tracks Gavio from the released v3.3.0 line through the planned v5.0
 platform. The release dates below are historical targets. Current release and
@@ -24,7 +24,7 @@ extension path.
 | `3.4` | Agents | Implementation merged, case study gate open, work carried into the direct v4.0 target | Task-level cost and success across multi-agent runs |
 | `4.0` | EU Compliance Edition | Released as `4.0.0` to PyPI, npm, and Maven Central on 2026-12-25; supported-runtime CI passed and external evidence goals remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
 | `4.0.1` | Cost attribution diagnostics | PR #181 and Checkpoint A in PR #182 are merged; release remains on hold pending support-policy dates and the AuditRecord compatibility decision | Report incomplete audit group dimensions without changing persisted audit records |
-| `4.1` | Provider coverage and routing | B1/B2, Bedrock F-ADP-04, Mistral F-ADP-06, and F-ADP-07/F-ROUTE-01/02 are merged. PR #197 and v4.1.0 candidate PR #199 are merged. The candidate passed its 16 hosted checks. Issue #119 remains open for its separate schema/persistence question | Nine inference-path adapters are implemented in `main`. Narrow vLLM ARM64 and TGI x86_64 CPU smokes passed with pinned Qwen2.5-0.5B-Instruct revisions. Publication is authorized under a scoped owner exception while external Bedrock/Mistral live and billing evidence remains open. Tag and registry verification are pending |
+| `4.1` | Provider coverage and routing | Released as `4.1.0` on 2026-12-28 under a scoped owner exception. PR #197 and PR #199 are merged, and exception PR #200 merged at `0471ace`. Tag-release and GitHub Packages workflows passed. Issue #119 remains open for its schema/persistence question | Nine inference paths are implemented. Pinned vLLM ARM64 and TGI x86_64 CPU smokes passed. PyPI, npmjs.com, and Maven Central versions are visible. PyPI/npm fresh installs and Maven dependency resolution passed. External Bedrock/Mistral live and billing evidence remains open. See the [release plan](./release-v4.1.md) |
 | `4.2` | Ecosystem and shared governance | Planned after `4.1` | Supported framework integrations, shared budget storage, and resilient MCP |
 | `4.3` | Assurance and hardening | Planned after `4.2` | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
 | `5.0` | Platform and community | Planned | Plugin SDK, outside maintainers, API freeze |
@@ -212,7 +212,7 @@ its capability row is untested. PR #197 and candidate PR #199 are merged, and
 the candidate's 16 hosted checks passed. Narrow vLLM and TGI runtime smokes
 passed for the exact pairs listed in the matrix. External Bedrock/Mistral
 evidence remains open under the scoped owner exception recorded in the release
-plan. Tag and registry verification are pending.
+plan. Tag workflows and registry checks completed. See the [release outcome](./release-v4.1.md#publication-outcome).
 
 The five feature IDs above remain the v4.1 implementation scope. Cost-event
 persistence has no assigned v4.1 feature ID. Shared PostgreSQL reservations

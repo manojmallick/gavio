@@ -1,6 +1,6 @@
 # Persisted cost attribution report (JavaScript)
 
-This v4.1 candidate example reads a shared synthetic runtime-event fixture and
+This v4.1.0 example reads a shared synthetic runtime-event fixture and
 groups modeled spend by the provider attempt that ran. It shows a primary call,
 a billed fallback retry, exact currency totals and the report's event-window
 boundary. It makes no provider request.

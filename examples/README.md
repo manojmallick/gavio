@@ -111,13 +111,13 @@ cd examples/java/01-quickstart
 mvn -q compile exec:java
 ```
 
-Language-specific package examples target the `4.1.0` candidate package line. The
+Language-specific package examples target the released `4.1.0` package line. The
 persisted cost attribution example (`42`), Bedrock Converse example (`43`),
 Mistral Chat example (`44`), self-hosted adapter example (`45`), and policy
-routing example (`46`) use v4.1 candidate APIs and run from a source checkout
-with the candidate SDKs built. Mistral and self-hosted streaming report estimated
-usage because the shared stream API returns text only. The integration trust
-examples run from this repository branch and the candidate SDKs.
+routing example (`46`) use v4.1.0 APIs and run from a source checkout with
+the SDKs built. Mistral and self-hosted streaming report estimated usage
+because the shared stream API returns text only. The integration trust
+examples run from this repository branch and the corresponding SDK builds.
 
 ## Example matrix
 

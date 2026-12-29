@@ -57,7 +57,7 @@ date. Unknown support terms remain pending owner confirmation.
 | `1.x` | LTS | Security and compatibility fixes described above | `2028-07-12` | [`security@gavio.io`](mailto:security@gavio.io) or [GitHub Security Advisories](https://github.com/manojmallick/gavio/security/advisories/new) | [Changelog](./CHANGELOG.md). Historical release notes only, not a dedicated migration guide |
 | `2.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](./CHANGELOG.md). No dedicated migration guide is published |
 | `3.x` | Owner confirmation pending | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](./CHANGELOG.md). No dedicated migration guide is published |
-| `4.x` | Current published release is `v4.0.0`; v4.1.0 publication is authorized under a scoped owner exception while external Bedrock/Mistral evidence remains open | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](./CHANGELOG.md). No dedicated migration guide is published |
+| `4.x` | Current published release is `v4.1.0`, published under a scoped owner exception while external Bedrock/Mistral evidence remains open | Owner confirmation pending | Owner confirmation pending | Same security routes above | [Changelog](./CHANGELOG.md). No dedicated migration guide is published |
 
 The release history is useful when comparing versions, but it does not replace
 version-specific upgrade instructions. No `2.x`, `3.x`, or `4.x` support window
@@ -65,7 +65,8 @@ is implied by the version's age or by the presence of a published package.
 
 ## Stable release gate
 
-Before any stable tag is published, maintainers must run:
+Before any stable tag is published, maintainers run the gate with the
+candidate version. For v4.1.0, the command was:
 
 ```bash
 python3 scripts/stable_release_gate.py --version 4.1.0

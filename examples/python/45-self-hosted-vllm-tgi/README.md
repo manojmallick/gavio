@@ -45,7 +45,7 @@ version or live model compatibility.
 
 ## Observed live smokes
 
-The v4.1 candidate completed a live Python call against
+The v4.1.0 SDK completed a live Python call against
 `vllm/vllm-openai-cpu:v0.36.0-arm64` with Qwen2.5-0.5B-Instruct. This narrow
 smoke used an ARM64 CPU image and does not validate other vLLM configurations.
 A separate hosted smoke passed through this Python example against a TGI
