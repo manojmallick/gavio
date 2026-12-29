@@ -72,8 +72,8 @@ implementation("io.github.manojmallick:gavio-interceptor-pii:4.1.0")
 | `gavio-provider-azure` | `AzureOpenAiAdapter` |
 | `gavio-provider-ollama` | `OllamaAdapter` (local, free) |
 | `gavio-provider-bedrock` | `BedrockAdapter` (non-streaming Converse, bearer key) |
-| `gavio-provider-mistral` (v4.1.0 candidate) | `MistralAdapter` |
-| `gavio-provider-self-hosted` (v4.1.0 candidate) | `VllmAdapter`, `TgiAdapter` |
+| `gavio-provider-mistral` (v4.1.0) | `MistralAdapter` |
+| `gavio-provider-self-hosted` (v4.1.0) | `VllmAdapter`, `TgiAdapter` |
 | `gavio-testing` | `GavioTestKit`, `MockProvider`, `GavioAssertions` |
 
 ---
@@ -275,9 +275,9 @@ var guard = PiiGuard.builder()
 | OpenRouter | `OPENROUTER` | `OPENROUTER_API_KEY` |
 | Ollama | `OLLAMA` | — (local; `OLLAMA_HOST`) |
 | AWS Bedrock Converse | `BEDROCK` | `AWS_BEARER_TOKEN_BEDROCK`, `AWS_REGION` |
-| Mistral La Plateforme (v4.1.0 candidate) | `MISTRAL` | `MISTRAL_API_KEY` |
-| vLLM (v4.1.0 candidate) | `VLLM` | optional `VLLM_BASE_URL`, `VLLM_API_KEY` |
-| TGI (v4.1.0 candidate) | `TGI` | optional `TGI_BASE_URL`, `TGI_API_KEY` |
+| Mistral La Plateforme (v4.1.0) | `MISTRAL` | `MISTRAL_API_KEY` |
+| vLLM (v4.1.0) | `VLLM` | optional `VLLM_BASE_URL`, `VLLM_API_KEY` |
+| TGI (v4.1.0) | `TGI` | optional `TGI_BASE_URL`, `TGI_API_KEY` |
 | Mock | dev mode / `MockProvider` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0** (add the matching

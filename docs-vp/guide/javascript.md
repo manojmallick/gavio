@@ -227,9 +227,9 @@ const guard = piiGuard({ scanners: policyPackScanners(corePolicyPack(), fintech,
 | OpenRouter | `'openrouter'` | `OPENROUTER_API_KEY` |
 | Ollama | `'ollama'` | — (local; `OLLAMA_HOST`) |
 | AWS Bedrock Converse | `'bedrock'` | `AWS_BEARER_TOKEN_BEDROCK`, `AWS_REGION` |
-| Mistral La Plateforme (v4.1.0 candidate) | `'mistral'` | `MISTRAL_API_KEY` |
-| vLLM (v4.1.0 candidate) | `'vllm'` | optional `VLLM_BASE_URL`, `VLLM_API_KEY` |
-| TGI (v4.1.0 candidate) | `'tgi'` | optional `TGI_BASE_URL`, `TGI_API_KEY` |
+| Mistral La Plateforme (v4.1.0) | `'mistral'` | `MISTRAL_API_KEY` |
+| vLLM (v4.1.0) | `'vllm'` | optional `VLLM_BASE_URL`, `VLLM_API_KEY` |
+| TGI (v4.1.0) | `'tgi'` | optional `TGI_BASE_URL`, `TGI_API_KEY` |
 | Mock | dev mode / `mockProvider()` | — |
 
 Gemini, Azure OpenAI, and Ollama were added in **v0.2.0**.

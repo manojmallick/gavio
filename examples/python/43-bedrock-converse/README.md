@@ -4,7 +4,7 @@ This example shows the shared Bedrock Converse payload and, when explicitly
 enabled, makes a real provider request. Its default run is offline and does not
 read or send `AWS_BEARER_TOKEN_BEDROCK`.
 
-From a source checkout with the v4.1 candidate SDK on `PYTHONPATH`, run:
+From a source checkout with the v4.1.0 SDK on `PYTHONPATH`, run:
 
 ```bash
 PYTHONPATH=packages/gavio-py python3 examples/python/43-bedrock-converse/bedrock_converse.py

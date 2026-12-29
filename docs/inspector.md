@@ -176,7 +176,7 @@ process; it is in-memory and is cleared when that process exits.
   the same task array. New audit JSONL records include root run id, outcome, and
   retry count; the fields are optional so older records remain readable and
   older hash-chain inputs are unchanged.
-- **Persisted cost attribution (v4.1 candidate)** — the default `AuditRecord`
+- **Persisted cost attribution (v4.1.0)** — the default `AuditRecord`
   still does not store `costDimensions`, and `gavio cost report --audit` keeps
   its existing input and output contract. The optional Python CLI form
   `gavio cost report --events runtime-events.jsonl --group-by tenant` reads the
@@ -190,7 +190,7 @@ process; it is in-memory and is cleared when that process exits.
   file because cost dimensions can be pseudonymous identifiers. The JSONL
   exporter is metadata-only by default; configuring it to retain content-bearing
   fields can write prompt or response content. Issue [#119](https://github.com/manojmallick/gavio/issues/119)
-  stays open pending owner review and release.
+  remains open for its separate schema and persistence decision.
 - **Attempt-level cost reconciliation (v4 work in progress)** — `GET /api/cost-reconciliation?taskId=<root-run-id>`
   combines `provider.call.start` and `provider.call.end` by stable attempt ID,
   deduplicates identical replayed event IDs, marks a reused ID with a changed
@@ -221,8 +221,8 @@ process; it is in-memory and is cleared when that process exits.
   provider key and is not an external billing or compliance validation.
 - **Persisted attribution demo** — [example 42](../examples/python/42-cost-attribution-report/)
   groups a shared synthetic runtime-event fixture by the provider attempt that
-  ran and shows exact fallback totals. The v4.1 candidate is unreleased and
-  does not validate provider invoices.
+  ran and shows exact fallback totals. The released v4.1.0 report uses synthetic data and does not validate
+  provider invoices.
 - **Export as test case** (`F-DX-12`) —
   `GET /api/traces/{id}/export?format=test-vector|testkit-py|testkit-java|testkit-js`;
   PII values replaced with synthetic fixtures before export.

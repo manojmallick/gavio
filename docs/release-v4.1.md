@@ -1,7 +1,7 @@
 # Gavio v4.1.0 release plan
 
-**Status — v4.1.0 publication is authorized under a scoped owner exception.** As of
-2026-12-28, v4.0.0 is the latest published release. PR #199 merged at
+**Status — v4.1.0 was published on 2026-12-28 under a scoped owner exception.**
+PR #199 merged at
 [`3322ebd`](https://github.com/manojmallick/gavio/commit/3322ebd71f0ced5da2b3a28f8ab5344a1535eb35), and all 16 hosted checks passed. B1 and B2, Bedrock
 F-ADP-04, Mistral F-ADP-06, F-ADP-07/F-ROUTE-01/02, and the Inspector
 F-DX-10 work are merged. PR #197
@@ -22,8 +22,8 @@ and the exact vLLM/TGI smoke results recorded below. It does not claim live
 Bedrock or Mistral validation, provider billing accuracy, invoice
 reconciliation, or the location of provider account and billing data.
 
-The scoped exception permits the `v4.1.0` tag while those evidence goals stay
-open and visible in release notes and provider documentation. Track the
+The scoped exception permitted the `v4.1.0` tag while those evidence goals
+remained open and visible in release notes and provider documentation. Track the
 remaining evidence in [issue #190](https://github.com/manojmallick/gavio/issues/190).
 
 ## Release scope and status
@@ -88,8 +88,8 @@ provider status and feature acceptance criteria are recorded in the
   configured server limit. The limit and local CPU setup are smoke-test
   settings, not deployment recommendations.
 - The provider matrix lists nine merged implementation paths and keeps
-  Discovery Engine separate. The nine-path inventory is in `main`, while the
-  v4.1 package release and external provider evidence gates remain open.
+  Discovery Engine separate. The nine-path inventory is in `main`, and the
+  v4.1.0 release is published. External provider evidence gates remain open.
 
 ### 2. Complete routing and failover
 
@@ -107,7 +107,7 @@ provider status and feature acceptance criteria are recorded in the
   and complete runtime details are recorded in
   [`benchmarks/policy-routing/RESULTS.md`](../benchmarks/policy-routing/RESULTS.md).
 
-### 3. Finish examples and documentation
+### 3. Examples and documentation verified
 
 - Examples 45 and 46 now cover a scripted self-hosted request and constrained
   route selection/fallback. `node scripts/check-example-matrix.mjs --check`
@@ -119,8 +119,8 @@ provider status and feature acceptance criteria are recorded in the
   separate from scripted-transport and mock evidence. Document unsupported
   capabilities and provider-specific limits.
 - The local docs build and `npm audit` pass with zero reported vulnerabilities.
-  Both are also covered by the green hosted checks on PR #197. Review the Vite
-  version override again at the release cut.
+  Both are also covered by the green hosted checks on PR #197. The release
+  candidate documentation build passed with the recorded Vite override.
 
 `docs-vp` now overrides VitePress 1.6.4's Vite dependency to patched Vite
 6.4.6. A fresh `npm audit` reports zero vulnerabilities and the production
@@ -130,7 +130,7 @@ the lockfile. Recheck it when upgrading VitePress.
   passed 15 of 15 hosted checks and is reflected in the provider matrix. Keep
   its merged-adapter status separate from live-evidence and release gates.
 
-### 4. Validate a release candidate
+### 4. Validate the release candidate
 
 The full CI matrix passed on PR #197 at commit `bbbb0cf`, including Python
 3.10–3.12, Node.js 18/20/22, Java 17/21, shared conformance vectors, examples,
@@ -140,7 +140,7 @@ and [benchmark run](https://github.com/manojmallick/gavio/actions/runs/523505860
 The separate TGI live smoke passed in
 [run 52350620177](https://github.com/manojmallick/gavio/actions/runs/52350620177).
 
-The final release branch must pass at least these local checks:
+The release candidate passed these local checks before publication:
 
 ```bash
 python3 scripts/stable_release_gate.py --version 4.1.0 # docs-truth:ignore
@@ -148,8 +148,8 @@ node scripts/check-docs-truth.mjs
 node --test scripts/check-docs-truth.test.mjs
 ```
 
-Also run the full SDK test suites, example parity, and VitePress production
-build. Upload the machine-readable benchmark and conformance evidence to CI.
+The full SDK suites, example parity checks, and VitePress production build
+passed. Hosted benchmark and conformance evidence is linked above.
 
 PR #199 synchronized all SDK versions, Java modules, example install metadata,
 release-facing snippets, navigation, and the dated changelog section to 4.1.0.
@@ -157,7 +157,7 @@ The stable release gate and all 16 hosted checks passed before merge. The
 owner-approved exception applies to external Bedrock/Mistral live and billing
 evidence only. Those evidence goals remain open and must stay visible.
 
-### 5. Prepare and publish the release
+### 5. Release publication record
 
 1. All accepted feature work is merged and the scope and evidence language are
    frozen in this plan.
@@ -166,18 +166,39 @@ evidence only. Those evidence goals remain open and must stay visible.
 3. PR #199 added the dated `4.1.0` changelog section and retained a new
    `[Unreleased]` section with correct comparison links.
 4. The stable release gate and all required hosted checks passed on PR #199.
-5. PR #199 is merged at `3322ebd`. Create and push annotated tag `v4.1.0` from
-   the current `main` commit after this exception record passes its hosted checks.
-6. Monitor tag workflows. The main release workflow publishes PyPI, npm, and
-   Maven Central and creates the GitHub Release. The GitHub Packages workflow
-   publishes the scoped npm package separately.
-7. Verify workflow completion, registry versions, release notes, provenance,
-   and fresh installs for all three SDKs. Record the commit, tag, workflow
-   links, package results, and any propagation delay in this plan.
+5. PR #200 records the scoped publication exception and merged at `0471ace`. The
+   annotated `v4.1.0` tag points to that exact `main` commit.
+6. The tag release and GitHub Packages workflows passed. The GitHub Release was
+   published at [v4.1.0](https://github.com/manojmallick/gavio/releases/tag/v4.1.0).
+7. Registry visibility and distribution-resolution results are recorded in the
+   publication outcome below.
 
-The required publishing secret names are configured in the repository as of
-this plan's preparation. Recheck their validity and release permissions at the
-release cut. Do not copy secret values into this document or logs.
+The tag workflows completed with the configured publishing credentials. Secret
+values were not accessed or recorded in this document.
+
+## Publication outcome
+
+The annotated `v4.1.0` tag points to
+`0471acec97bdc318eb1d3eff94dc1f076f728adc`, the PR #200 merge commit on
+`main`. The tag-triggered [release workflow](https://github.com/manojmallick/gavio/actions/runs/52407841490)
+and [GitHub Packages workflow](https://github.com/manojmallick/gavio/actions/runs/52407841471)
+completed successfully. The [GitHub Release](https://github.com/manojmallick/gavio/releases/tag/v4.1.0)
+was published on 2026-12-28.
+
+| Distribution | Verified outcome |
+|---|---|
+| PyPI | `gavio==4.1.0` is visible and a fresh install/import passed under Python 3.11 |
+| npmjs.com | `gavio@4.1.0` is visible and a fresh install/import passed under Node.js 20.20.0 |
+| Maven Central | `io.github.manojmallick:gavio-core:4.1.0` is visible. A fresh Maven dependency resolution passed |
+| GitHub Packages | The scoped package publish workflow passed. The package listing was not independently read-verified in this session |
+
+npm registry metadata exposes an attestations field. Maven Central serves
+the POM and JAR plus their `.asc` signature files. Signature verification against
+a trusted key was not performed. PyPI file metadata did not expose a provenance
+record in this check, so PyPI provenance was not independently verified. The
+Maven dependency-resolution check used Maven 3.9.16 with Java 26.0.1, outside
+the supported Java CI matrix. Supported Java 17 and 21 test jobs passed in the
+pre-release hosted checks.
 
 ## Evidence boundaries and decision rule
 
@@ -200,13 +221,12 @@ implementation work.
 
 ## Release decision
 
-**Current decision — publication authorized under a scoped exception.** PR #199
+**Current decision — v4.1.0 is published under a scoped owner exception.** PR #199
 merged at `3322ebd` after the stable release gate and all 16 hosted checks
-passed. The merged implementation's local suites, examples, docs truth checks,
-docs build, dependency audit, and hosted CI pass. PR #197 merged at `e65e5f5`. Narrow live CPU smokes passed for vLLM
-v0.36.0 on ARM64 and TGI v3.3.7 on x86_64 with the exact Qwen model pairs
-recorded above. The v4.1.0 version/changelog candidate metadata is prepared.
-External Bedrock/Mistral live and billing evidence remains open, and no
-provider billing evidence is available. The exception permits publication of
-the merged candidate with those claims excluded. Keep the missing evidence
-goals open after release.
+passed. PR #200 records the exception and merged at `0471ace`. The annotated
+`v4.1.0` tag and tag-triggered publication workflows succeeded. Local SDK suites,
+examples, docs checks, public registry visibility, PyPI/npm install checks, and
+Maven dependency resolution are recorded above. Narrow live CPU smokes remain limited to the exact vLLM
+v0.36.0 ARM64 and TGI v3.3.7 x86_64 model pairs documented here. External
+Bedrock/Mistral live and billing evidence remains open. Do not expand those
+claims or mark the external evidence goals complete.
