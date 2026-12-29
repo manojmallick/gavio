@@ -540,6 +540,7 @@ const INTEGRATIONS: IntegrationRecipe[] = [
     'framework',
     ['chains', 'agents', 'tool orchestration', 'memory abstractions'],
     [
+      'LangChain ChatModel calls routed through the Gavio Gateway',
       'request runtime governance around model calls',
       'callback-exportable runtime metadata',
       'tool result validation before model re-entry',
@@ -554,6 +555,7 @@ const INTEGRATIONS: IntegrationRecipe[] = [
     'framework',
     ['graph state', 'node execution', 'checkpointing', 'agent orchestration'],
     [
+      'LangGraph model nodes routed through the Gavio Gateway',
       'per-node runtime labels',
       'policy and audit context for model/tool nodes',
       'metadata-safe replay evidence',
