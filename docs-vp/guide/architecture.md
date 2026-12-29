@@ -79,7 +79,7 @@ provider executor, **first-registered = outermost**:
 
 They still appear in `interceptors_fired` and the audit trail.
 
-## Strict budget reservations (v4 work in progress)
+## Strict budget reservations
 
 `StrictBudgetPolicy` is an executor policy placed around each final provider
 attempt. The application supplies a request-bound USD upper limit and a
@@ -92,8 +92,10 @@ The in-memory store coordinates one shared instance. The optional file journal
 supports restart recovery and cross-SDK sharing on one host with a local POSIX
 filesystem. Every operation replays and validates the journal under a lock, so
 latency grows with journal size. It has no automatic compaction and is not a
-multi-host store. See examples [39](https://github.com/manojmallick/gavio/tree/main/examples/python/39-strict-budget-reservations)
-and [40](https://github.com/manojmallick/gavio/tree/main/examples/python/40-shared-budget-journal).
+multi-host store. The optional PostgreSQL store uses one shared versioned
+migration and database transactions to enforce caps across SDK processes and
+hosts. See the [PostgreSQL strict-budget guide](./postgres-strict-budget.md)
+and [example 47](https://github.com/manojmallick/gavio/tree/main/examples/python/47-postgres-strict-budget).
 
 ---
 

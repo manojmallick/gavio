@@ -60,6 +60,7 @@ offending SDK's test-vector run goes red.
 | [`task-record/task-record.json`](./task-record/task-record.json) | TaskRecord cases (F-AGT-01) — group explicit and parent-linked root runs, including legacy metadata gaps, standalone/running calls, retries, tool-call array and aggregate fallback parity, and mixed outcomes. |
 | [`cost-governance/budget-decisions.json`](./cost-governance/budget-decisions.json) | Cost Governance v2 cases — evaluate shared `BudgetPolicy` decisions for allow, warn, block, fallback, downgrade, and dry-run actions. |
 | [`cost-governance/budget-scopes.json`](./cost-governance/budget-scopes.json) | Cost Governance v2 scope cases (F-AGT-02) — key task-agent spend by resolved root run, agent, and policy window across explicit, parent-linked, standalone, and missing-agent calls. |
+| [`governance/postgres-strict-budget.json`](./governance/postgres-strict-budget.json) | PostgreSQL strict-budget lifecycle contract (F-GOV-10) — pin exact 12-place cap admission, reservation-ID reuse, settlement replay and overage, and release behavior across Python, JavaScript, and Java. |
 | [`cost-governance/cost-report.json`](./cost-governance/cost-report.json) | Cost Governance v2 report cases — attach budget remaining and forecast fields to Cost Intelligence reports. |
 
 ## Case formats

@@ -395,7 +395,7 @@ assert verify_platform_runtime_profile(profile).valid
 See [Platform Runtime Profile](./platform-runtime.md) for the schema, readiness
 scoring contract, and cross-SDK test vector.
 
-## Strict budget reservations (v4 work in progress)
+## Strict budget reservations
 
 `StrictBudgetPolicy` reserves an application-supplied USD upper bound around
 each final provider attempt. It checks all configured scopes atomically and
@@ -415,6 +415,9 @@ POSIX filesystem. Every file operation replays and validates the journal, so
 latency grows with journal size. It has no automatic compaction or multi-host
 guarantee. See [example 39](https://github.com/manojmallick/gavio/tree/main/examples/python/39-strict-budget-reservations)
 and [example 40](https://github.com/manojmallick/gavio/tree/main/examples/python/40-shared-budget-journal).
+For shared PostgreSQL reservations, pass an open psycopg pool to
+`PostgresStrictBudgetStore`. Calls run in worker threads. Apply the shared
+[`V001` migration](./postgres-strict-budget.md) first.
 
 ## Self-hosted Control Plane
 

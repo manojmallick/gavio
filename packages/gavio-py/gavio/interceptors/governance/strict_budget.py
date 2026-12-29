@@ -8,11 +8,13 @@ outstanding for later reconciliation.
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import inspect
 import os
 import re
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -79,15 +81,19 @@ class StrictBudgetSettlementResult:
 class StrictBudgetStore(Protocol):
     def reserve(
         self, reservation_id: str, limits: Sequence[StrictBudgetLimit], request_upper_bound_usd: str
-    ) -> StrictBudgetReserveResult: ...
+    ) -> StrictBudgetReserveResult | Awaitable[StrictBudgetReserveResult]: ...
 
-    def release(self, reservation_id: str) -> bool: ...
+    def release(self, reservation_id: str) -> bool | Awaitable[bool]: ...
 
-    def settle(self, reservation_id: str, actual_usd: str) -> StrictBudgetSettlementResult: ...
+    def settle(
+        self, reservation_id: str, actual_usd: str
+    ) -> StrictBudgetSettlementResult | Awaitable[StrictBudgetSettlementResult]: ...
 
-    def totals(self, scope: str) -> StrictBudgetTotals: ...
+    def totals(self, scope: str) -> StrictBudgetTotals | Awaitable[StrictBudgetTotals]: ...
 
-    def reservation(self, reservation_id: str) -> StrictBudgetReservationRecord | None: ...
+    def reservation(
+        self, reservation_id: str
+    ) -> StrictBudgetReservationRecord | None | Awaitable[StrictBudgetReservationRecord | None]: ...
 
 
 class InMemoryStrictBudgetStore:
@@ -211,6 +217,12 @@ _JOURNAL_MAGIC = "GAVIO-STRICT-BUDGET"
 _JOURNAL_VERSION = "1"
 _DEFAULT_LOCK_TIMEOUT_SECONDS = 5.0
 _T = TypeVar("_T")
+
+
+async def _maybe_await(value: _T | Awaitable[_T]) -> _T:
+    if inspect.isawaitable(value):
+        return await value
+    return value
 
 
 class FileStrictBudgetStore:
@@ -383,6 +395,302 @@ def _restore_store(records: Sequence[StrictBudgetReservationRecord]) -> InMemory
     return store
 
 
+class _SyncPostgresStrictBudgetStore:
+    """Synchronous PostgreSQL implementation used by the async public adapter.
+
+    The application owns the pool lifecycle. Store operations are run off the
+    caller's event loop by :class:`PostgresStrictBudgetStore`.
+    """
+
+    def __init__(self, pool: Any) -> None:
+        if pool is None or not callable(getattr(pool, "connection", None)):
+            raise TypeError("pool must provide connection()")
+        self._pool = pool
+
+    def reserve(
+        self, reservation_id: str, limits: Sequence[StrictBudgetLimit], request_upper_bound_usd: str
+    ) -> StrictBudgetReserveResult:
+        upper_units = _parse_usd(request_upper_bound_usd, "requestUpperBoundUsd")
+        normalized = _normalize_limits(limits)
+        with self._transaction() as connection:
+            inserted = self._fetchone(
+                connection,
+                """INSERT INTO gavio_strict_budget_reservations
+                       (reservation_id, status, request_upper_bound_units, actual_units, reason)
+                   VALUES (%s, 'reserved', %s::numeric, NULL, NULL)
+                   ON CONFLICT (reservation_id) DO NOTHING
+                   RETURNING reservation_id""",
+                (reservation_id, str(upper_units)),
+            )
+            if inserted is None:
+                return StrictBudgetReserveResult(False, "reservation_id_reused")
+
+            totals = self._lock_totals(connection, tuple(limit.scope for limit in normalized))
+            for limit in normalized:
+                settled, reserved = totals[limit.scope]
+                if settled + reserved + upper_units > _parse_usd(limit.cap_usd, "capUsd"):
+                    self._insert_scopes(connection, reservation_id, normalized)
+                    self._execute(
+                        connection,
+                        """UPDATE gavio_strict_budget_reservations
+                           SET status = 'denied', reason = 'cap_exceeded'
+                           WHERE reservation_id = %s""",
+                        (reservation_id,),
+                    )
+                    return StrictBudgetReserveResult(False, "cap_exceeded", limit.scope)
+
+            for limit in normalized:
+                self._execute(
+                    connection,
+                    """UPDATE gavio_strict_budget_totals
+                       SET reserved_units = reserved_units + %s::numeric WHERE scope = %s""",
+                    (str(upper_units), limit.scope),
+                )
+            self._insert_scopes(connection, reservation_id, normalized)
+            return StrictBudgetReserveResult(True, "reserved")
+
+    def release(self, reservation_id: str) -> bool:
+        with self._transaction() as connection:
+            row = self._fetchone(
+                connection,
+                """SELECT status, request_upper_bound_units::text
+                   FROM gavio_strict_budget_reservations
+                   WHERE reservation_id = %s FOR UPDATE""",
+                (reservation_id,),
+            )
+            if row is None:
+                return False
+            status, upper_text = row
+            if status == "released":
+                return True
+            if status != "reserved":
+                return False
+            upper_units = int(upper_text)
+            scopes = self._read_scopes(connection, reservation_id)
+            self._lock_totals(connection, tuple(limit.scope for limit in scopes))
+            for limit in scopes:
+                updated = self._fetchone(
+                    connection,
+                    """UPDATE gavio_strict_budget_totals
+                       SET reserved_units = reserved_units - %s::numeric
+                       WHERE scope = %s AND reserved_units >= %s::numeric
+                       RETURNING scope""",
+                    (str(upper_units), limit.scope, str(upper_units)),
+                )
+                if updated is None:
+                    raise RuntimeError(
+                        f"strict budget reservation hold underflow for {limit.scope}"
+                    )
+            self._execute(
+                connection,
+                """UPDATE gavio_strict_budget_reservations
+                   SET status = 'released', reason = 'no-provider-dispatch'
+                   WHERE reservation_id = %s""",
+                (reservation_id,),
+            )
+            return True
+
+    def settle(self, reservation_id: str, actual_usd: str) -> StrictBudgetSettlementResult:
+        actual_units = _parse_usd(actual_usd, "actualUsd")
+        with self._transaction() as connection:
+            row = self._fetchone(
+                connection,
+                """SELECT status, request_upper_bound_units::text, actual_units::text
+                   FROM gavio_strict_budget_reservations
+                   WHERE reservation_id = %s FOR UPDATE""",
+                (reservation_id,),
+            )
+            if row is None:
+                raise ValueError(f"unknown strict budget reservation {reservation_id}")
+            status, upper_text, actual_text = row
+            upper_units = int(upper_text)
+            if status in ("settled", "breached"):
+                if actual_text is None or int(actual_text) != actual_units:
+                    raise ValueError(f"conflicting settlement for reservation {reservation_id}")
+                return self._settlement(status, upper_units, actual_units, True)
+            if status != "reserved":
+                raise ValueError(
+                    f"reservation {reservation_id} is {status} and cannot settle"
+                )
+
+            scopes = self._read_scopes(connection, reservation_id)
+            self._lock_totals(connection, tuple(limit.scope for limit in scopes))
+            for limit in scopes:
+                updated = self._fetchone(
+                    connection,
+                    """UPDATE gavio_strict_budget_totals
+                       SET reserved_units = reserved_units - %s::numeric,
+                           settled_units = settled_units + %s::numeric
+                       WHERE scope = %s AND reserved_units >= %s::numeric
+                       RETURNING scope""",
+                    (str(upper_units), str(actual_units), limit.scope, str(upper_units)),
+                )
+                if updated is None:
+                    raise RuntimeError(
+                        f"strict budget reservation hold underflow for {limit.scope}"
+                    )
+            status = "breached" if actual_units > upper_units else "settled"
+            reason = "actual-exceeded-reservation" if status == "breached" else None
+            self._execute(
+                connection,
+                """UPDATE gavio_strict_budget_reservations
+                   SET status = %s, actual_units = %s::numeric, reason = %s
+                   WHERE reservation_id = %s""",
+                (status, str(actual_units), reason, reservation_id),
+            )
+            return self._settlement(status, upper_units, actual_units, False)
+
+    def totals(self, scope: str) -> StrictBudgetTotals:
+        with self._connection() as connection:
+            row = self._fetchone(
+                connection,
+                """SELECT settled_units::text, reserved_units::text
+                   FROM gavio_strict_budget_totals WHERE scope = %s""",
+                (scope,),
+            )
+        if row is None:
+            return StrictBudgetTotals(_format_usd(0), _format_usd(0))
+        return StrictBudgetTotals(_format_usd(int(row[0])), _format_usd(int(row[1])))
+
+    def reservation(self, reservation_id: str) -> StrictBudgetReservationRecord | None:
+        with self._connection() as connection:
+            row = self._fetchone(
+                connection,
+                """SELECT status, request_upper_bound_units::text,
+                          actual_units::text, reason
+                   FROM gavio_strict_budget_reservations WHERE reservation_id = %s""",
+                (reservation_id,),
+            )
+            if row is None:
+                return None
+            scopes = self._read_scopes(connection, reservation_id)
+        status, upper_text, actual_text, reason = row
+        return StrictBudgetReservationRecord(
+            reservation_id,
+            str(status),
+            _format_usd(int(upper_text)),
+            None if actual_text is None else _format_usd(int(actual_text)),
+            tuple(scopes),
+            reason,
+        )
+
+    @contextmanager
+    def _connection(self) -> Iterator[Any]:
+        with self._pool.connection() as connection:
+            yield connection
+
+    @contextmanager
+    def _transaction(self) -> Iterator[Any]:
+        with self._connection() as connection:
+            with connection.transaction():
+                yield connection
+
+    @classmethod
+    def _fetchone(cls, connection: Any, query: str, parameters: tuple[Any, ...]) -> Any:
+        with connection.cursor() as cursor:
+            cursor.execute(query, parameters)
+            return cursor.fetchone()
+
+    @classmethod
+    def _execute(cls, connection: Any, query: str, parameters: tuple[Any, ...]) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(query, parameters)
+
+    def _lock_totals(
+        self, connection: Any, scopes: Sequence[str]
+    ) -> dict[str, tuple[int, int]]:
+        totals: dict[str, tuple[int, int]] = {}
+        for scope in sorted(set(scopes)):
+            self._execute(
+                connection,
+                """INSERT INTO gavio_strict_budget_totals
+                       (scope, settled_units, reserved_units)
+                   VALUES (%s, 0, 0) ON CONFLICT (scope) DO NOTHING""",
+                (scope,),
+            )
+            row = self._fetchone(
+                connection,
+                """SELECT settled_units::text, reserved_units::text
+                   FROM gavio_strict_budget_totals WHERE scope = %s FOR UPDATE""",
+                (scope,),
+            )
+            if row is None:
+                raise RuntimeError(f"could not lock strict budget totals for {scope}")
+            totals[scope] = (int(row[0]), int(row[1]))
+        return totals
+
+    @classmethod
+    def _insert_scopes(
+        cls, connection: Any, reservation_id: str, limits: Sequence[StrictBudgetLimit]
+    ) -> None:
+        for ordinal, limit in enumerate(limits):
+            cls._execute(
+                connection,
+                """INSERT INTO gavio_strict_budget_reservation_scopes
+                       (reservation_id, scope, cap_units, ordinal)
+                   VALUES (%s, %s, %s::numeric, %s)""",
+                (reservation_id, limit.scope, str(_parse_usd(limit.cap_usd, "capUsd")), ordinal),
+            )
+
+    @classmethod
+    def _read_scopes(cls, connection: Any, reservation_id: str) -> list[StrictBudgetLimit]:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT scope, cap_units::text
+                   FROM gavio_strict_budget_reservation_scopes
+                   WHERE reservation_id = %s ORDER BY ordinal""",
+                (reservation_id,),
+            )
+            return [
+                StrictBudgetLimit(str(scope), _format_usd(int(cap_units)))
+                for scope, cap_units in cursor.fetchall()
+            ]
+
+    @staticmethod
+    def _settlement(
+        status: str, upper_units: int, actual_units: int, replayed: bool
+    ) -> StrictBudgetSettlementResult:
+        return StrictBudgetSettlementResult(
+            status,
+            _format_usd(upper_units),
+            _format_usd(actual_units),
+            _format_usd(max(actual_units - upper_units, 0)),
+            replayed,
+        )
+
+
+class PostgresStrictBudgetStore:
+    """Async-safe shared PostgreSQL store using an injected psycopg pool.
+
+    Install ``gavio[postgres]`` for psycopg 3 and psycopg_pool, apply the
+    repository migration first, and pass an open synchronous ConnectionPool.
+    Database operations run in worker threads so network waits do not block the
+    SDK's asyncio loop. The application owns the pool lifecycle.
+    """
+
+    def __init__(self, pool: Any) -> None:
+        self._store = _SyncPostgresStrictBudgetStore(pool)
+
+    async def reserve(
+        self, reservation_id: str, limits: Sequence[StrictBudgetLimit], request_upper_bound_usd: str
+    ) -> StrictBudgetReserveResult:
+        return await asyncio.to_thread(
+            self._store.reserve, reservation_id, limits, request_upper_bound_usd
+        )
+
+    async def release(self, reservation_id: str) -> bool:
+        return await asyncio.to_thread(self._store.release, reservation_id)
+
+    async def settle(self, reservation_id: str, actual_usd: str) -> StrictBudgetSettlementResult:
+        return await asyncio.to_thread(self._store.settle, reservation_id, actual_usd)
+
+    async def totals(self, scope: str) -> StrictBudgetTotals:
+        return await asyncio.to_thread(self._store.totals, scope)
+
+    async def reservation(self, reservation_id: str) -> StrictBudgetReservationRecord | None:
+        return await asyncio.to_thread(self._store.reservation, reservation_id)
+
+
 def _encode_record(record: StrictBudgetReservationRecord) -> str:
     fields = [
         _JOURNAL_MAGIC,
@@ -499,8 +807,10 @@ class StrictBudgetPolicy(ExecutorPolicy):
         ctx.state[sequence_key] = attempt
         reservation_id = f"{self.policy_id}:{ctx.trace_id}:{attempt}"
         try:
-            result = self.store.reserve(
-                reservation_id, admission.limits, admission.request_upper_bound_usd
+            result = await _maybe_await(
+                self.store.reserve(
+                    reservation_id, admission.limits, admission.request_upper_bound_usd
+                )
             )
         except Exception as error:
             reason = str(error)
@@ -533,15 +843,25 @@ class StrictBudgetPolicy(ExecutorPolicy):
             response = await call_next(request)
             dispatched = int(ctx.state.get(_DISPATCH_COUNT, 0)) > dispatch_before
             if not dispatched:
-                self.store.release(reservation_id)
-                self._record(
-                    ctx,
-                    {
-                        "reservationId": reservation_id,
-                        "status": "released",
-                        "reason": "no-provider-dispatch",
-                    },
-                )
+                try:
+                    await _maybe_await(self.store.release(reservation_id))
+                    self._record(
+                        ctx,
+                        {
+                            "reservationId": reservation_id,
+                            "status": "released",
+                            "reason": "no-provider-dispatch",
+                        },
+                    )
+                except Exception as error:
+                    self._record(
+                        ctx,
+                        {
+                            "reservationId": reservation_id,
+                            "status": "pending",
+                            "reason": f"reservation-release-store-unavailable: {error}",
+                        },
+                    )
                 return response
             try:
                 actual = self.resolve_actual_usd(request, response)
@@ -568,7 +888,7 @@ class StrictBudgetPolicy(ExecutorPolicy):
                 )
                 return response
             try:
-                settlement = self.store.settle(reservation_id, actual)
+                settlement = await _maybe_await(self.store.settle(reservation_id, actual))
             except Exception as error:
                 self._record(
                     ctx,
@@ -594,15 +914,25 @@ class StrictBudgetPolicy(ExecutorPolicy):
         except BaseException:
             dispatched = int(ctx.state.get(_DISPATCH_COUNT, 0)) > dispatch_before
             if not dispatched:
-                self.store.release(reservation_id)
-                self._record(
-                    ctx,
-                    {
-                        "reservationId": reservation_id,
-                        "status": "released",
-                        "reason": "provider-not-dispatched",
-                    },
-                )
+                try:
+                    await _maybe_await(self.store.release(reservation_id))
+                    self._record(
+                        ctx,
+                        {
+                            "reservationId": reservation_id,
+                            "status": "released",
+                            "reason": "provider-not-dispatched",
+                        },
+                    )
+                except Exception as release_error:
+                    self._record(
+                        ctx,
+                        {
+                            "reservationId": reservation_id,
+                            "status": "pending",
+                            "reason": f"reservation-release-store-unavailable: {release_error}",
+                        },
+                    )
             else:
                 self._record(
                     ctx,

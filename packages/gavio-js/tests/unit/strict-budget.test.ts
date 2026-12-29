@@ -410,6 +410,23 @@ describe('StrictBudgetPolicy', () => {
     })
     expect(result.content).toBe('ok')
     expect(settlementDown.totals('tenant:acme').reservedUsd).toBe('0.300000000000')
+
+    const releaseDown = new class extends InMemoryStrictBudgetStore {
+      override release(): ReturnType<InMemoryStrictBudgetStore['release']> {
+        throw new Error('release unavailable')
+      }
+    }()
+    const releasePolicy = new StrictBudgetPolicy({
+      policyId: 'strict-release-down',
+      resolveAdmission: () => admission(),
+      resolveActualUsd: () => '0',
+      store: releaseDown,
+    })
+    const releaseReq = request('trace-release-down')
+    const releaseCtx = InterceptorContext.fromRequest(releaseReq)
+    const noDispatchResult = await releasePolicy.around(releaseReq, releaseCtx, async () => response(releaseReq.traceId))
+    expect(noDispatchResult.content).toBe('ok')
+    expect(releaseDown.totals('tenant:acme').reservedUsd).toBe('0.300000000000')
   })
 
   it('uses the durable file store for policy admission and post-dispatch settlement', async () => {

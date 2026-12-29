@@ -1,0 +1,9 @@
+{
+  "name": "gavio-example-postgres-strict-budget",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "gavio": "^4.1.0",
+    "pg": "^8.16.3"
+  }
+}

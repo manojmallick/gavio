@@ -55,11 +55,11 @@ export interface StrictBudgetStore {
     reservationId: string,
     limits: readonly StrictBudgetLimit[],
     requestUpperBoundUsd: string,
-  ): StrictBudgetReserveResult
-  release(reservationId: string): boolean
-  settle(reservationId: string, actualUsd: string): StrictBudgetSettlementResult
-  totals(scope: string): StrictBudgetTotals
-  reservation(reservationId: string): StrictBudgetReservationRecord | undefined
+  ): StrictBudgetReserveResult | Promise<StrictBudgetReserveResult>
+  release(reservationId: string): boolean | Promise<boolean>
+  settle(reservationId: string, actualUsd: string): StrictBudgetSettlementResult | Promise<StrictBudgetSettlementResult>
+  totals(scope: string): StrictBudgetTotals | Promise<StrictBudgetTotals>
+  reservation(reservationId: string): StrictBudgetReservationRecord | undefined | Promise<StrictBudgetReservationRecord | undefined>
 }
 
 export class InMemoryStrictBudgetStore implements StrictBudgetStore {
@@ -239,7 +239,7 @@ export class StrictBudgetPolicy implements ExecutorPolicy {
     const reservationId = `${this.options.policyId}:${ctx.traceId}:${attempt}`
     let result: StrictBudgetReserveResult
     try {
-      result = this.store.reserve(reservationId, admission.limits, admission.requestUpperBoundUsd)
+      result = await this.store.reserve(reservationId, admission.limits, admission.requestUpperBoundUsd)
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       this.record(ctx, { reservationId, status: 'blocked', reason: `reservation-store-unavailable: ${reason}` })
@@ -257,8 +257,16 @@ export class StrictBudgetPolicy implements ExecutorPolicy {
       const response = await callNext(request)
       const dispatched = Number(ctx.state[DISPATCH_COUNT] ?? 0) > dispatchBefore
       if (!dispatched) {
-        this.store.release(reservationId)
-        this.record(ctx, { reservationId, status: 'released', reason: 'no-provider-dispatch' })
+        try {
+          await this.store.release(reservationId)
+          this.record(ctx, { reservationId, status: 'released', reason: 'no-provider-dispatch' })
+        } catch (error) {
+          this.record(ctx, {
+            reservationId,
+            status: 'pending',
+            reason: `reservation-release-store-unavailable: ${error instanceof Error ? error.message : String(error)}`,
+          })
+        }
         return response
       }
       let actualUsd: string | null | undefined
@@ -275,7 +283,7 @@ export class StrictBudgetPolicy implements ExecutorPolicy {
       }
       let settlement: StrictBudgetSettlementResult
       try {
-        settlement = this.store.settle(reservationId, actualUsd)
+        settlement = await this.store.settle(reservationId, actualUsd)
       } catch (error) {
         this.record(ctx, {
           reservationId,
@@ -296,8 +304,16 @@ export class StrictBudgetPolicy implements ExecutorPolicy {
     } catch (error) {
       const dispatched = Number(ctx.state[DISPATCH_COUNT] ?? 0) > dispatchBefore
       if (!dispatched) {
-        this.store.release(reservationId)
-        this.record(ctx, { reservationId, status: 'released', reason: 'provider-not-dispatched' })
+        try {
+          await this.store.release(reservationId)
+          this.record(ctx, { reservationId, status: 'released', reason: 'provider-not-dispatched' })
+        } catch (releaseError) {
+          this.record(ctx, {
+            reservationId,
+            status: 'pending',
+            reason: `reservation-release-store-unavailable: ${releaseError instanceof Error ? releaseError.message : String(releaseError)}`,
+          })
+        }
       } else {
         this.record(ctx, { reservationId, status: 'pending', reason: 'provider-outcome-unknown' })
       }

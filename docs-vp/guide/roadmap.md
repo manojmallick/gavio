@@ -233,6 +233,12 @@ so the core stays dependency-free.
 | `F-GOV-10` | Optional PostgreSQL store for shared strict-budget reservations using atomic transactions | Concurrent processes in all SDKs cannot exceed a shared budget. Store outages fail closed. Restart and settlement vectors pass |
 | `F-TOOL-10` | Stateless MCP governance for servers behind load balancers | The same policy and audit behavior passes with two or more MCP replicas |
 
+F-GOV-10 now has a shared versioned schema and PostgreSQL adapters for Python,
+JavaScript, and Java. Lifecycle and concurrency tests pass against a local
+PostgreSQL instance, including a synchronized cross-SDK race that admitted two
+USD 0.40 reservations under a USD 1.00 cap and denied the third. The dedicated
+PostgreSQL CI job is the remaining implementation verification gate.
+
 **Exit gate:** the five framework integrations have CI-tested samples and a
 published compatibility matrix. Three first-time users complete a timed
 adoption study. The full six-variant G5d protocol runs with ten fresh processes

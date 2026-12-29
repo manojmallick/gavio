@@ -380,7 +380,7 @@ const taskGateway = new Gateway({ devMode: true })
   .use(budgetPolicyControl({ policy: taskPolicy }))
 ```
 
-## Strict budget reservations (v4 work in progress)
+## Strict budget reservations
 
 `StrictBudgetPolicy` reserves an application-supplied USD upper bound around
 each final provider attempt. It checks all configured scopes atomically and
@@ -400,6 +400,9 @@ POSIX filesystem. Every file operation replays and validates the journal, so
 latency grows with journal size. It has no automatic compaction or multi-host
 guarantee. See [example 39](https://github.com/manojmallick/gavio/tree/main/examples/javascript/39-strict-budget-reservations)
 and [example 40](https://github.com/manojmallick/gavio/tree/main/examples/javascript/40-shared-budget-journal).
+For shared PostgreSQL reservations, pass a `pg.Pool` to
+`PostgresStrictBudgetStore`. The driver remains an application dependency.
+Apply the shared [`V001` migration](./postgres-strict-budget.md) first.
 
 ## Self-hosted Control Plane
 

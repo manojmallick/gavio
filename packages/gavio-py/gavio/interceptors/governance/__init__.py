@@ -21,6 +21,7 @@ from .rate_limit import RateLimiter
 from .strict_budget import (
     FileStrictBudgetStore,
     InMemoryStrictBudgetStore,
+    PostgresStrictBudgetStore,
     StrictBudgetAdmission,
     StrictBudgetLimit,
     StrictBudgetPolicy,
@@ -45,6 +46,7 @@ __all__ = [
     "StrictBudgetStore",
     "InMemoryStrictBudgetStore",
     "FileStrictBudgetStore",
+    "PostgresStrictBudgetStore",
     "StrictBudgetReservationRecord",
     "StrictBudgetReserveResult",
     "StrictBudgetSettlementResult",

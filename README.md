@@ -245,7 +245,7 @@ pipeline in reverse order:
 - [v4.0.0 release record](./docs/release-v4.0.md) describes shipped software checks and the external evidence gates that remain open.
 - [Cost evidence example 38](./examples/python/38-cost-governance-evidence/) uses fictional rates and modeled usage. It does not validate provider invoices.
 - [Persisted cost attribution example 42](./examples/python/42-cost-attribution-report/) exercises the v4.1.0 report from the released SDK on synthetic events. It reports modeled event-window totals, not provider invoices.
-- [Strict budget examples 39 and 40](./examples/README.md#39-strict-budget-reservations) document caller-supplied bounds and same-host journal limits. They do not establish multi-host budget enforcement.
+- [Strict budget examples 39 and 40](./examples/README.md#39-strict-budget-reservations) document caller-supplied bounds and same-host journal limits. [Example 47](./examples/python/47-postgres-strict-budget/) demonstrates shared PostgreSQL reservations and is exercised by a cross-SDK concurrency harness.
 - [Benchmarks](./benchmarks/RESULTS.md) identify local runs and their protocol. They do not replace independent reruns or customer studies.
 - Compliance evidence artifacts help reviewers examine named controls. They do not establish legal compliance or certification.
 - Full Inspector capture can retain content locally. Metadata mode omits content. See [Inspector capture modes](./docs/inspector.md#capture-modes).
@@ -325,6 +325,7 @@ compared side by side.
 | 44 | Mistral Chat and Token Accounting — offline native payload preview, explicit live-call opt-in, token usage, cost assessment, request ID, text streaming, and region caveats | [py](./examples/python/44-mistral-chat/) | [js](./examples/javascript/44-mistral-chat/) | [java](./examples/java/44-mistral-chat/) | optional |
 | 45 | Self-hosted vLLM and TGI — scripted local call, token tracking, unknown self-hosted pricing, live opt-in, and engine limits | [py](./examples/python/45-self-hosted-vllm-tgi/) | [js](./examples/javascript/45-self-hosted-vllm-tgi/) | [java](./examples/java/45-self-hosted-vllm-tgi/) | no |
 | 46 | Policy Routing and Fallback — deterministic selection, capability/residency/estimate filters, retries, circuit-aware fallback, and Inspector attempts | [py](./examples/python/46-policy-routing/) | [js](./examples/javascript/46-policy-routing/) | [java](./examples/java/46-policy-routing/) | no |
+| 47 | PostgreSQL Shared Strict Budget — optional database-backed reservations, exact settlement, and shared totals across SDKs | [py](./examples/python/47-postgres-strict-budget/) | [js](./examples/javascript/47-postgres-strict-budget/) | [java](./examples/java/47-postgres-strict-budget/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. Examples 43 and 44 remain

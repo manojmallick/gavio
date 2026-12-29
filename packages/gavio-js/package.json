@@ -1,7 +1,7 @@
 {
   "name": "gavio",
   "version": "4.1.0",
-  "description": "AI request runtime and inspector for production systems \u2014 PII guarding, MCP governance, audit, runtime events, reliability, cost intelligence, policy packs, tool runtime checks, evals, production trust packages, and platform runtime profiles.",
+  "description": "AI request runtime and inspector for production systems — PII guarding, MCP governance, audit, runtime events, reliability, cost intelligence, policy packs, tool runtime checks, evals, production trust packages, and platform runtime profiles.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -200,8 +200,10 @@
   ],
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
     "typescript": "^5.7.0",
-    "vitest": "^2.1.9"
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "tesseract.js": "*"

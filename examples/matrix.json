@@ -364,6 +364,14 @@
       "python": { "path": "examples/python/46-policy-routing" },
       "javascript": { "path": "examples/javascript/46-policy-routing" },
       "java": { "path": "examples/java/46-policy-routing" }
+    },
+    {
+      "id": "47",
+      "title": "PostgreSQL Shared Strict Budget",
+      "needsKey": "no",
+      "python": { "path": "examples/python/47-postgres-strict-budget", "skipRun": "Requires a PostgreSQL database and the shared V001 migration" },
+      "javascript": { "path": "examples/javascript/47-postgres-strict-budget", "skipRun": "Requires a PostgreSQL database and the shared V001 migration" },
+      "java": { "path": "examples/java/47-postgres-strict-budget", "skipRun": "Requires a PostgreSQL database and the shared V001 migration" }
     }
   ]
 }

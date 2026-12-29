@@ -93,6 +93,13 @@ estimates are filters, not billing or budget reservations. See the
 [routing contract](../../docs/interceptors.md#policy-routing-and-bounded-fallback-f-route-0102)
 and [example 46](../../examples/javascript/46-policy-routing/).
 
+This v4.2 development branch adds optional shared strict-budget reservations
+through `PostgresStrictBudgetStore`. Pass an asynchronous pool such as `pg.Pool`
+and apply the shared [`V001` migration](../../schemas/postgres/V001__strict_budget_reservations.sql).
+The PostgreSQL driver remains an application dependency. See the
+[PostgreSQL store guide](../../docs/postgres-strict-budget.md) and
+[example 47](../../examples/javascript/47-postgres-strict-budget/).
+
 Streaming buffers the provider stream so post-interceptors (guardrails, PII
 restore, audit) run on the complete response before any chunk reaches you:
 
