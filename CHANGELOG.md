@@ -11,6 +11,9 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ## [Unreleased]
 
+### Added
+- **Spring AI governance bridge (F-INT-05).** Adds an optional Java `ChatModel` decorator and Spring Boot auto-configuration with explicit delegate selection, tool callback pass-through, Gavio response metadata, and opt-in PII, audit, and residency controls. The credential-free Spring Boot example runs against a local mock model. `stream(Prompt)` is buffered through Gavio post-interceptors and emits one response.
+
 ## [4.1.0] — 2026-12-28
 
 ### Added

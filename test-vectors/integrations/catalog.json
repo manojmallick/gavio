@@ -332,6 +332,40 @@
       },
       "docsPath": "docs/integrations/openai-sdk.md",
       "examplePath": "examples/integrations/openai-sdk/recipe.py"
+    },
+    {
+      "id": "spring-ai",
+      "name": "Spring AI",
+      "category": "framework",
+      "externalOwns": [
+        "Spring AI ChatModel and prompt abstractions",
+        "provider-specific clients and streaming APIs",
+        "tool callback definitions and execution"
+      ],
+      "gavioOwns": [
+        "PII and governance interceptors around model calls",
+        "residency checks and metadata-only audit evidence",
+        "trace, token, latency, and cost response metadata"
+      ],
+      "gavioSurfaces": [
+        "metadata",
+        "runtime_events",
+        "audit_hashes",
+        "cost_governance",
+        "policy_packs",
+        "tool_runtime"
+      ],
+      "recommendedExporters": [
+        "jsonl",
+        "otel"
+      ],
+      "metadata": {
+        "framework": "spring-ai",
+        "integration": "spring-ai",
+        "integration_kind": "framework"
+      },
+      "docsPath": "docs/integrations/spring-ai.md",
+      "examplePath": "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java"
     }
   ],
   "fullStackExample": {

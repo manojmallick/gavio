@@ -16,6 +16,7 @@ the app also uses common AI stack tools.
 | LangGraph | [`langgraph/recipe.py`](./langgraph/recipe.py) |
 | Vercel AI SDK | [`vercel-ai-sdk/recipe.py`](./vercel-ai-sdk/recipe.py) |
 | OpenAI SDK | [`openai-sdk/recipe.py`](./openai-sdk/recipe.py) |
+| Spring AI | [`spring-ai/README.md`](./spring-ai/README.md) |
 | Adapter payload tour | [`adapters/recipe.py`](./adapters/recipe.py) |
 | Full stack | [`full-stack/integration_stack.py`](./full-stack/integration_stack.py) |
 | Production gateway/observability/eval trust app | [`production-gateway-observability-eval/app.py`](./production-gateway-observability-eval/app.py) |
@@ -29,6 +30,7 @@ PYTHONPATH=packages/gavio-py python examples/integrations/adapters/recipe.py
 PYTHONPATH=packages/gavio-py python examples/integrations/full-stack/integration_stack.py
 PYTHONPATH=packages/gavio-py python examples/integrations/production-gateway-observability-eval/app.py
 PYTHONPATH=packages/gavio-py python examples/integrations/production-agent-framework/app.py
+bash scripts/run-spring-ai-example.sh
 ```
 
 The v2.7.0 compatibility matrix is generated from

@@ -177,6 +177,8 @@ jobs:
         # reactor `mvn install` into an isolated local repository; see
         # examples/README.md "Run against the in-repo SDKs".
         run: node scripts/run-examples.mjs
+      - name: Spring AI governance sample (local mock provider)
+        run: bash scripts/run-spring-ai-example.sh
       - name: Cost Attribution P1 writer and consumer matrix
         run: |
           python3 -m pip install --quiet -e packages/gavio-py

@@ -271,7 +271,12 @@ def _recipe(
         recommended_exporters=recommended_exporters,
         metadata=metadata,
         docs_path=f"docs/integrations/{integration_id}.md",
-        example_path=f"examples/integrations/{integration_id}/recipe.py",
+        example_path=(
+            "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/"
+            "SpringAiDemoApplication.java"
+            if integration_id == "spring-ai"
+            else f"examples/integrations/{integration_id}/recipe.py"
+        ),
     )
 
 
@@ -684,6 +689,31 @@ _INTEGRATIONS = (
             "integration": "openai-sdk",
             "integration_kind": "provider_sdk",
         },
+    ),
+    _recipe(
+        "spring-ai",
+        "Spring AI",
+        "framework",
+        (
+            "Spring AI ChatModel and prompt abstractions",
+            "provider-specific clients and streaming APIs",
+            "tool callback definitions and execution",
+        ),
+        (
+            "PII and governance interceptors around model calls",
+            "residency checks and metadata-only audit evidence",
+            "trace, token, latency, and cost response metadata",
+        ),
+        (
+            "metadata",
+            "runtime_events",
+            "audit_hashes",
+            "cost_governance",
+            "policy_packs",
+            "tool_runtime",
+        ),
+        ("jsonl", "otel"),
+        {"framework": "spring-ai", "integration": "spring-ai", "integration_kind": "framework"},
     ),
 )
 

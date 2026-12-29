@@ -24,6 +24,7 @@ Application
 | LangGraph | framework | Graph state, nodes, checkpoints | Per-node labels and replay evidence | JSONL, OTel |
 | Vercel AI SDK | framework | Streaming UX, server actions, provider APIs | Server-side governance and route labels | JSONL, OTel |
 | OpenAI SDK | provider SDK | Provider-specific APIs, files, assistants | Governed chat shim, policy, audit/export | JSONL, OTel |
+| Spring AI | framework | `ChatModel`, provider clients, tool callbacks | PII and governance checks, residency, audit and response metadata | JSONL, OTel |
 
 Use the SDK catalog helpers to keep labels consistent:
 
@@ -58,6 +59,11 @@ var metadata = IntegrationCatalog.metadata(
 
 These scalar labels flow into runtime events and cost dimensions without
 exporting raw prompt or response text.
+
+The optional Java bridge is documented in the repository's
+[`Spring AI integration guide`](https://github.com/manojmallick/gavio/blob/main/docs/integrations/spring-ai.md).
+Its sample uses a local mock model and enables PII, audit, and EU residency so
+the governed request can be run without provider credentials.
 
 ## Ecosystem trust package
 

@@ -151,7 +151,28 @@ public final class IntegrationCatalog {
                             "integration",
                             "openai-sdk",
                             "integration_kind",
-                            "provider_sdk")));
+                            "provider_sdk")),
+            recipe(
+                    "spring-ai",
+                    "Spring AI",
+                    "framework",
+                    List.of(
+                            "Spring AI ChatModel and prompt abstractions",
+                            "provider-specific clients and streaming APIs",
+                            "tool callback definitions and execution"),
+                    List.of(
+                            "PII and governance interceptors around model calls",
+                            "residency checks and metadata-only audit evidence",
+                            "trace, token, latency, and cost response metadata"),
+                    List.of(
+                            "metadata",
+                            "runtime_events",
+                            "audit_hashes",
+                            "cost_governance",
+                            "policy_packs",
+                            "tool_runtime"),
+                    List.of("jsonl", "otel"),
+                    Map.of("framework", "spring-ai", "integration", "spring-ai", "integration_kind", "framework")));
 
     private IntegrationCatalog() {}
 
@@ -210,7 +231,9 @@ public final class IntegrationCatalog {
                 recommendedExporters,
                 metadata,
                 "docs/integrations/" + id + ".md",
-                "examples/integrations/" + id + "/recipe.py");
+                id.equals("spring-ai")
+                        ? "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java"
+                        : "examples/integrations/" + id + "/recipe.py");
     }
 
     private static String knownIds() {

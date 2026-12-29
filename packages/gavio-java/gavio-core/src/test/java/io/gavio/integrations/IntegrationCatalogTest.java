@@ -63,6 +63,15 @@ class IntegrationCatalogTest {
     }
 
     @Test
+    void springAiCatalogEntryPointsToItsJavaExample() {
+        IntegrationRecipe springAi = IntegrationCatalog.get("spring-ai");
+
+        assertEquals("framework", springAi.category());
+        assertEquals("spring-ai", springAi.metadata().get("framework"));
+        assertTrue(springAi.examplePath().endsWith("SpringAiDemoApplication.java"));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void compatibilityMatrixOmitsMetadataPayloads() throws Exception {
         List<Map<String, Object>> matrix = IntegrationCatalog.compatibilityMatrix();

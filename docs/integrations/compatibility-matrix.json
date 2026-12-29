@@ -36,6 +36,18 @@
       },
       "name": "Gateway observability and eval trust app",
       "path": "examples/integrations/production-gateway-observability-eval/app.py"
+    },
+    "spring-ai-governance": {
+      "covers": [
+        "spring-ai"
+      ],
+      "expected": {
+        "auditAndResidencyEvidence": true,
+        "piiRedactedBeforeProvider": true,
+        "rawContentExported": false
+      },
+      "name": "Spring AI governance demo",
+      "path": "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java"
     }
   },
   "rows": [
@@ -519,14 +531,64 @@
         "otel"
       ],
       "trustLevel": "conformance-tested"
+    },
+    {
+      "category": "framework",
+      "docsPath": "docs/integrations/spring-ai.md",
+      "evidence": {
+        "adapterPayload": "not_applicable",
+        "catalog": "pass",
+        "docs": "pass",
+        "example": "pass",
+        "metadataLabels": [
+          "framework",
+          "integration",
+          "integration_kind"
+        ],
+        "productionApps": [
+          {
+            "id": "spring-ai-governance",
+            "name": "Spring AI governance demo",
+            "path": "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java",
+            "smokeCommand": "bash scripts/run-spring-ai-example.sh"
+          }
+        ]
+      },
+      "examplePath": "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java",
+      "externalOwns": [
+        "Spring AI ChatModel and prompt abstractions",
+        "provider-specific clients and streaming APIs",
+        "tool callback definitions and execution"
+      ],
+      "gavioOwns": [
+        "PII and governance interceptors around model calls",
+        "residency checks and metadata-only audit evidence",
+        "trace, token, latency, and cost response metadata"
+      ],
+      "gavioSurfaces": [
+        "metadata",
+        "runtime_events",
+        "audit_hashes",
+        "cost_governance",
+        "policy_packs",
+        "tool_runtime"
+      ],
+      "id": "spring-ai",
+      "name": "Spring AI",
+      "privacyBoundary": "metadata_only",
+      "recommendedExporters": [
+        "jsonl",
+        "otel"
+      ],
+      "trustLevel": "conformance-tested"
     }
   ],
   "schemaVersion": "gavio.ecosystem-trust-matrix.v1",
   "since": "2.7.0",
   "summary": {
     "adapterPayloads": 7,
-    "integrations": 10,
+    "integrations": 11,
     "privacyBoundary": "metadata_only",
-    "productionApps": 2
+    "productionApps": 3
   }
 }

@@ -24,6 +24,7 @@
     {
       "id": "gateway-observability-eval",
       "name": "Gateway observability and eval trust app",
+      "runtime": "python",
       "path": "examples/integrations/production-gateway-observability-eval/app.py",
       "readmePath": "examples/integrations/production-gateway-observability-eval/README.md",
       "covers": ["litellm", "promptfoo", "langfuse", "openlit"],
@@ -37,6 +38,7 @@
     {
       "id": "agent-framework-handoff",
       "name": "Agent framework and gateway handoff trust app",
+      "runtime": "python",
       "path": "examples/integrations/production-agent-framework/app.py",
       "readmePath": "examples/integrations/production-agent-framework/README.md",
       "covers": [
@@ -52,6 +54,20 @@
         "rawContentExported": false,
         "metadataOnlyPayloads": true,
         "routes": 3
+      }
+    },
+    {
+      "id": "spring-ai-governance",
+      "name": "Spring AI governance demo",
+      "runtime": "maven",
+      "path": "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java",
+      "readmePath": "examples/integrations/spring-ai/README.md",
+      "covers": ["spring-ai"],
+      "smokeCommand": "bash scripts/run-spring-ai-example.sh",
+      "expected": {
+        "rawContentExported": false,
+        "piiRedactedBeforeProvider": true,
+        "auditAndResidencyEvidence": true
       }
     }
   ],
@@ -145,6 +161,15 @@
       "requiredSurfaces": ["runtime_events", "audit_hashes", "policy_packs"],
       "requiredExporters": ["jsonl", "otel"],
       "sampleApps": ["agent-framework-handoff"]
+    },
+    {
+      "id": "spring-ai",
+      "expectedCategory": "framework",
+      "adapterPayload": false,
+      "requiredMetadata": ["framework", "integration", "integration_kind"],
+      "requiredSurfaces": ["runtime_events", "audit_hashes", "cost_governance", "policy_packs"],
+      "requiredExporters": ["jsonl", "otel"],
+      "sampleApps": ["spring-ai-governance"]
     }
   ]
 }

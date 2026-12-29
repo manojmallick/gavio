@@ -169,6 +169,8 @@ def test_ecosystem_trust_sample_apps_smoke_offline() -> None:
     }
 
     for app in _ecosystem_trust()["productionApps"]:
+        if app.get("runtime", "python") != "python":
+            continue
         result = subprocess.run(
             [sys.executable, app["path"]],
             cwd=repo_root,

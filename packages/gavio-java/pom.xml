@@ -57,6 +57,7 @@
     <module>gavio-provider-ollama</module>
     <module>gavio-provider-discovery-engine</module>
     <module>gavio-testing</module>
+    <module>gavio-spring-ai</module>
   </modules>
 
   <properties>

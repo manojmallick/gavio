@@ -433,7 +433,7 @@ function recipe(
   id: string,
   name: IntegrationRecipe['name'],
   category: IntegrationRecipe['category'],
-  externalOwns: string[],
+    externalOwns: string[],
   gavioOwns: string[],
   gavioSurfaces: string[],
   recommendedExporters: Array<'jsonl' | 'otel'>,
@@ -449,7 +449,10 @@ function recipe(
     recommendedExporters,
     metadata,
     docsPath: `docs/integrations/${id}.md`,
-    examplePath: `examples/integrations/${id}/recipe.py`,
+    examplePath:
+      id === 'spring-ai'
+        ? 'examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java'
+        : `examples/integrations/${id}/recipe.py`,
   }
 }
 
@@ -593,5 +596,23 @@ const INTEGRATIONS: IntegrationRecipe[] = [
     ['metadata', 'runtime_events', 'audit_hashes', 'policy_packs'],
     ['jsonl', 'otel'],
     { provider_sdk: 'openai', integration: 'openai-sdk', integration_kind: 'provider_sdk' },
+  ),
+  recipe(
+    'spring-ai',
+    'Spring AI',
+    'framework',
+    [
+      'Spring AI ChatModel and prompt abstractions',
+      'provider-specific clients and streaming APIs',
+      'tool callback definitions and execution',
+    ],
+    [
+      'PII and governance interceptors around model calls',
+      'residency checks and metadata-only audit evidence',
+      'trace, token, latency, and cost response metadata',
+    ],
+    ['metadata', 'runtime_events', 'audit_hashes', 'cost_governance', 'policy_packs', 'tool_runtime'],
+    ['jsonl', 'otel'],
+    { framework: 'spring-ai', integration: 'spring-ai', integration_kind: 'framework' },
   ),
 ]
