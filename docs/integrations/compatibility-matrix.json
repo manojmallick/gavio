@@ -37,6 +37,18 @@
       "name": "Gateway observability and eval trust app",
       "path": "examples/integrations/production-gateway-observability-eval/app.py"
     },
+    "llamaindex-instrumentation": {
+      "covers": [
+        "llamaindex"
+      ],
+      "expected": {
+        "llmLifecycleCaptured": true,
+        "rawContentExported": false,
+        "toolCallMetadataCaptured": true
+      },
+      "name": "LlamaIndex metadata-only instrumentation sample",
+      "path": "examples/integrations/llamaindex/recipe.py"
+    },
     "spring-ai-governance": {
       "covers": [
         "spring-ai"
@@ -48,6 +60,19 @@
       },
       "name": "Spring AI governance demo",
       "path": "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java"
+    },
+    "vercel-ai-sdk-governance": {
+      "covers": [
+        "vercel-ai-sdk"
+      ],
+      "expected": {
+        "governedGenerate": true,
+        "governedStream": true,
+        "providerBypassed": true,
+        "rawContentExported": false
+      },
+      "name": "Vercel AI SDK governance middleware sample",
+      "path": "examples/integrations/vercel-ai-sdk/recipe.mjs"
     }
   },
   "rows": [
@@ -455,18 +480,24 @@
             "name": "Agent framework and gateway handoff trust app",
             "path": "examples/integrations/production-agent-framework/app.py",
             "smokeCommand": "PYTHONPATH=packages/gavio-py python examples/integrations/production-agent-framework/app.py"
+          },
+          {
+            "id": "vercel-ai-sdk-governance",
+            "name": "Vercel AI SDK governance middleware sample",
+            "path": "examples/integrations/vercel-ai-sdk/recipe.mjs",
+            "smokeCommand": "bash scripts/run-vercel-ai-sdk-example.sh"
           }
         ]
       },
-      "examplePath": "examples/integrations/vercel-ai-sdk/recipe.py",
+      "examplePath": "examples/integrations/vercel-ai-sdk/recipe.mjs",
       "externalOwns": [
         "frontend streaming UX",
         "server actions",
         "provider convenience APIs"
       ],
       "gavioOwns": [
-        "server-side runtime governance before streaming starts",
-        "metadata-only runtime export",
+        "generate and buffered stream calls routed through Gavio Gateway",
+        "Gavio trace, token, latency, and cost metadata in SDK results",
         "policy and cost labels for app routes"
       ],
       "gavioSurfaces": [
@@ -477,6 +508,53 @@
       ],
       "id": "vercel-ai-sdk",
       "name": "Vercel AI SDK",
+      "privacyBoundary": "metadata_only",
+      "recommendedExporters": [
+        "jsonl",
+        "otel"
+      ],
+      "trustLevel": "conformance-tested"
+    },
+    {
+      "category": "framework",
+      "docsPath": "docs/integrations/llamaindex.md",
+      "evidence": {
+        "adapterPayload": "not_applicable",
+        "catalog": "pass",
+        "docs": "pass",
+        "example": "pass",
+        "metadataLabels": [
+          "framework",
+          "integration",
+          "integration_kind"
+        ],
+        "productionApps": [
+          {
+            "id": "llamaindex-instrumentation",
+            "name": "LlamaIndex metadata-only instrumentation sample",
+            "path": "examples/integrations/llamaindex/recipe.py",
+            "smokeCommand": "PYTHONPATH=packages/gavio-py python examples/integrations/llamaindex/recipe.py"
+          }
+        ]
+      },
+      "examplePath": "examples/integrations/llamaindex/recipe.py",
+      "externalOwns": [
+        "query and agent orchestration",
+        "retrieval and memory abstractions",
+        "instrumentation dispatcher"
+      ],
+      "gavioOwns": [
+        "metadata-only LLM lifecycle and usage records",
+        "safe query, retrieval, and agent tool event summaries",
+        "bounded event buffering and optional observation callback"
+      ],
+      "gavioSurfaces": [
+        "metadata",
+        "runtime_events",
+        "token_usage"
+      ],
+      "id": "llamaindex",
+      "name": "LlamaIndex",
       "privacyBoundary": "metadata_only",
       "recommendedExporters": [
         "jsonl",
@@ -587,8 +665,8 @@
   "since": "2.7.0",
   "summary": {
     "adapterPayloads": 7,
-    "integrations": 11,
+    "integrations": 12,
     "privacyBoundary": "metadata_only",
-    "productionApps": 3
+    "productionApps": 5
   }
 }

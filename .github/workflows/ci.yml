@@ -179,10 +179,32 @@ jobs:
         run: node scripts/run-examples.mjs
       - name: Spring AI governance sample (local mock provider)
         run: bash scripts/run-spring-ai-example.sh
+      - name: Vercel AI SDK middleware sample (local mock provider)
+        run: bash scripts/run-vercel-ai-sdk-example.sh
       - name: Cost Attribution P1 writer and consumer matrix
         run: |
           python3 -m pip install --quiet -e packages/gavio-py
           node scripts/check-cost-attribution-matrix.mjs
+
+  llamaindex:
+    name: LlamaIndex instrumentation (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install Gavio development and LlamaIndex extras
+        run: python -m pip install -e "packages/gavio-py[dev,llamaindex]"
+      - name: Lint the optional framework adapter and tests
+        run: ruff check packages/gavio-py/gavio/frameworks/llamaindex.py packages/gavio-py/tests/integration/test_llamaindex_integration.py
+      - name: Test metadata-only LlamaIndex instrumentation
+        run: python -m pytest -q packages/gavio-py/tests/integration/test_llamaindex_integration.py
+      - name: Run LlamaIndex offline example
+        run: PYTHONPATH=packages/gavio-py python examples/integrations/llamaindex/recipe.py
 
   benchmarks:
     name: Inspector overhead benchmarks

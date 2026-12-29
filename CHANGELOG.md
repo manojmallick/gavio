@@ -13,6 +13,7 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ### Added
 - **Spring AI governance bridge (F-INT-05).** Adds an optional Java `ChatModel` decorator and Spring Boot auto-configuration with explicit delegate selection, tool callback pass-through, Gavio response metadata, and opt-in PII, audit, and residency controls. The credential-free Spring Boot example runs against a local mock model. `stream(Prompt)` is buffered through Gavio post-interceptors and emits one response.
+- **Vercel AI SDK middleware and LlamaIndex instrumentation (F-INT-06).** Adds Gavio-routed generate and buffered stream middleware for the experimental Vercel AI SDK V4 middleware API, plus a bounded LlamaIndex instrumentation handler that captures metadata-only LLM, lifecycle, and agent tool event facts. Exact tested framework versions and limitations are listed in `docs/integrations/framework-compatibility.md`.
 
 ## [4.1.0] — 2026-12-28
 

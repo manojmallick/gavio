@@ -279,8 +279,8 @@
         "provider convenience APIs"
       ],
       "gavioOwns": [
-        "server-side runtime governance before streaming starts",
-        "metadata-only runtime export",
+        "generate and buffered stream calls routed through Gavio Gateway",
+        "Gavio trace, token, latency, and cost metadata in SDK results",
         "policy and cost labels for app routes"
       ],
       "gavioSurfaces": [
@@ -299,7 +299,38 @@
         "integration_kind": "framework"
       },
       "docsPath": "docs/integrations/vercel-ai-sdk.md",
-      "examplePath": "examples/integrations/vercel-ai-sdk/recipe.py"
+      "examplePath": "examples/integrations/vercel-ai-sdk/recipe.mjs"
+    },
+    {
+      "id": "llamaindex",
+      "name": "LlamaIndex",
+      "category": "framework",
+      "externalOwns": [
+        "query and agent orchestration",
+        "retrieval and memory abstractions",
+        "instrumentation dispatcher"
+      ],
+      "gavioOwns": [
+        "metadata-only LLM lifecycle and usage records",
+        "safe query, retrieval, and agent tool event summaries",
+        "bounded event buffering and optional observation callback"
+      ],
+      "gavioSurfaces": [
+        "metadata",
+        "runtime_events",
+        "token_usage"
+      ],
+      "recommendedExporters": [
+        "jsonl",
+        "otel"
+      ],
+      "metadata": {
+        "framework": "llamaindex",
+        "integration": "llamaindex",
+        "integration_kind": "framework"
+      },
+      "docsPath": "docs/integrations/llamaindex.md",
+      "examplePath": "examples/integrations/llamaindex/recipe.py"
     },
     {
       "id": "openai-sdk",

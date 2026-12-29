@@ -230,6 +230,12 @@ tools, eval tools, frameworks, and provider SDKs. Ecosystem adapter helpers
 (v2.5.0, `F-INT-02`) add metadata-only payload fragments for LiteLLM,
 promptfoo, Langfuse, OpenLIT, LangChain, LangGraph, and the Vercel AI SDK.
 
+The v4.2 development line adds optional
+[`Vercel AI SDK middleware`](../../docs/integrations/vercel-ai-sdk.md) and
+[`LlamaIndex instrumentation`](../../docs/integrations/llamaindex.md). The
+Vercel middleware is experimental and buffers streams through Gavio
+post-interceptors. The compatibility matrix records tested framework versions.
+
 ## Platform Runtime Profile
 
 ```typescript

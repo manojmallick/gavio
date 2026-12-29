@@ -1,7 +1,7 @@
 {
   "name": "gavio",
   "version": "4.1.0",
-  "description": "AI request runtime and inspector for production systems \u2014 PII guarding, MCP governance, audit, runtime events, reliability, cost intelligence, policy packs, tool runtime checks, evals, production trust packages, and platform runtime profiles.",
+  "description": "AI request runtime and inspector for production systems — PII guarding, MCP governance, audit, runtime events, reliability, cost intelligence, policy packs, tool runtime checks, evals, production trust packages, and platform runtime profiles.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -160,6 +160,11 @@
       "import": "./dist/esm/providers/anthropic.js",
       "require": "./dist/cjs/providers/anthropic.js"
     },
+    "./frameworks/vercel-ai-sdk": {
+      "types": "./dist/esm/frameworks/vercel-ai-sdk.d.ts",
+      "import": "./dist/esm/frameworks/vercel-ai-sdk.js",
+      "require": "./dist/cjs/frameworks/vercel-ai-sdk.js"
+    },
     "./testing": {
       "types": "./dist/esm/testing/index.d.ts",
       "import": "./dist/esm/testing/index.js",
@@ -199,14 +204,19 @@
     "anthropic"
   ],
   "devDependencies": {
+    "@ai-sdk/provider": "4.0.43",
     "@types/node": "^22.10.0",
     "typescript": "^5.7.0",
     "vitest": "^2.1.9"
   },
   "peerDependencies": {
+    "@ai-sdk/provider": ">=4.0.43 <5",
     "tesseract.js": "*"
   },
   "peerDependenciesMeta": {
+    "@ai-sdk/provider": {
+      "optional": true
+    },
     "tesseract.js": {
       "optional": true
     }
