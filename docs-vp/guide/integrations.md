@@ -84,7 +84,8 @@ The generated artifact is
 `conformance-tested` trust level, metadata-only privacy boundary,
 adapter-payload coverage, and the offline sample production app that exercises
 each integration. Framework dependency versions and stability notes are listed
-in the [framework compatibility matrix](../../docs/integrations/framework-compatibility.md).
+in the [framework compatibility matrix](
+https://github.com/manojmallick/gavio/blob/main/docs/integrations/framework-compatibility.md).
 
 ## Adapter payloads
 
