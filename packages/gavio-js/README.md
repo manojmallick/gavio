@@ -230,6 +230,12 @@ tools, eval tools, frameworks, and provider SDKs. Ecosystem adapter helpers
 (v2.5.0, `F-INT-02`) add metadata-only payload fragments for LiteLLM,
 promptfoo, Langfuse, OpenLIT, LangChain, LangGraph, and the Vercel AI SDK.
 
+The v4.2 development line adds an optional `gavio/frameworks/langchain`
+`GavioChatModel` bridge for LangChain and LangGraph. Applications install
+`@langchain/core` and `@langchain/langgraph` themselves. See the
+[LangChain integration guide](../../docs/integrations/langchain.md) for
+examples and compatibility limits.
+
 ## Platform Runtime Profile
 
 ```typescript

@@ -11,6 +11,9 @@ Feature IDs (e.g. `F-SEC-01`) group related changes across the three SDKs.
 
 ## [Unreleased]
 
+### Added
+- **LangChain and LangGraph model bridges (F-INT-04).** Adds optional Python and JavaScript `GavioChatModel` integrations that route framework model calls through Gavio's Gateway. The adapters preserve normalized tool calls, usage, trace metadata, cancellation signals, and registered governance. Text-only content and buffered streaming limitations are documented. CI examples use the offline mock provider.
+
 ## [4.1.0] — 2026-12-28
 
 ### Added

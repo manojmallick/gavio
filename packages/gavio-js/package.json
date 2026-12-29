@@ -110,6 +110,11 @@
       "import": "./dist/esm/integrations.js",
       "require": "./dist/cjs/integrations.js"
     },
+    "./frameworks/langchain": {
+      "types": "./dist/esm/frameworks/langchain.d.ts",
+      "import": "./dist/esm/frameworks/langchain.js",
+      "require": "./dist/cjs/frameworks/langchain.js"
+    },
     "./platform-runtime": {
       "types": "./dist/esm/platform-runtime.d.ts",
       "import": "./dist/esm/platform-runtime.js",
@@ -199,14 +204,20 @@
     "anthropic"
   ],
   "devDependencies": {
+    "@langchain/core": "^1.3.0",
+    "@langchain/langgraph": "^1.0.0",
     "@types/node": "^22.10.0",
     "typescript": "^5.7.0",
     "vitest": "^2.1.9"
   },
   "peerDependencies": {
+    "@langchain/core": "^1.3.0",
     "tesseract.js": "*"
   },
   "peerDependenciesMeta": {
+    "@langchain/core": {
+      "optional": true
+    },
     "tesseract.js": {
       "optional": true
     }
