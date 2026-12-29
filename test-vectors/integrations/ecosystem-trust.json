@@ -92,6 +92,7 @@
       "id": "llamaindex-instrumentation",
       "name": "LlamaIndex metadata-only instrumentation sample",
       "runtime": "python",
+      "requiresPythonModules": ["llama_index"],
       "path": "examples/integrations/llamaindex/recipe.py",
       "readmePath": "examples/integrations/llamaindex/README.md",
       "covers": ["llamaindex"],
