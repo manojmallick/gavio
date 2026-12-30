@@ -53,4 +53,35 @@ describe('right-to-erasure (F-QUA-09)', () => {
     await sink.write(rec('u1'))
     expect(await sink.purge!('nobody')).toBe(0)
   })
+
+  it('fsync mode appends records that can be reopened after each acknowledged write', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'gavio-erasure-')), 'audit.jsonl')
+    const sink = jsonlSink({ path, fsync: true })
+
+    await sink.write(rec('u1', 't1'))
+    expect(readFileSync(path, 'utf8').trim().split('\n')).toHaveLength(1)
+    await sink.write(rec('u2', 't2'))
+
+    const records = readFileSync(path, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+    expect(records.map((record) => record.traceId)).toEqual(['t1', 't2'])
+  })
+
+  it('keeps concurrent fsync writes as complete JSONL records', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'gavio-erasure-')), 'audit.jsonl')
+    const sink = jsonlSink({ path, fsync: true })
+
+    await Promise.all(Array.from({ length: 12 }, (_, i) => sink.write(rec('u1', `t${i}`))))
+
+    const records = readFileSync(path, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+    expect(records).toHaveLength(12)
+    expect(new Set(records.map((record) => record.traceId))).toEqual(
+      new Set(Array.from({ length: 12 }, (_, i) => `t${i}`)),
+    )
+  })
 })

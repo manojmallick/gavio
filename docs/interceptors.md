@@ -548,6 +548,21 @@ sink = JsonlSink("~/.gavio/audit.jsonl")
 removed = await sink.purge("user-123")   # -> int records erased
 ```
 
+For workloads that need the operating system to sync each appended record
+before the write is acknowledged, enable the optional `fsync` setting:
+
+```python
+sink = JsonlSink("~/.gavio/audit.jsonl", fsync=True)
+```
+
+JavaScript uses `jsonlSink({ path, fsync: true })`. Java uses
+`new JsonlSink(path, true)`. The default remains `false`. In sync mode, each
+write waits for the platform file-sync call. The final persistence guarantee
+still depends on the operating system, filesystem, storage device, and its
+flush behavior. This does not sync the parent directory entry or make
+`purge()` crash-durable, and it cannot protect against hardware that reports a
+flush complete before data is stable.
+
 **Scope.** Erasure covers records written to a **persistent, purgeable sink**
 (the built-in `JsonlSink`). `StdoutSink` and any custom sink that does not
 override `purge` return `0` — non-persistent or write-only destinations cannot

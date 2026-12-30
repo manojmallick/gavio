@@ -8,6 +8,7 @@ from, and the input :func:`gavio.inspector.store.verify_chain_records` walks.
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 
@@ -16,10 +17,11 @@ from ..sink import AuditSink
 
 
 class JsonlSink(AuditSink):
-    """Append each audit record as one JSON line. Zero dependencies."""
+    """Append JSONL records, optionally syncing each record before returning."""
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, fsync: bool = False) -> None:
         self.path = Path(path).expanduser()
+        self.fsync = fsync
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
 
@@ -27,6 +29,9 @@ class JsonlSink(AuditSink):
         line = record.to_json() + "\n"
         with self._lock, self.path.open("a", encoding="utf-8") as f:
             f.write(line)
+            if self.fsync:
+                f.flush()
+                os.fsync(f.fileno())
 
     async def purge(self, subject_id: str) -> int:
         """Drop every line whose ``subject_id`` matches; return the count removed.
