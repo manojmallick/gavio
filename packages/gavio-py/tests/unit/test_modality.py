@@ -218,7 +218,9 @@ async def test_pdf_masking_fails_closed_before_adapter_dispatch() -> None:
         .use(ModalityGuard([], on_detect="tag")).build()
     )
     with pytest.raises(ModalitySecurityError):
-        await no_scanner.complete(messages=[{"role": "user", "content": "q"}], pdfs=[PdfInput(source)])
+        await no_scanner.complete(
+            messages=[{"role": "user", "content": "q"}], pdfs=[PdfInput(source)]
+        )
     assert provider.received == []
 
     with pytest.raises(ModalitySecurityError):
@@ -242,8 +244,10 @@ async def test_pdf_masking_fails_closed_before_adapter_dispatch() -> None:
             def name(self) -> str:
                 return "bad-vector"
 
-            def scan_pdf(self, pdf: PdfInput) -> ModalityScanResult:
-                return bad_result
+            def scan_pdf(
+                self, pdf: PdfInput, result: ModalityScanResult = bad_result
+            ) -> ModalityScanResult:
+                return result
 
         bad_provider = _CapturingProvider()
         gateway = (
@@ -254,7 +258,9 @@ async def test_pdf_masking_fails_closed_before_adapter_dispatch() -> None:
             )).build()
         )
         with pytest.raises(ModalitySecurityError):
-            await gateway.complete(messages=[{"role": "user", "content": "q"}], pdfs=[PdfInput(source)])
+            await gateway.complete(
+                messages=[{"role": "user", "content": "q"}], pdfs=[PdfInput(source)]
+            )
         assert bad_provider.received == []
 
     class UnchangedMasker(PdfMasker):

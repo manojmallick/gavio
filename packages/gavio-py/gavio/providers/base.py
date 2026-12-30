@@ -196,5 +196,6 @@ def assert_pdf_support(adapter: ProviderAdapter, request: GavioRequest) -> None:
     """Fail before dispatch when an adapter has not declared PDF wire support."""
     if request.pdfs and not adapter.supports_pdfs:
         raise ConfigurationError(
-            f"{adapter.provider_name} does not declare PDF support; provide an adapter with supports_pdfs=True"
+            f"{adapter.provider_name} does not declare PDF support; "
+            "provide an adapter with supports_pdfs=True"
         )

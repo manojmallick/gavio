@@ -182,7 +182,9 @@ class ModalityGuard(Interceptor):
             try:
                 assert self.pdf_masker is not None
                 content = self.pdf_masker.mask(request.pdfs[pdf_index], regions)
-                if not isinstance(content, (bytes, bytearray)) or not content or bytes(content) == request.pdfs[pdf_index].content:
+                if not isinstance(content, (bytes, bytearray)) or not content:
+                    raise ModalitySecurityError("PDF masker returned empty or unchanged bytes")
+                if bytes(content) == request.pdfs[pdf_index].content:
                     raise ModalitySecurityError("PDF masker returned empty or unchanged bytes")
                 masked[pdf_index] = PdfInput(bytes(content))
             except ModalitySecurityError:
@@ -237,7 +239,9 @@ def _validate_regions(result: ModalityScanResult) -> None:
             or isinstance(region.page_index, bool)
             or region.page_index < 0
             or any(
-                not isinstance(value, (int, float)) or isinstance(value, bool) or not isfinite(value)
+                not isinstance(value, (int, float))
+                or isinstance(value, bool)
+                or not isfinite(value)
                 for value in values
             )
             or region.x < 0
