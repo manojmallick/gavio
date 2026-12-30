@@ -22,8 +22,10 @@ Application
 | promptfoo | eval | Eval suites, red-team tests, CI gates | Runtime assertions and safe eval reports | JSONL |
 | LangChain | framework | Chains, agents, tools, memory | Governed model calls and tool validation | JSONL, OTel |
 | LangGraph | framework | Graph state, nodes, checkpoints | Per-node labels and replay evidence | JSONL, OTel |
-| Vercel AI SDK | framework | Streaming UX, server actions, provider APIs | Server-side governance and route labels | JSONL, OTel |
+| Vercel AI SDK | framework | Streaming UX, server actions, provider APIs | Gavio-routed generate calls, policy, usage and trace metadata | JSONL, OTel |
+| LlamaIndex | framework | Query and agent orchestration, retrieval and memory abstractions | Metadata-only LLM, query, retrieval, and tool event summaries | JSONL, OTel |
 | OpenAI SDK | provider SDK | Provider-specific APIs, files, assistants | Governed chat shim, policy, audit/export | JSONL, OTel |
+| Spring AI | framework | `ChatModel`, provider clients, tool callbacks | PII and governance checks, residency, audit and response metadata | JSONL, OTel |
 
 Use the SDK catalog helpers to keep labels consistent:
 
@@ -58,6 +60,11 @@ var metadata = IntegrationCatalog.metadata(
 
 These scalar labels flow into runtime events and cost dimensions without
 exporting raw prompt or response text.
+
+The optional Java bridge is documented in the repository's
+[`Spring AI integration guide`](https://github.com/manojmallick/gavio/blob/main/docs/integrations/spring-ai.md).
+Its sample uses a local mock model and enables PII, audit, and EU residency so
+the governed request can be run without provider credentials.
 
 ## LangChain and LangGraph runtime bridge
 
@@ -99,7 +106,9 @@ The generated artifact is
 `docs/integrations/compatibility-matrix.json`. It records the
 `conformance-tested` trust level, metadata-only privacy boundary,
 adapter-payload coverage, and the offline sample production app that exercises
-each integration.
+each integration. Framework dependency versions and stability notes are listed
+in the [framework compatibility matrix](
+https://github.com/manojmallick/gavio/blob/main/docs/integrations/framework-compatibility.md).
 
 ## Adapter payloads
 

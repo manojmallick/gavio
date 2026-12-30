@@ -495,6 +495,7 @@ gated by the same [shared test vectors](./test-vectors/).
 | Ecosystem integration catalog — compatibility matrix, metadata helpers, JS subpath, and offline recipes | `F-INT-01` | 1.9.0 |
 | Ecosystem adapter payloads — dependency-light payload fragments for LiteLLM, promptfoo, Langfuse, OpenLIT, LangChain, LangGraph, and Vercel AI SDK | `F-INT-02` | 2.5.0 |
 | Ecosystem Trust Package — integration conformance tests, generated compatibility matrix, and sample production apps | `F-INT-03` | 2.7.0 |
+| Framework runtime bridges — LangChain/LangGraph, Spring AI, Vercel AI SDK, and LlamaIndex integrations with tested compatibility notes | `F-INT-04/05/06` | v4.2 development |
 | Platform Runtime Profile — metadata-only readiness score, platform surfaces, evidence, and gap checks | `F-PLAT-01` | 2.0.0 |
 | Platform Workflow Release — unified prompt/eval/policy/trust/runtime-profile release artifacts | `F-PLAT-02` | 3.0.0 |
 | Stable release gate — lockstep version checks, release hygiene, API stability and LTS policy | — | 1.0.0 |

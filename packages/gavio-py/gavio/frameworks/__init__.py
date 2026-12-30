@@ -1,1 +1,1 @@
-"""Optional integrations with third-party AI frameworks."""
+"""Optional integrations for external AI frameworks."""

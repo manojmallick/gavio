@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -169,6 +170,10 @@ def test_ecosystem_trust_sample_apps_smoke_offline() -> None:
     }
 
     for app in _ecosystem_trust()["productionApps"]:
+        if app.get("runtime", "python") != "python":
+            continue
+        if not _python_app_dependencies_available(app):
+            continue
         result = subprocess.run(
             [sys.executable, app["path"]],
             cwd=repo_root,
@@ -180,6 +185,20 @@ def test_ecosystem_trust_sample_apps_smoke_offline() -> None:
         payload = json.loads(result.stdout)
         for key, expected in app["expected"].items():
             assert payload[key] == expected
+
+
+def test_optional_python_sample_dependencies_are_gated(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(importlib.util, "find_spec", lambda _module: None)
+
+    assert _python_app_dependencies_available({"requiresPythonModules": []})
+    assert not _python_app_dependencies_available({"requiresPythonModules": ["llama_index"]})
+
+
+def _python_app_dependencies_available(app: dict) -> bool:
+    return all(
+        importlib.util.find_spec(module) is not None
+        for module in app.get("requiresPythonModules", [])
+    )
 
 
 def _at(value: object, path: list[object]) -> object:

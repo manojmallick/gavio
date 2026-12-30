@@ -422,4 +422,5 @@ All artifacts share the `io.github.manojmallick` group id and candidate version 
 | `gavio-interceptor-metrics` | MetricsInterceptor, PrometheusMetrics |
 | `gavio-interceptor-quality` | RiskScorer |
 | `gavio-provider-openai` / `-anthropic` / `-gemini` / `-discovery-engine` / `-azure` / `-openrouter` / `-ollama` / `-bedrock` / `-mistral` / `-self-hosted` | Provider adapters |
+| `gavio-spring-ai` | Spring AI `ChatModel` governance bridge and Boot auto-configuration |
 | `gavio-testing` | GavioTestKit, MockProvider, GavioAssertions, Fixtures |

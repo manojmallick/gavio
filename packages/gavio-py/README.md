@@ -231,6 +231,13 @@ tools, eval tools, frameworks, and provider SDKs. Ecosystem adapter helpers
 (v2.5.0, `F-INT-02`) add metadata-only payload fragments for LiteLLM,
 promptfoo, Langfuse, OpenLIT, LangChain, LangGraph, and the Vercel AI SDK.
 
+The v4.2 development line adds an optional
+[LlamaIndex instrumentation handler](../../docs/integrations/llamaindex.md).
+Install it with `pip install 'gavio[llamaindex]'`. It records metadata-only
+framework event facts and does not mediate provider dispatch. Framework
+versions and stability notes are listed in the
+[compatibility matrix](../../docs/integrations/framework-compatibility.md).
+
 The v4.2 development line adds the optional `GavioChatModel` bridge for
 LangChain and LangGraph model calls. Install `gavio[langchain]` and, for graph
 applications, `gavio[langgraph]`. See the

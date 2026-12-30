@@ -271,7 +271,14 @@ def _recipe(
         recommended_exporters=recommended_exporters,
         metadata=metadata,
         docs_path=f"docs/integrations/{integration_id}.md",
-        example_path=f"examples/integrations/{integration_id}/recipe.py",
+        example_path=(
+            "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/"
+            "SpringAiDemoApplication.java"
+            if integration_id == "spring-ai"
+            else "examples/integrations/vercel-ai-sdk/recipe.mjs"
+            if integration_id == "vercel-ai-sdk"
+            else f"examples/integrations/{integration_id}/recipe.py"
+        ),
     )
 
 
@@ -657,8 +664,8 @@ _INTEGRATIONS = (
         "framework",
         ("frontend streaming UX", "server actions", "provider convenience APIs"),
         (
-            "server-side runtime governance before streaming starts",
-            "metadata-only runtime export",
+            "generate and buffered stream calls routed through Gavio Gateway",
+            "Gavio trace, token, latency, and cost metadata in SDK results",
             "policy and cost labels for app routes",
         ),
         ("metadata", "runtime_events", "otel_spans", "policy_packs"),
@@ -666,6 +673,28 @@ _INTEGRATIONS = (
         {
             "framework": "vercel-ai-sdk",
             "integration": "vercel-ai-sdk",
+            "integration_kind": "framework",
+        },
+    ),
+    _recipe(
+        "llamaindex",
+        "LlamaIndex",
+        "framework",
+        (
+            "query and agent orchestration",
+            "retrieval and memory abstractions",
+            "instrumentation dispatcher",
+        ),
+        (
+            "metadata-only LLM lifecycle and usage records",
+            "safe query, retrieval, and agent tool event summaries",
+            "bounded event buffering and optional observation callback",
+        ),
+        ("metadata", "runtime_events", "token_usage"),
+        ("jsonl", "otel"),
+        {
+            "framework": "llamaindex",
+            "integration": "llamaindex",
             "integration_kind": "framework",
         },
     ),
@@ -686,6 +715,31 @@ _INTEGRATIONS = (
             "integration": "openai-sdk",
             "integration_kind": "provider_sdk",
         },
+    ),
+    _recipe(
+        "spring-ai",
+        "Spring AI",
+        "framework",
+        (
+            "Spring AI ChatModel and prompt abstractions",
+            "provider-specific clients and streaming APIs",
+            "tool callback definitions and execution",
+        ),
+        (
+            "PII and governance interceptors around model calls",
+            "residency checks and metadata-only audit evidence",
+            "trace, token, latency, and cost response metadata",
+        ),
+        (
+            "metadata",
+            "runtime_events",
+            "audit_hashes",
+            "cost_governance",
+            "policy_packs",
+            "tool_runtime",
+        ),
+        ("jsonl", "otel"),
+        {"framework": "spring-ai", "integration": "spring-ai", "integration_kind": "framework"},
     ),
 )
 
