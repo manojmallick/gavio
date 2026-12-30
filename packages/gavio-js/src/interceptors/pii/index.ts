@@ -2,6 +2,8 @@
 
 export { piiGuard, piiGuardFromPolicyPack, resolveOverlaps } from './guard.js'
 export type { PiiGuardOptions } from './guard.js'
+export { piiStreamJudge } from './stream-judge.js'
+export type { PiiStreamJudgeOptions } from './stream-judge.js'
 export { McpGovernanceInterceptor, evaluateMcpCall } from './mcp-governance.js'
 export type { McpCallEvaluation, McpGovernanceOptions } from './mcp-governance.js'
 export { ScanContext } from './context.js'

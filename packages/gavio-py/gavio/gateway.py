@@ -18,7 +18,11 @@ from .inspector import Inspector, InspectorConfig
 from .inspector.emitter import TraceEmitter
 from .inspector.inspector import compute_lints
 from .interceptors.audit import AuditInterceptor
-from .interceptors.base import Interceptor
+from .interceptors.base import (
+    Interceptor,
+    StreamDecision,
+    StreamJudgeContext,
+)
 from .interceptors.chain import Executor, InterceptorChain
 from .interceptors.reliability.policy import ExecutorPolicy
 from .interceptors.reliability.routing import ACTIVE_ADAPTER_KEY
@@ -165,14 +169,10 @@ class Gateway:
         pdfs: list[PdfInput] | None = None,
         **options: Any,
     ) -> AsyncIterator[str]:
-        """Stream a completion, buffering the provider stream (F-REL-06).
+        """Stream approved output after full post-processing.
 
-        The provider stream is buffered in full so the post-interceptor pipeline
-        (guardrails, PII restore, audit) runs on the complete response before any
-        chunk reaches the caller. Pre/post interceptors run via the chain. Strict
-        reservations wrap the single stream attempt. Other executor policies
-        (retry, circuit breaker, cache, routing) are not applied to the streaming
-        path.
+        Streaming interceptors inspect provider chunks as they arrive and may
+        stop generation before a hard policy breach reaches the caller (F-REL-10).
         """
         if pdfs:
             raise ConfigurationError("stream() does not support PDF inputs yet; use complete()")
@@ -188,12 +188,104 @@ class Gateway:
             metadata=metadata or {},
         )
         ctx = self._context_for_request(request)
+        ctx.state["gavio:streaming"] = True
         started = time.monotonic()
         buffer = StreamBuffer()
+        streaming_interceptors = [
+            interceptor
+            for interceptor in self._chain.streaming_interceptors()
+            if not ctx.dry_run or interceptor.dry_run_safe
+        ]
+        stream_stop: dict[str, Any] | None = None
+        stream_data: dict[str, Any] = {
+            "raw_text": "",
+            "output_text": "",
+            "chunk_index": 0,
+            "state": {},
+        }
+
+        async def apply_interceptors(
+            text: str,
+            start_index: int = 0,
+            *,
+            final: bool = False,
+        ) -> tuple[str, dict[str, Any] | None]:
+            for interceptor in streaming_interceptors[start_index:]:
+                stream_context = StreamJudgeContext(
+                    raw_text=stream_data["raw_text"],
+                    output_text=stream_data["output_text"],
+                    chunk_index=stream_data["chunk_index"],
+                    final=final,
+                    state=stream_data["state"],
+                )
+                decision = await interceptor.on_stream_chunk(text, stream_context, ctx)
+                if not isinstance(decision, StreamDecision):
+                    raise ConfigurationError(
+                        f"stream interceptor {interceptor.name} returned an invalid decision"
+                    )
+                text = decision.text
+                if decision.stop:
+                    if decision.error is None:
+                        raise ConfigurationError(
+                            f"stream interceptor {interceptor.name} stopped without an error"
+                        )
+                    return text, {"error": decision.error, "interceptor_name": interceptor.name}
+            return text, None
 
         async def provider_call(req: GavioRequest) -> GavioResponse:
-            async for chunk in self._adapter.stream(req):
-                buffer.append(chunk)
+            nonlocal stream_stop
+            iterator = self._adapter.stream(req).__aiter__()
+            while True:
+                try:
+                    chunk = await iterator.__anext__()
+                except StopAsyncIteration:
+                    break
+                stream_data["raw_text"] += chunk
+                approved, stopped = await apply_interceptors(chunk)
+                buffer.append(approved)
+                stream_data["output_text"] += approved
+                stream_data["chunk_index"] += 1
+                if stopped is not None:
+                    stream_stop = stopped
+                    ctx.state["gavio:stream-stop"] = stopped
+                    close = getattr(iterator, "aclose", None)
+                    if close is not None:
+                        try:
+                            await close()
+                        except Exception:  # noqa: BLE001 - policy stop remains authoritative
+                            pass
+                    break
+
+            if stream_stop is None:
+                for index, interceptor in enumerate(streaming_interceptors):
+                    stream_context = StreamJudgeContext(
+                        raw_text=stream_data["raw_text"],
+                        output_text=stream_data["output_text"],
+                        chunk_index=stream_data["chunk_index"],
+                        final=True,
+                        state=stream_data["state"],
+                    )
+                    decision = await interceptor.on_stream_chunk("", stream_context, ctx)
+                    if not isinstance(decision, StreamDecision):
+                        raise ConfigurationError(
+                            f"stream interceptor {interceptor.name} returned an invalid decision"
+                        )
+                    approved = decision.text
+                    stopped: dict[str, Any] | None = None
+                    if decision.stop:
+                        if decision.error is None:
+                            raise ConfigurationError(
+                                f"stream interceptor {interceptor.name} stopped without an error"
+                            )
+                        stopped = {"error": decision.error, "interceptor_name": interceptor.name}
+                    elif index + 1 < len(streaming_interceptors):
+                        approved, stopped = await apply_interceptors(approved, index + 1)
+                    buffer.append(approved)
+                    stream_data["output_text"] += approved
+                    if stopped is not None:
+                        stream_stop = stopped
+                        ctx.state["gavio:stream-stop"] = stopped
+                        break
             return self._adapter.build_stream_response(req, buffer.text(), started)
 
         emitter = self._inspector.emitter(request) if self._inspector else None
@@ -225,6 +317,8 @@ class Gateway:
             response = await self._execute_traced(request, ctx, stream_executor, emitter)
         # Post-interceptors have run on the fully buffered response; emit it now.
         yield response.content
+        if stream_stop is not None:
+            raise stream_stop["error"]
 
     async def embed(
         self,
@@ -335,7 +429,13 @@ class Gateway:
             emitter.trace_error(error)
             emitter.trace_end_error(ctx)
             raise
-        emitter.trace_end(response, ctx)
+        stream_stop = ctx.state.get("gavio:stream-stop")
+        if isinstance(stream_stop, dict) and isinstance(stream_stop.get("error"), Exception):
+            emitter.note_error("interceptor", str(stream_stop.get("interceptor_name", "stream")))
+            emitter.trace_error(stream_stop["error"])
+            emitter.trace_end_error(ctx)
+        else:
+            emitter.trace_end(response, ctx)
         return response
 
     @staticmethod

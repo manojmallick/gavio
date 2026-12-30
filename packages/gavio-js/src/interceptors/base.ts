@@ -34,6 +34,43 @@ export interface Interceptor {
   readonly dryRunSafe?: boolean
 }
 
+/** Per-call state passed to incremental hooks while a provider is streaming. */
+export interface StreamJudgeContext {
+  /** Raw provider text received through the current chunk. */
+  readonly rawText: string
+  /** Text approved by every streaming interceptor before the current chunk. */
+  readonly outputText: string
+  /** Zero-based provider chunk index, or the final chunk count during flush. */
+  readonly chunkIndex: number
+  /** Mutable state unique to this stream invocation. */
+  readonly state: Record<string, unknown>
+  /** True when the provider has ended and buffered judge text is being flushed. */
+  readonly final: boolean
+}
+
+/** A streaming interceptor may transform approved text or halt generation. */
+export interface StreamDecision {
+  /** Text safe to append after this interceptor has inspected the input. */
+  readonly text: string
+  /** Stop consuming provider chunks. A stop decision must include an error. */
+  readonly stop?: boolean
+  /** The error delivered to the consumer after any approved prefix is emitted. */
+  readonly error?: Error
+}
+
+/** Incremental post-interceptor for provider stream chunks. */
+export interface StreamingInterceptor extends Interceptor {
+  onStreamChunk(
+    chunk: string,
+    stream: StreamJudgeContext,
+    ctx: InterceptorContext,
+  ): Promise<StreamDecision> | StreamDecision
+}
+
+export function isStreamingInterceptor(i: Interceptor): i is StreamingInterceptor {
+  return typeof (i as Partial<StreamingInterceptor>).onStreamChunk === 'function'
+}
+
 /** A function that takes the final request and returns a response (the provider call). */
 export type Executor = (request: GavioRequest) => Promise<GavioResponse>
 

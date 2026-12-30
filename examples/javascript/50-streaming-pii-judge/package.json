@@ -1,0 +1,12 @@
+{
+  "name": "gavio-example-streaming-pii-judge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node streaming-pii-judge.mjs"
+  },
+  "dependencies": {
+    "gavio": "file:../../../packages/gavio-js"
+  }
+}

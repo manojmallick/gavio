@@ -75,6 +75,7 @@ from .scanners import (
     default_scanners,
     fintech_scanners,
 )
+from .stream_judge import PiiStreamJudge
 
 __all__ = [
     "PiiGuard",
@@ -83,6 +84,7 @@ __all__ = [
     "PiiMatch",
     "PiiMode",
     "PiiScanner",
+    "PiiStreamJudge",
     "ScanContext",
     "ScannerRegistry",
     "Sensitivity",

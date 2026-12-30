@@ -115,6 +115,11 @@ builder. A custom adapter must override `supportsPdfs()` to return `true` and
 consume the sanitized `request.pdfs()` bytes. See the
 [F-SEC-11 interceptor guide](../interceptors.md#pdf-pii-regions-and-masking-f-sec-11).
 
+For streamed output, `.use(new PiiStreamJudge())` adds an incremental IBAN
+judge. It can cancel the provider subscription at a split match and reports the
+policy error after any approved prefix. See the
+[F-REL-10 streaming judge guide](../interceptors.md#incremental-streaming-judges-f-rel-10).
+
 **Builder options:** `.provider()`, `.model()`, `.adapter(custom)`, `.use(...)`,
 `.devMode(true)`, `.dryRun(true)`, `.exporter(new JsonlRuntimeExporter(...))`,
 `.exporter(new OtelSpanExporter(...))`.

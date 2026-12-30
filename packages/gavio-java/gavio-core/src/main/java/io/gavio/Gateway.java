@@ -9,6 +9,7 @@ import io.gavio.interceptors.ExecutorPolicy;
 import io.gavio.interceptors.Interceptor;
 import io.gavio.interceptors.InterceptorChain;
 import io.gavio.interceptors.InterceptorContext;
+import io.gavio.interceptors.StreamingInterceptor;
 import io.gavio.providers.ProviderAdapter;
 import io.gavio.residency.ResidencyPolicy;
 import io.gavio.providers.StreamBuffer;
@@ -22,6 +23,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Flow;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The entry point. Wires interceptors around a provider adapter.
@@ -186,15 +188,9 @@ public final class Gateway {
     }
 
     /**
-     * Stream a completion, buffering the provider stream (F-REL-06).
-     *
-     * <p>The provider stream is buffered in full so the post-interceptor pipeline
-     * (guardrails, PII restore, audit) runs on the complete response before any
-     * chunk reaches the caller. The returned publisher emits the final, fully
-     * processed content as a single item. Only strict reservation policies wrap
-     * the stream. Other executor policies are excluded because retrying a
-     * partially consumed stream needs an explicit provider-specific replay
-     * contract.
+     * Stream approved output after full post-processing. Streaming interceptors
+     * inspect chunks as they arrive and may stop generation on a hard breach
+     * (F-REL-10). Only strict reservation policies wrap the stream.
      */
     public Flow.Publisher<String> stream(GavioRequest request) {
         if (request.hasTools()) {
@@ -203,8 +199,19 @@ public final class Gateway {
                     "stream() does not support tools (streaming tool-call deltas are not supported); use complete()");
         }
         InterceptorContext ctx = contextForRequest(request);
+        ctx.state().put("gavio:streaming", true);
         long started = System.nanoTime();
-        Executor bufferingExecutor = req -> StreamBuffer.collect(adapter.stream(req))
+        List<StreamingInterceptor> streamingInterceptors = chain.streamingInterceptors().stream()
+                .filter(interceptor -> !ctx.dryRun() || interceptor.dryRunSafe())
+                .toList();
+        AtomicReference<StreamStop> streamStop = new AtomicReference<>();
+        Executor bufferingExecutor = req -> StreamBuffer.collectJudged(
+                        adapter.stream(req), streamingInterceptors, ctx,
+                        (name, error) -> {
+                            streamStop.set(new StreamStop(name, error));
+                            ctx.state().put("gavio:stream-stop", Map.of(
+                                    "interceptorName", name, "error", error));
+                        })
                 .thenApply(buffer -> adapter.buildStreamResponse(req, buffer.text(), started));
         // The streaming path shares chain.execute, so it emits the same span
         // events as complete(): trace.start, interceptor.*, provider.call.*,
@@ -224,10 +231,15 @@ public final class Gateway {
                 served = true;
                 responseFuture.whenComplete((response, error) -> {
                     if (error != null) {
-                        subscriber.onError(error);
+                        subscriber.onError(unwrapFutureError(error));
                     } else {
                         subscriber.onNext(response.content());
-                        subscriber.onComplete();
+                        StreamStop stopped = streamStop.get();
+                        if (stopped == null) {
+                            subscriber.onComplete();
+                        } else {
+                            subscriber.onError(stopped.error());
+                        }
                     }
                 });
             }
@@ -237,6 +249,17 @@ public final class Gateway {
                 served = true;
             }
         });
+    }
+
+    private static Throwable unwrapFutureError(Throwable error) {
+        Throwable current = error;
+        while (current instanceof CompletionException && current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current;
+    }
+
+    private record StreamStop(String interceptorName, Throwable error) {
     }
 
     /** Convenience overload matching {@code complete(messages)}. */

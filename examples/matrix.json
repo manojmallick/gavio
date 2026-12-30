@@ -388,6 +388,14 @@
       "python": { "path": "examples/python/49-pdf-pii-mask" },
       "javascript": { "path": "examples/javascript/49-pdf-pii-mask" },
       "java": { "path": "examples/java/49-pdf-pii-mask" }
+    },
+    {
+      "id": "50",
+      "title": "Streaming PII Judge",
+      "needsKey": "no",
+      "python": { "path": "examples/python/50-streaming-pii-judge" },
+      "javascript": { "path": "examples/javascript/50-streaming-pii-judge" },
+      "java": { "path": "examples/java/50-streaming-pii-judge" }
     }
   ]
 }
