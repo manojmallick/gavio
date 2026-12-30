@@ -39,14 +39,32 @@ You only need to do the one-time setup (§1–2) once. After that, releasing is 
 
 ---
 
-## 2. Repository secrets
+## 2. PyPI Trusted Publishing
+
+The tag workflow uses PyPI Trusted Publishing. Configure one publisher on the
+existing `gavio` project at pypi.org before the next release.
+
+| PyPI setting | Value |
+|---|---|
+| Owner | `manojmallick` |
+| Repository | `gavio` |
+| Workflow filename | `release.yml` |
+| GitHub environment | Leave unset |
+
+The publisher must match the tag-triggered `.github/workflows/release.yml`
+workflow. `pypa/gh-action-pypi-publish` uses the workflow's short-lived OIDC
+identity and uploads PyPI publish attestations for the wheel and sdist. No
+`PYPI_TOKEN` repository secret is used. Do not remove the publisher after
+setup. If the project publisher has not been configured, PyPI publication will
+fail rather than fall back to a long-lived token.
+
+## 3. Repository secrets
 
 Add these under **GitHub repo → Settings → Secrets and variables → Actions**, or
 with the `gh` CLI (examples below).
 
 | Secret | What it is | Where to get it |
 |---|---|---|
-| `PYPI_TOKEN` | PyPI API token (`pypi-…`) | pypi.org → Account → API tokens → *Add* (scope to project `gavio` after first upload, or account-wide for the first) |
 | `MAVEN_CENTRAL_USERNAME` | Central Portal token **username** | central.sonatype.com → *View Account* → *Generate User Token* |
 | `MAVEN_CENTRAL_PASSWORD` | Central Portal token **password** | same dialog as above |
 | `GPG_PRIVATE_KEY` | ASCII-armored private key used to sign jars | generate below |
@@ -79,7 +97,6 @@ gpg --armor --export-secret-keys <KEYID>
 ```bash
 cd /Users/manojmallick/Downloads/gavio
 
-gh secret set PYPI_TOKEN                      # paste the pypi-… token
 gh secret set MAVEN_CENTRAL_USERNAME          # paste the token username
 gh secret set MAVEN_CENTRAL_PASSWORD          # paste the token password
 gh secret set GPG_PASSPHRASE                  # paste your passphrase
@@ -90,7 +107,7 @@ gh secret list
 
 ---
 
-## 3. Cutting a release
+## 4. Cutting a release
 
 1. **Bump the SDK version in lockstep** so package manifests and runtime metadata match the tag:
    - Python: `pyproject.toml` and `gavio.__version__`.
@@ -134,13 +151,42 @@ gh secret list
 
 ---
 
-## 4. First-publish notes
+## 5. SBOM and signature verification
 
-- **PyPI / npm:** the very first publish must use an **account-scoped** token
-  (the project doesn't exist yet to scope to). After the first release, rotate to
-  a project-scoped token and update `PYPI_TOKEN`.
+The tag workflow publishes three SPDX JSON SBOMs as GitHub Release assets and
+creates GitHub artifact attestations for each SBOM and its SDK package
+artifacts. Download and verify an SBOM with the GitHub CLI:
+
+```bash
+gh release download vX.Y.Z --repo manojmallick/gavio --pattern '*.spdx.json'
+gh attestation verify gavio-python.spdx.json --repo manojmallick/gavio
+```
+
+The registries also expose their native signatures or provenance records:
+
+- **PyPI** publishes Trusted Publisher attestations for each wheel and sdist.
+  Verify a distribution with `pypi-attestations verify pypi --repository
+  https://github.com/manojmallick/gavio <direct-PyPI-file-URL>`.
+- **npm** publishes provenance from GitHub Actions. Install the release in a
+  clean npm project, then run `npm audit signatures` with npm 9.5.0 or later
+  to verify registry signatures and provenance attestations.
+- **Maven Central** continues to publish detached GPG signatures. Download the
+  matching `.asc` and artifact files, import the published Gavio public key,
+  then run `gpg --verify <artifact>.asc <artifact>`.
+
+Manual npm and Java publication workflows also generate and attest SBOMs. Their
+SBOM files are available as workflow artifacts. The full tag release attaches
+the three per-SDK SBOMs to the GitHub Release.
+
+## 6. First-publish notes
+
+- **PyPI:** configure the Trusted Publisher before the first publish. The
+  repository workflow does not use a PyPI API token.
+- **npm:** the first publish must use an account-scoped token because the
+  project does not exist yet to scope to. After the first release, rotate to a
+  project-scoped automation token and update `NPM_TOKEN`.
 - **Maven Central:** the first deploy to a namespace can take a little longer to
   propagate to `search.maven.org` (up to ~30 min) even after the workflow goes
   green. `autoPublish=true` means no manual "release" click in the portal.
-- **Provenance:** npm and PyPI publishes attach build provenance (via the
-  `id-token: write` permission), so no extra config is needed.
+- **Provenance and signing:** npm provenance and PyPI attestations use OIDC.
+  Maven Central artifacts remain GPG-signed with the configured project key.

@@ -41,6 +41,8 @@ def _copy_gate_fixture(dst: Path) -> None:
         "docs-vp/guide/stability.md",
         ".github/workflows/ci.yml",
         ".github/workflows/release.yml",
+        ".github/workflows/release-npm.yml",
+        ".github/workflows/release-java.yml",
         ".github/workflows/release-ghp.yml",
         "packages/gavio-py/pyproject.toml",
         "packages/gavio-py/gavio/__init__.py",
@@ -81,3 +83,23 @@ def test_stable_release_gate_reports_python_runtime_version_drift(tmp_path: Path
     result = gate.run_gate(tmp_path, expected_version="4.1.0")
 
     assert any("Python runtime __version__" in failure for failure in result.failures)
+
+
+def test_stable_release_gate_requires_signed_release_evidence(tmp_path: Path):
+    gate = _load_gate()
+    _copy_gate_fixture(tmp_path)
+    release_path = tmp_path / ".github/workflows/release.yml"
+    release_path.write_text(
+        release_path.read_text(encoding="utf-8").replace("actions/attest@v4", "actions/attest@v3"),
+        encoding="utf-8",
+    )
+    npm_path = tmp_path / ".github/workflows/release-npm.yml"
+    npm_path.write_text(
+        npm_path.read_text(encoding="utf-8").replace(" --provenance", ""),
+        encoding="utf-8",
+    )
+
+    result = gate.run_gate(tmp_path, expected_version="4.1.0")
+
+    assert any("actions/attest@v4" in failure for failure in result.failures)
+    assert any("--provenance" in failure for failure in result.failures)

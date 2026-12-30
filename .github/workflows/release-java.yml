@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+  attestations: write
 
 jobs:
   publish-java:
@@ -16,6 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Require the default branch
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Manual release must run from main" >&2
+            exit 1
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -48,3 +56,33 @@ jobs:
           MAVEN_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Build and sign existing-release package for evidence
+        if: steps.check.outputs.already == 'true'
+        working-directory: packages/gavio-java
+        run: mvn -B -Prelease verify
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Generate Java SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: packages/gavio-java
+          format: spdx-json
+          output-file: ${{ runner.temp }}/gavio-java.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+
+      - name: Attest Java artifacts and SBOM
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ github.workspace }}/packages/gavio-java/**/target/*.jar
+          sbom-path: ${{ runner.temp }}/gavio-java.spdx.json
+
+      - name: Upload Java SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-release-sbom-java
+          path: ${{ runner.temp }}/gavio-java.spdx.json
+          if-no-files-found: error

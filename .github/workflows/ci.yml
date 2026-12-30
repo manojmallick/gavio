@@ -21,6 +21,54 @@ jobs:
           python-version: "3.12"
       - name: Validate release readiness
         run: python3 scripts/stable_release_gate.py
+      # Generate unsigned SBOMs on PRs to check the release inputs. The
+      # actions/attest steps remain tag/manual-release-only.
+      - name: Generate Python SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: packages/gavio-py
+          format: spdx-json
+          output-file: ${{ runner.temp }}/gavio-python.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+      - name: Generate JavaScript SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: packages/gavio-js
+          format: spdx-json
+          output-file: ${{ runner.temp }}/gavio-javascript.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+      - name: Generate Java SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: packages/gavio-java
+          format: spdx-json
+          output-file: ${{ runner.temp }}/gavio-java.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+      - name: Validate generated SPDX SBOMs
+        env:
+          PYTHON_SBOM: ${{ runner.temp }}/gavio-python.spdx.json
+          JAVASCRIPT_SBOM: ${{ runner.temp }}/gavio-javascript.spdx.json
+          JAVA_SBOM: ${{ runner.temp }}/gavio-java.spdx.json
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          for variable in ("PYTHON_SBOM", "JAVASCRIPT_SBOM", "JAVA_SBOM"):
+              path = Path(os.environ[variable])
+              document = json.loads(path.read_text(encoding="utf-8"))
+              if document.get("spdxVersion") != "SPDX-2.3":
+                  raise SystemExit(f"{path.name} is not SPDX-2.3")
+              if not isinstance(document.get("packages"), list) or not document["packages"]:
+                  raise SystemExit(f"{path.name} has no package entries")
+          PY
 
   # F-DOC-10: a doc that states a fact the repository can compute (the version in
   # an install snippet, the schema list, a benchmark number) must agree with it.
