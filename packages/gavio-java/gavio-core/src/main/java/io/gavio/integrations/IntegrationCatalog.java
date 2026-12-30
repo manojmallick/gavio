@@ -98,6 +98,7 @@ public final class IntegrationCatalog {
                     "framework",
                     List.of("chains", "agents", "tool orchestration", "memory abstractions"),
                     List.of(
+                            "LangChain ChatModel calls routed through the Gavio Gateway",
                             "request runtime governance around model calls",
                             "callback-exportable runtime metadata",
                             "tool result validation before model re-entry"),
@@ -110,6 +111,7 @@ public final class IntegrationCatalog {
                     "framework",
                     List.of("graph state", "node execution", "checkpointing", "agent orchestration"),
                     List.of(
+                            "LangGraph model nodes routed through the Gavio Gateway",
                             "per-node runtime labels",
                             "policy and audit context for model/tool nodes",
                             "metadata-safe replay evidence"),
@@ -122,8 +124,8 @@ public final class IntegrationCatalog {
                     "framework",
                     List.of("frontend streaming UX", "server actions", "provider convenience APIs"),
                     List.of(
-                            "server-side runtime governance before streaming starts",
-                            "metadata-only runtime export",
+                            "generate and buffered stream calls routed through Gavio Gateway",
+                            "Gavio trace, token, latency, and cost metadata in SDK results",
                             "policy and cost labels for app routes"),
                     List.of("metadata", "runtime_events", "otel_spans", "policy_packs"),
                     List.of("jsonl", "otel"),
@@ -134,6 +136,18 @@ public final class IntegrationCatalog {
                             "vercel-ai-sdk",
                             "integration_kind",
                             "framework")),
+            recipe(
+                    "llamaindex",
+                    "LlamaIndex",
+                    "framework",
+                    List.of("query and agent orchestration", "retrieval and memory abstractions", "instrumentation dispatcher"),
+                    List.of(
+                            "metadata-only LLM lifecycle and usage records",
+                            "safe query, retrieval, and agent tool event summaries",
+                            "bounded event buffering and optional observation callback"),
+                    List.of("metadata", "runtime_events", "token_usage"),
+                    List.of("jsonl", "otel"),
+                    Map.of("framework", "llamaindex", "integration", "llamaindex", "integration_kind", "framework")),
             recipe(
                     "openai-sdk",
                     "OpenAI SDK",
@@ -151,7 +165,28 @@ public final class IntegrationCatalog {
                             "integration",
                             "openai-sdk",
                             "integration_kind",
-                            "provider_sdk")));
+                            "provider_sdk")),
+            recipe(
+                    "spring-ai",
+                    "Spring AI",
+                    "framework",
+                    List.of(
+                            "Spring AI ChatModel and prompt abstractions",
+                            "provider-specific clients and streaming APIs",
+                            "tool callback definitions and execution"),
+                    List.of(
+                            "PII and governance interceptors around model calls",
+                            "residency checks and metadata-only audit evidence",
+                            "trace, token, latency, and cost response metadata"),
+                    List.of(
+                            "metadata",
+                            "runtime_events",
+                            "audit_hashes",
+                            "cost_governance",
+                            "policy_packs",
+                            "tool_runtime"),
+                    List.of("jsonl", "otel"),
+                    Map.of("framework", "spring-ai", "integration", "spring-ai", "integration_kind", "framework")));
 
     private IntegrationCatalog() {}
 
@@ -210,7 +245,11 @@ public final class IntegrationCatalog {
                 recommendedExporters,
                 metadata,
                 "docs/integrations/" + id + ".md",
-                "examples/integrations/" + id + "/recipe.py");
+                id.equals("spring-ai")
+                        ? "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java"
+                        : id.equals("vercel-ai-sdk")
+                                ? "examples/integrations/vercel-ai-sdk/recipe.mjs"
+                        : "examples/integrations/" + id + "/recipe.py");
     }
 
     private static String knownIds() {

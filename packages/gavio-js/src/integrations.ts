@@ -433,7 +433,7 @@ function recipe(
   id: string,
   name: IntegrationRecipe['name'],
   category: IntegrationRecipe['category'],
-  externalOwns: string[],
+    externalOwns: string[],
   gavioOwns: string[],
   gavioSurfaces: string[],
   recommendedExporters: Array<'jsonl' | 'otel'>,
@@ -449,7 +449,12 @@ function recipe(
     recommendedExporters,
     metadata,
     docsPath: `docs/integrations/${id}.md`,
-    examplePath: `examples/integrations/${id}/recipe.py`,
+    examplePath:
+      id === 'spring-ai'
+        ? 'examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java'
+        : id === 'vercel-ai-sdk'
+          ? 'examples/integrations/vercel-ai-sdk/recipe.mjs'
+        : `examples/integrations/${id}/recipe.py`,
   }
 }
 
@@ -540,6 +545,7 @@ const INTEGRATIONS: IntegrationRecipe[] = [
     'framework',
     ['chains', 'agents', 'tool orchestration', 'memory abstractions'],
     [
+      'LangChain ChatModel calls routed through the Gavio Gateway',
       'request runtime governance around model calls',
       'callback-exportable runtime metadata',
       'tool result validation before model re-entry',
@@ -554,6 +560,7 @@ const INTEGRATIONS: IntegrationRecipe[] = [
     'framework',
     ['graph state', 'node execution', 'checkpointing', 'agent orchestration'],
     [
+      'LangGraph model nodes routed through the Gavio Gateway',
       'per-node runtime labels',
       'policy and audit context for model/tool nodes',
       'metadata-safe replay evidence',
@@ -568,8 +575,8 @@ const INTEGRATIONS: IntegrationRecipe[] = [
     'framework',
     ['frontend streaming UX', 'server actions', 'provider convenience APIs'],
     [
-      'server-side runtime governance before streaming starts',
-      'metadata-only runtime export',
+      'generate and buffered stream calls routed through Gavio Gateway',
+      'Gavio trace, token, latency, and cost metadata in SDK results',
       'policy and cost labels for app routes',
     ],
     ['metadata', 'runtime_events', 'otel_spans', 'policy_packs'],
@@ -579,6 +586,20 @@ const INTEGRATIONS: IntegrationRecipe[] = [
       integration: 'vercel-ai-sdk',
       integration_kind: 'framework',
     },
+  ),
+  recipe(
+    'llamaindex',
+    'LlamaIndex',
+    'framework',
+    ['query and agent orchestration', 'retrieval and memory abstractions', 'instrumentation dispatcher'],
+    [
+      'metadata-only LLM lifecycle and usage records',
+      'safe query, retrieval, and agent tool event summaries',
+      'bounded event buffering and optional observation callback',
+    ],
+    ['metadata', 'runtime_events', 'token_usage'],
+    ['jsonl', 'otel'],
+    { framework: 'llamaindex', integration: 'llamaindex', integration_kind: 'framework' },
   ),
   recipe(
     'openai-sdk',
@@ -593,5 +614,23 @@ const INTEGRATIONS: IntegrationRecipe[] = [
     ['metadata', 'runtime_events', 'audit_hashes', 'policy_packs'],
     ['jsonl', 'otel'],
     { provider_sdk: 'openai', integration: 'openai-sdk', integration_kind: 'provider_sdk' },
+  ),
+  recipe(
+    'spring-ai',
+    'Spring AI',
+    'framework',
+    [
+      'Spring AI ChatModel and prompt abstractions',
+      'provider-specific clients and streaming APIs',
+      'tool callback definitions and execution',
+    ],
+    [
+      'PII and governance interceptors around model calls',
+      'residency checks and metadata-only audit evidence',
+      'trace, token, latency, and cost response metadata',
+    ],
+    ['metadata', 'runtime_events', 'audit_hashes', 'cost_governance', 'policy_packs', 'tool_runtime'],
+    ['jsonl', 'otel'],
+    { framework: 'spring-ai', integration: 'spring-ai', integration_kind: 'framework' },
   ),
 ]

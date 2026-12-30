@@ -22,8 +22,10 @@ Application
 | promptfoo | eval | Eval suites, red-team tests, CI gates | Runtime assertions and safe eval reports | JSONL |
 | LangChain | framework | Chains, agents, tools, memory | Governed model calls and tool validation | JSONL, OTel |
 | LangGraph | framework | Graph state, nodes, checkpoints | Per-node labels and replay evidence | JSONL, OTel |
-| Vercel AI SDK | framework | Streaming UX, server actions, provider APIs | Server-side governance and route labels | JSONL, OTel |
+| Vercel AI SDK | framework | Streaming UX, server actions, provider APIs | Gavio-routed generate calls, policy, usage and trace metadata | JSONL, OTel |
+| LlamaIndex | framework | Query and agent orchestration, retrieval and memory abstractions | Metadata-only LLM, query, retrieval, and tool event summaries | JSONL, OTel |
 | OpenAI SDK | provider SDK | Provider-specific APIs, files, assistants | Governed chat shim, policy, audit/export | JSONL, OTel |
+| Spring AI | framework | `ChatModel`, provider clients, tool callbacks | PII and governance checks, residency, audit and response metadata | JSONL, OTel |
 
 Use the SDK catalog helpers to keep labels consistent:
 
@@ -59,6 +61,34 @@ var metadata = IntegrationCatalog.metadata(
 These scalar labels flow into runtime events and cost dimensions without
 exporting raw prompt or response text.
 
+The optional Java bridge is documented in the repository's
+[`Spring AI integration guide`](https://github.com/manojmallick/gavio/blob/main/docs/integrations/spring-ai.md).
+Its sample uses a local mock model and enables PII, audit, and EU residency so
+the governed request can be run without provider credentials.
+
+## LangChain and LangGraph runtime bridge
+
+Since: `v4.2.0` planned
+
+The v4.2 development line adds optional Python and JavaScript `GavioChatModel`
+adapters. Framework model calls run through the configured Gavio Gateway, so
+registered interceptors, residency checks, provider routing, and runtime event
+exporters remain active. LangGraph model nodes reuse the same adapter.
+
+The first bridge supports text messages and normalized tool calls. Multimodal
+content blocks are explicitly unsupported, and Gavio's post-interceptor safety
+contract means responses are buffered before returning to the framework.
+Python's framework dependencies are optional extras. JavaScript uses an
+optional `@langchain/core` peer dependency.
+
+| Framework | Python | JavaScript |
+|---|---|---|
+| LangChain core | `langchain-core` 1.x | `@langchain/core` 1.x |
+| LangGraph | `langgraph` 1.x | `@langchain/langgraph` 1.x |
+
+CI tests the supported minimums and the current 1.x versions. See the
+[framework compatibility section](./integrations.md#langchain-and-langgraph-runtime-bridge).
+
 ## Ecosystem trust package
 
 Since: `2.7.0`
@@ -76,7 +106,9 @@ The generated artifact is
 `docs/integrations/compatibility-matrix.json`. It records the
 `conformance-tested` trust level, metadata-only privacy boundary,
 adapter-payload coverage, and the offline sample production app that exercises
-each integration.
+each integration. Framework dependency versions and stability notes are listed
+in the [framework compatibility matrix](
+https://github.com/manojmallick/gavio/blob/main/docs/integrations/framework-compatibility.md).
 
 ## Adapter payloads
 

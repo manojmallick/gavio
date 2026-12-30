@@ -110,6 +110,11 @@
       "import": "./dist/esm/integrations.js",
       "require": "./dist/cjs/integrations.js"
     },
+    "./frameworks/langchain": {
+      "types": "./dist/esm/frameworks/langchain.d.ts",
+      "import": "./dist/esm/frameworks/langchain.js",
+      "require": "./dist/cjs/frameworks/langchain.js"
+    },
     "./platform-runtime": {
       "types": "./dist/esm/platform-runtime.d.ts",
       "import": "./dist/esm/platform-runtime.js",
@@ -160,6 +165,11 @@
       "import": "./dist/esm/providers/anthropic.js",
       "require": "./dist/cjs/providers/anthropic.js"
     },
+    "./frameworks/vercel-ai-sdk": {
+      "types": "./dist/esm/frameworks/vercel-ai-sdk.d.ts",
+      "import": "./dist/esm/frameworks/vercel-ai-sdk.js",
+      "require": "./dist/cjs/frameworks/vercel-ai-sdk.js"
+    },
     "./testing": {
       "types": "./dist/esm/testing/index.d.ts",
       "import": "./dist/esm/testing/index.js",
@@ -199,6 +209,9 @@
     "anthropic"
   ],
   "devDependencies": {
+    "@ai-sdk/provider": "4.0.43",
+    "@langchain/core": "^1.3.0",
+    "@langchain/langgraph": "^1.0.0",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.23.1",
     "pg": "^8.23.1",
@@ -206,9 +219,17 @@
     "vitest": "^4.1.12"
   },
   "peerDependencies": {
+    "@ai-sdk/provider": ">=4.0.43 <5",
+    "@langchain/core": "^1.3.0",
     "tesseract.js": "*"
   },
   "peerDependenciesMeta": {
+    "@ai-sdk/provider": {
+      "optional": true
+    },
+    "@langchain/core": {
+      "optional": true
+    },
     "tesseract.js": {
       "optional": true
     }

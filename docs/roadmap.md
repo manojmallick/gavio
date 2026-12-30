@@ -229,7 +229,7 @@ so the core stays dependency-free.
 |---|---|---|
 | `F-INT-04` | LangChain / LangGraph middleware for Python and JavaScript | A CI-tested sample works against the documented framework version matrix |
 | `F-INT-05` | Spring AI `ChatModel` decorator and Spring Boot auto-configuration | A sample app runs with PII, audit, and residency controls enabled |
-| `F-INT-06` | Vercel AI SDK middleware and LlamaIndex callback | CI-tested samples cover supported versions and appear in `examples/integrations` |
+| `F-INT-06` | Vercel AI SDK middleware and LlamaIndex instrumentation event handler | CI-tested samples cover documented framework versions, preserve metadata-only boundaries, and appear in `examples/integrations` |
 | `F-GOV-10` | Optional PostgreSQL store for shared strict-budget reservations using atomic transactions | Concurrent processes in all SDKs cannot exceed a shared budget. Store outages fail closed. Restart and settlement vectors pass |
 | `F-TOOL-10` | Stateless MCP governance for servers behind load balancers | The same policy and audit behavior passes with two or more MCP replicas |
 
@@ -240,7 +240,7 @@ USD 0.40 reservations under a USD 1.00 cap and denied the third. The dedicated
 PostgreSQL CI job is the remaining implementation verification gate.
 
 **Exit gate:** the five framework integrations have CI-tested samples and a
-published compatibility matrix. Three first-time users complete a timed
+published [framework compatibility matrix](./integrations/framework-compatibility.md). Three first-time users complete a timed
 adoption study. The full six-variant G5d protocol runs with ten fresh processes
 per SDK on reviewed runtimes. Shared-budget concurrency and multi-replica MCP
 are verified in CI.
