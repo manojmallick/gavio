@@ -42,7 +42,19 @@ def test_python_worker_returns_valid_samples_for_each_supported_variant(
             assert len(result["samples"][metric]) == 2
 
 
-def test_python_process_smoke_does_not_claim_shared_budget_support() -> None:
+def test_python_process_smoke_lists_shared_budget_variant() -> None:
     from process_runner import SMOKE_VARIANTS
+    from python_worker import SUPPORTED_VARIANTS
 
-    assert "candidate-shared-budget" not in SMOKE_VARIANTS
+    assert "candidate-shared-budget" in SMOKE_VARIANTS
+    assert "candidate-shared-budget" in SUPPORTED_VARIANTS
+
+
+def test_python_g5d_fixture_uses_a_model_with_known_pricing() -> None:
+    from gavio.pricing import PricingProvider
+    from gavio.types import TokenUsage
+    from process_runner import MODEL
+
+    assessment = PricingProvider().assess(MODEL, TokenUsage(10, 5))
+
+    assert assessment.status == "priced"

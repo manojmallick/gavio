@@ -58,6 +58,14 @@
       "operation": "measure provider first chunk, first caller-visible event, and completed Gateway stream"
     }
   ],
+  "sharedBudgetFixture": {
+    "store": "PostgreSQL",
+    "scope": "unique per harness invocation and shared across candidate process restarts",
+    "pricingBasis": "fixed synthetic per-request amount for deterministic mock; not provider pricing",
+    "requestUpperBoundUsd": "0.000100000000",
+    "actualUsd": "0.000010000000",
+    "scopeCapUsd": "1000.000000000000"
+  },
   "requiredMetrics": {
     "all": [
       "latencyUs",

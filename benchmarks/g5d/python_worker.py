@@ -6,22 +6,141 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
+import re
 import resource
 import sys
 import time
+from contextlib import contextmanager
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from validate import SPEC
+
 FIXTURE_MESSAGES = [{"role": "user", "content": "g5d fixed input"}]
-FIXTURE_MODEL = "g5d-fixed-mock"
+FIXTURE_MODEL = "gpt-4o-mini"
 FIXTURE_RESPONSE = "g5d fixed response"
 SUPPORTED_VARIANTS = {
     "direct-mock",
     "existing-stable-build",
     "candidate-metadata-only",
     "candidate-durable-local-audit",
+    "candidate-shared-budget",
     "candidate-streaming",
 }
+SHARED_BUDGET_FIXTURE = SPEC["sharedBudgetFixture"]
+
+
+class _TimedCursor:
+    """Record wall time for SQL statements that acquire row locks."""
+
+    def __init__(self, cursor: Any, lock_wait_us: list[float]) -> None:
+        self._cursor = cursor
+        self._lock_wait_us = lock_wait_us
+
+    def __enter__(self) -> Any:
+        self._cursor.__enter__()
+        return self
+
+    def __exit__(self, *args: object) -> Any:
+        return self._cursor.__exit__(*args)
+
+    def execute(self, query: str, *args: Any, **kwargs: Any) -> Any:
+        if "FOR UPDATE" not in query.upper():
+            return self._cursor.execute(query, *args, **kwargs)
+        started_ns = time.perf_counter_ns()
+        try:
+            return self._cursor.execute(query, *args, **kwargs)
+        finally:
+            self._lock_wait_us.append((time.perf_counter_ns() - started_ns) / 1_000.0)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._cursor, name)
+
+
+class _TimedConnection:
+    def __init__(self, connection: Any, lock_wait_us: list[float]) -> None:
+        self._connection = connection
+        self._lock_wait_us = lock_wait_us
+
+    def cursor(self, *args: Any, **kwargs: Any) -> _TimedCursor:
+        return _TimedCursor(
+            self._connection.cursor(*args, **kwargs), self._lock_wait_us
+        )
+
+    def transaction(self, *args: Any, **kwargs: Any) -> Any:
+        return self._connection.transaction(*args, **kwargs)
+
+
+class _TimedPool:
+    """Adapt a psycopg pool to collect the G5d row-lock SQL timings."""
+
+    def __init__(self, pool: Any, lock_wait_us: list[float]) -> None:
+        self._pool = pool
+        self._lock_wait_us = lock_wait_us
+
+    @contextmanager
+    def connection(self, *args: Any, **kwargs: Any):
+        with self._pool.connection(*args, **kwargs) as connection:
+            yield _TimedConnection(connection, self._lock_wait_us)
+
+
+class TimedPostgresStrictBudgetStore:
+    """Measure the public Python store calls used by StrictBudgetPolicy."""
+
+    def __init__(self, pool: Any) -> None:
+        from gavio.interceptors.governance import PostgresStrictBudgetStore
+
+        self.lock_wait_us: list[float] = []
+        self.reserve_us: list[float] = []
+        self.settle_us: list[float] = []
+        self.reserve_count = 0
+        self.settle_count = 0
+        self._store = PostgresStrictBudgetStore(_TimedPool(pool, self.lock_wait_us))
+
+    async def reserve(self, *args: Any, **kwargs: Any) -> Any:
+        started_ns = time.perf_counter_ns()
+        self.reserve_count += 1
+        try:
+            return await self._store.reserve(*args, **kwargs)
+        finally:
+            self.reserve_us.append((time.perf_counter_ns() - started_ns) / 1_000.0)
+
+    async def release(self, *args: Any, **kwargs: Any) -> Any:
+        return await self._store.release(*args, **kwargs)
+
+    async def settle(self, *args: Any, **kwargs: Any) -> Any:
+        started_ns = time.perf_counter_ns()
+        self.settle_count += 1
+        try:
+            return await self._store.settle(*args, **kwargs)
+        finally:
+            self.settle_us.append((time.perf_counter_ns() - started_ns) / 1_000.0)
+
+    async def totals(self, *args: Any, **kwargs: Any) -> Any:
+        return await self._store.totals(*args, **kwargs)
+
+    async def reservation(self, *args: Any, **kwargs: Any) -> Any:
+        return await self._store.reservation(*args, **kwargs)
+
+
+def postgres_storage_bytes(pool: Any) -> int:
+    table_names = [
+        "gavio_strict_budget_reservations",
+        "gavio_strict_budget_reservation_scopes",
+        "gavio_strict_budget_totals",
+    ]
+    with pool.connection() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            """SELECT COALESCE(SUM(pg_total_relation_size(
+                           (current_schema() || '.' || table_name)::regclass
+                       )), 0)::bigint
+                   FROM unnest(%s::text[]) AS relations(table_name)""",
+            (table_names,),
+        )
+        row = cursor.fetchone()
+    return int(row[0])
 
 
 class FixedBenchmarkProvider:
@@ -96,6 +215,11 @@ async def run_worker(args: argparse.Namespace) -> dict[str, Any]:
     provider = FixedBenchmarkProvider(MockProvider)
     gateway = None
     sink = None
+    budget_pool = None
+    budget_store: TimedPostgresStrictBudgetStore | None = None
+    budget_scope: str | None = None
+    budget_initial_totals = None
+    budget_recovery_us: float | None = None
     run_dir = Path(args.run_dir).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
 
@@ -115,6 +239,64 @@ async def run_worker(args: argparse.Namespace) -> dict[str, Any]:
             .use(AuditInterceptor(sink=sink))
             .build()
         )
+    elif args.variant == "candidate-shared-budget":
+        database_url = os.environ.get("GAVIO_TEST_DATABASE_URL")
+        schema = os.environ.get("GAVIO_TEST_POSTGRES_SCHEMA")
+        budget_scope = args.scope
+        if not database_url or not schema:
+            raise ValueError(
+                "candidate-shared-budget requires GAVIO_TEST_DATABASE_URL and "
+                "GAVIO_TEST_POSTGRES_SCHEMA"
+            )
+        if not budget_scope:
+            raise ValueError("candidate-shared-budget requires a run scope")
+        if args.previous_calls < 0:
+            raise ValueError("previous-calls cannot be negative")
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", schema):
+            raise ValueError(
+                "GAVIO_TEST_POSTGRES_SCHEMA must be a simple SQL identifier"
+            )
+
+        from gavio.interceptors.governance import (
+            StrictBudgetAdmission,
+            StrictBudgetLimit,
+            StrictBudgetPolicy,
+        )
+        from psycopg_pool import ConnectionPool
+
+        budget_pool = ConnectionPool(
+            conninfo=database_url,
+            kwargs={"options": f"-c search_path={schema}"},
+            min_size=1,
+            max_size=8,
+            open=True,
+        )
+        budget_store = TimedPostgresStrictBudgetStore(budget_pool)
+        recovery_started_ns = time.perf_counter_ns()
+        budget_initial_totals = await budget_store.totals(budget_scope)
+        budget_recovery_us = (time.perf_counter_ns() - recovery_started_ns) / 1_000.0
+
+        def resolve_admission(_request: Any, _ctx: Any) -> Any:
+            return StrictBudgetAdmission(
+                limits=(
+                    StrictBudgetLimit(
+                        budget_scope, SHARED_BUDGET_FIXTURE["scopeCapUsd"]
+                    ),
+                ),
+                request_upper_bound_usd=SHARED_BUDGET_FIXTURE["requestUpperBoundUsd"],
+            )
+
+        policy = StrictBudgetPolicy(
+            policy_id=budget_scope,
+            resolve_admission=resolve_admission,
+            resolve_actual_usd=lambda _request, _response: SHARED_BUDGET_FIXTURE[
+                "actualUsd"
+            ],
+            store=budget_store,
+        )
+        gateway = (
+            Gateway.builder().adapter(provider).model(FIXTURE_MODEL).use(policy).build()
+        )
     elif args.variant == "candidate-streaming":
         gateway = Gateway.builder().adapter(provider).model(FIXTURE_MODEL).build()
     else:
@@ -130,6 +312,7 @@ async def run_worker(args: argparse.Namespace) -> dict[str, Any]:
     provider_first_chunk_us: list[float] = []
     first_caller_event_us: list[float] = []
     stream_completion_us: list[float] = []
+    shared_budget_lock_wait_us: list[float] = []
     output_digest = hashlib.sha256()
 
     async def invoke(call_started_ns: int) -> str:
@@ -167,6 +350,9 @@ async def run_worker(args: argparse.Namespace) -> dict[str, Any]:
         started_ns = time.perf_counter_ns()
         if index == args.warmup:
             measurement_started_ns = started_ns
+        lock_wait_start = (
+            len(budget_store.lock_wait_us) if budget_store is not None else 0
+        )
         content = await invoke(started_ns)
         elapsed_us = (time.perf_counter_ns() - started_ns) / 1_000.0
         if index >= args.warmup:
@@ -183,6 +369,10 @@ async def run_worker(args: argparse.Namespace) -> dict[str, Any]:
                 provider_first_chunk_us.append(provider.last_first_chunk_us)
                 first_caller_event_us.append(provider.last_first_caller_event_us)
                 stream_completion_us.append(provider.last_stream_completion_us)
+            if budget_store is not None:
+                shared_budget_lock_wait_us.append(
+                    sum(budget_store.lock_wait_us[lock_wait_start:])
+                )
     measurement_elapsed_seconds = (
         time.perf_counter_ns() - measurement_started_ns
     ) / 1e9
@@ -229,19 +419,62 @@ async def run_worker(args: argparse.Namespace) -> dict[str, Any]:
             }
         )
 
+    budget_checks_pass = True
+    if budget_store is not None and budget_pool is not None:
+        if budget_initial_totals is None or budget_scope is None:
+            raise RuntimeError("shared-budget store recovery state was not captured")
+        budget_final_totals = await budget_store.totals(budget_scope)
+        expected_settled = Decimal(budget_initial_totals.settled_usd) + (
+            Decimal(SHARED_BUDGET_FIXTURE["actualUsd"]) * call_count
+        )
+        expected_before = (
+            Decimal(SHARED_BUDGET_FIXTURE["actualUsd"]) * args.previous_calls
+        )
+        budget_checks_pass = (
+            Decimal(budget_initial_totals.settled_usd) == expected_before
+            and Decimal(budget_initial_totals.reserved_usd) == 0
+            and Decimal(budget_final_totals.settled_usd) == expected_settled
+            and Decimal(budget_final_totals.reserved_usd) == 0
+            and budget_store.reserve_count == call_count
+            and budget_store.settle_count == call_count
+        )
+        samples.update(
+            {
+                "lockWaitUs": shared_budget_lock_wait_us,
+                "reserveUs": budget_store.reserve_us[args.warmup :],
+                "settleUs": budget_store.settle_us[args.warmup :],
+                "recoveryUs": budget_recovery_us,
+                "storageBytes": postgres_storage_bytes(budget_pool),
+            }
+        )
+
     output_digest_hex = "sha256:" + output_digest.hexdigest()
-    return {
+    checks = {
+        "pass": len(latencies) == args.observations
+        and provider.dispatch_count == call_count
+        and budget_checks_pass,
+        "callCount": call_count,
+        "providerDispatches": provider.dispatch_count,
+        "outputDigest": output_digest_hex,
+    }
+    if budget_store is not None and budget_initial_totals is not None:
+        checks.update(
+            {
+                "reservations": budget_store.reserve_count,
+                "settlements": budget_store.settle_count,
+                "persistedSettledUsdBefore": budget_initial_totals.settled_usd,
+                "persistedSettledUsdAfter": budget_final_totals.settled_usd,
+            }
+        )
+    result = {
         "sdk": "python",
         "variant": args.variant,
         "samples": samples,
-        "checks": {
-            "pass": len(latencies) == args.observations
-            and provider.dispatch_count == call_count,
-            "callCount": call_count,
-            "providerDispatches": provider.dispatch_count,
-            "outputDigest": output_digest_hex,
-        },
+        "checks": checks,
     }
+    if budget_pool is not None:
+        budget_pool.close()
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -251,6 +484,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--warmup", type=int, required=True)
     parser.add_argument("--observations", type=int, required=True)
     parser.add_argument("--run-dir", required=True)
+    parser.add_argument("--scope")
+    parser.add_argument("--previous-calls", type=int, default=0)
     args = parser.parse_args(argv)
     if args.warmup < 0 or args.observations < 1:
         parser.error("warmup must be non-negative and observations must be positive")

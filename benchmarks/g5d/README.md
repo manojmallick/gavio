@@ -1,8 +1,10 @@
 # G5d release benchmark
 
 This directory is the machine-readable protocol and evidence-bundle validator
-for the G5d release study. The full process runner and SDK adapters are still
-being implemented. No result from a smoke test is release evidence.
+for the G5d release study. The Python process adapter now covers all five
+candidate paths. JavaScript and Java adapters, the full release runner, and
+cross-SDK scaling are still being implemented. No smoke result is release
+evidence.
 
 The protocol is in [`spec.json`](spec.json). It records the six variants, the
 default ten fresh process restarts with 100 warmups and 1,000 observations, the
@@ -46,9 +48,13 @@ are independently verified.
 
 The Python smoke runner launches a fresh process for each selected baseline and
 candidate side. It covers direct mock, candidate metadata-only, durable local
-audit with `fsync`, and buffered Gateway streaming. It uses two restarts, one
-warmup, and two observations by default. It requires clean worktrees for the
-`v4.1.0` baseline tag and candidate commit.
+audit with `fsync`, shared PostgreSQL strict-budget reservation and settlement,
+and buffered Gateway streaming. It uses two restarts, one warmup, and two
+observations by default. It requires clean worktrees for the `v4.1.0` baseline
+tag and candidate commit. The shared-budget variant also requires
+`GAVIO_TEST_DATABASE_URL` and `GAVIO_TEST_POSTGRES_SCHEMA` pointing to a schema
+with the strict-budget migration applied. Use repeated `--variant` options to
+select a smaller subset, as the CI jobs do.
 
 ```bash
 git worktree add --detach /tmp/g5d-baseline-v4.1.0 v4.1.0
@@ -59,10 +65,25 @@ python3 benchmarks/g5d/process_runner.py \
 python3 benchmarks/g5d/validate.py /tmp/g5d-python-smoke.json
 ```
 
-This smoke bundle is intentionally partial. It omits the PostgreSQL shared-
-budget variant and the JavaScript and Java adapters. The report therefore has
-`selectedProcessMatrixComplete: true`, `processMatrixComplete: false`, and
-`releaseEvidenceEligible: false`. Smoke timing values are diagnostic only.
+This smoke bundle completes the Python candidate-variant selection, but omits
+the JavaScript and Java adapters and the separate scaling study. The report
+therefore has `selectedProcessMatrixComplete: true`, `processMatrixComplete:
+false`, and `releaseEvidenceEligible: false`. Smoke timing values are
+diagnostic only.
+
+For `candidate-shared-budget`, the runner records reservation and settlement
+API time per measured request. `lockWaitUs` is the summed wall time of the
+PostgreSQL `FOR UPDATE` statements inside each request, including the SQL
+round-trip. It describes row-lock acquisition-path time and is not a pure
+server-side blocked-wait measurement. `recoveryUs` is the first persisted
+totals read after a worker process starts. The selected scope is reused across
+fresh candidate processes so later restarts read state written by the earlier
+process. `storageBytes` is the combined relation size of the three strict-budget
+tables after the measured calls. The dedicated PostgreSQL CI job provisions an
+isolated schema, applies the migration, and runs this variant against the
+stable baseline and candidate. The fixed upper bound and settled amount are
+synthetic fixture values recorded in `spec.json`. They exercise the reservation
+and settlement paths and do not represent provider pricing.
 
 ## File-journal scaling preflight
 

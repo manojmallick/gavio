@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from validate import (
     SPEC,
@@ -26,10 +27,11 @@ SMOKE_VARIANTS = [
     "direct-mock",
     "candidate-metadata-only",
     "candidate-durable-local-audit",
+    "candidate-shared-budget",
     "candidate-streaming",
 ]
 MESSAGES = [{"role": "user", "content": "g5d fixed input"}]
-MODEL = "g5d-fixed-mock"
+MODEL = "gpt-4o-mini"
 RESPONSE = "g5d fixed response"
 
 
@@ -62,6 +64,9 @@ def run_worker(
     warmup: int,
     observations: int,
     timeout_seconds: int,
+    *,
+    scope: str | None = None,
+    previous_calls: int = 0,
 ) -> dict[str, Any]:
     package_dir = source_tree / "packages" / "gavio-py"
     if not package_dir.is_dir():
@@ -84,6 +89,9 @@ def run_worker(
             "--run-dir",
             run_dir,
         ]
+        if scope is not None:
+            command.extend(("--scope", scope))
+            command.extend(("--previous-calls", str(previous_calls)))
         completed = subprocess.run(
             command,
             check=False,
@@ -114,6 +122,21 @@ def run_worker(
         raise RuntimeError(f"{variant} worker failed its call-count self-check")
     if len(payload.get("samples", {}).get("latencyUs", [])) != observations:
         raise RuntimeError(f"{variant} worker returned an incomplete sample array")
+    if variant == "candidate-shared-budget":
+        samples = payload.get("samples", {})
+        for metric in ("lockWaitUs", "reserveUs", "settleUs"):
+            if len(samples.get(metric, [])) != observations:
+                raise RuntimeError(
+                    f"{variant} worker returned incomplete {metric} samples"
+                )
+        checks = payload.get("checks", {})
+        if (
+            checks.get("reservations") != warmup + observations
+            or checks.get("settlements") != warmup + observations
+        ):
+            raise RuntimeError(
+                f"{variant} worker failed its reservation lifecycle check"
+            )
     return payload
 
 
@@ -159,20 +182,23 @@ def run_smoke(args: argparse.Namespace) -> dict[str, Any]:
     if baseline_commit == candidate_commit:
         raise ValueError("baseline and candidate trees must use different commits")
 
+    selected_variants = args.variants or SMOKE_VARIANTS
     fixture_digest = canonical_json_digest(
         {
             "model": MODEL,
             "messages": MESSAGES,
             "response": RESPONSE,
             "mockDelayMs": 0,
-            "variants": SMOKE_VARIANTS,
+            "variants": selected_variants,
+            "sharedBudget": SPEC["sharedBudgetFixture"],
         }
     )
+    shared_budget_scope = f"g5d:{uuid4().hex}"
     process_runs: list[dict[str, Any]] = []
     aa_controls: list[dict[str, Any]] = []
 
     for restart in range(1, args.restarts + 1):
-        for pair_id in SMOKE_VARIANTS:
+        for pair_id in selected_variants:
             pair_order = expected_pair_order(
                 args.seed, "python", pair_id, restart, args.restarts
             )
@@ -186,20 +212,34 @@ def run_smoke(args: argparse.Namespace) -> dict[str, Any]:
                     args.timeout_seconds,
                 )
 
-            def candidate_worker(variant_id: str) -> dict[str, Any]:
+            def candidate_worker(
+                variant_id: str, previous_calls: int
+            ) -> dict[str, Any]:
                 return run_worker(
                     candidate_tree,
                     variant_id,
                     args.warmup,
                     args.observations,
                     args.timeout_seconds,
+                    scope=(
+                        shared_budget_scope
+                        if variant_id == "candidate-shared-budget"
+                        else None
+                    ),
+                    previous_calls=(
+                        previous_calls if variant_id == "candidate-shared-budget" else 0
+                    ),
                 )
 
             if pair_order == "baseline-first":
                 baseline_result = baseline_worker()
-                candidate_result = candidate_worker(pair_id)
+                candidate_result = candidate_worker(
+                    pair_id, (restart - 1) * (args.warmup + args.observations)
+                )
             else:
-                candidate_result = candidate_worker(pair_id)
+                candidate_result = candidate_worker(
+                    pair_id, (restart - 1) * (args.warmup + args.observations)
+                )
                 baseline_result = baseline_worker()
             process_runs.extend(
                 [
@@ -290,7 +330,7 @@ def run_smoke(args: argparse.Namespace) -> dict[str, Any]:
             },
             "runtimeMatrix": {"python": platform.python_version()},
             "selectedSdks": ["python"],
-            "selectedVariants": SMOKE_VARIANTS,
+            "selectedVariants": selected_variants,
             "seed": args.seed,
             "restarts": args.restarts,
             "warmup": args.warmup,
@@ -314,7 +354,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--warmup", type=int, default=1)
     parser.add_argument("--observations", type=int, default=2)
     parser.add_argument("--timeout-seconds", type=int, default=120)
+    parser.add_argument(
+        "--variant",
+        choices=SMOKE_VARIANTS,
+        action="append",
+        dest="variants",
+        help="select one or more candidate variants; defaults to all Python variants",
+    )
     args = parser.parse_args(argv)
+    if args.variants is not None and len(set(args.variants)) != len(args.variants):
+        parser.error("each --variant may be selected only once")
     if args.restarts < 1 or args.warmup < 0 or args.observations < 1:
         parser.error(
             "restarts and observations must be positive, warmup cannot be negative"

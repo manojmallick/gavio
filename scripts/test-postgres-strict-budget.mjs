@@ -91,6 +91,36 @@ try {
     await rm(barrier, { recursive: true, force: true })
   }
 
+  const baselineTree = process.env.GAVIO_G5D_BASELINE_TREE
+  if (!baselineTree) throw new Error('Set GAVIO_G5D_BASELINE_TREE for the Python G5d smoke')
+  const g5dRunDir = await mkdtemp(join(tmpdir(), 'gavio-g5d-postgres-'))
+  try {
+    const g5dBundle = join(g5dRunDir, 'python-shared-budget-smoke.json')
+    await run('Python G5d shared-budget process smoke', process.env.PYTHON ?? 'python3', [
+      join(root, 'benchmarks/g5d/process_runner.py'),
+      '--baseline-tree',
+      baselineTree,
+      '--candidate-tree',
+      root,
+      '--variant',
+      'candidate-shared-budget',
+      '--output',
+      g5dBundle,
+      '--restarts',
+      '2',
+      '--warmup',
+      '1',
+      '--observations',
+      '2',
+    ], root, sharedEnv)
+    await run('Validate Python G5d shared-budget process smoke', process.env.PYTHON ?? 'python3', [
+      join(root, 'benchmarks/g5d/validate.py'),
+      g5dBundle,
+    ], root, sharedEnv)
+  } finally {
+    await rm(g5dRunDir, { recursive: true, force: true })
+  }
+
   const statusResult = await scopedPool.query(
     `SELECT reservation.status, count(*)::text AS count
      FROM gavio_strict_budget_reservations AS reservation
