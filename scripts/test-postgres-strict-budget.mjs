@@ -121,6 +121,28 @@ try {
     await rm(g5dRunDir, { recursive: true, force: true })
   }
 
+  const jsG5dRunDir = await mkdtemp(join(tmpdir(), 'gavio-g5d-js-postgres-'))
+  try {
+    const jsG5dBundle = join(jsG5dRunDir, 'javascript-process-smoke.json')
+    await run('JavaScript G5d process smoke', process.execPath, [
+      join(root, 'benchmarks/g5d/javascript_process_runner.mjs'),
+      '--baseline-tree',
+      baselineTree,
+      '--candidate-tree',
+      root,
+      '--output',
+      jsG5dBundle,
+      '--restarts',
+      '2',
+      '--warmup',
+      '1',
+      '--observations',
+      '2',
+    ], root, sharedEnv)
+  } finally {
+    await rm(jsG5dRunDir, { recursive: true, force: true })
+  }
+
   const statusResult = await scopedPool.query(
     `SELECT reservation.status, count(*)::text AS count
      FROM gavio_strict_budget_reservations AS reservation
