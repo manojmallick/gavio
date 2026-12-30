@@ -32,6 +32,8 @@ def _copy_gate_fixture(dst: Path) -> None:
         "CHANGELOG.md",
         "README.md",
         "RELEASING.md",
+        "docs/roadmap.md",
+        "docs-vp/guide/roadmap.md",
         "SECURITY.md",
         "STABILITY.md",
         "benchmarks/inspector/README.md",
@@ -103,3 +105,40 @@ def test_stable_release_gate_requires_signed_release_evidence(tmp_path: Path):
 
     assert any("actions/attest@v4" in failure for failure in result.failures)
     assert any("--provenance" in failure for failure in result.failures)
+
+
+def test_stable_release_gate_requires_tag_evidence_verification(tmp_path: Path):
+    gate = _load_gate()
+    _copy_gate_fixture(tmp_path)
+    release_path = tmp_path / ".github/workflows/release.yml"
+    release_path.write_text(
+        release_path.read_text(encoding="utf-8")
+        .replace("gh attestation verify", "gh attestation skip")
+        .replace("pypi-attestations verify pypi", "pypi-attestations skip pypi")
+        .replace("npm audit signatures", "npm audit packages"),
+        encoding="utf-8",
+    )
+    roadmap_path = tmp_path / "docs/roadmap.md"
+    roadmap_path.write_text(
+        roadmap_path.read_text(encoding="utf-8").replace(
+            "deterministic provider-rate-limit benchmark", "old load test gate"
+        ),
+        encoding="utf-8",
+    )
+    site_roadmap_path = tmp_path / "docs-vp/guide/roadmap.md"
+    site_roadmap_path.write_text(
+        site_roadmap_path.read_text(encoding="utf-8").replace(
+            "deterministic provider-rate-limit benchmark", "old load test gate"
+        ),
+        encoding="utf-8",
+    )
+
+    result = gate.run_gate(tmp_path, expected_version="4.1.0")
+
+    assert any("gh attestation verify" in failure for failure in result.failures)
+    assert any("pypi-attestations verify pypi" in failure for failure in result.failures)
+    assert any("npm audit signatures" in failure for failure in result.failures)
+    assert any(
+        "deterministic provider-rate-limit benchmark" in failure
+        for failure in result.failures
+    )

@@ -1,6 +1,6 @@
 # Gavio roadmap: v3.2 → v5.0
 
-Status — updated 2026-12-28 · v4.0.0 released · v4.0.1 release gate held · v4.1.0 released under the scoped owner exception in PR #200 at `0471ace` · tag release and GitHub Packages workflows passed · PyPI, npmjs.com, Maven Central, and GitHub Release verified · fresh PyPI/npm installs and Maven dependency resolution passed · nine inference paths in main · vLLM/TGI evidence remains limited to pinned CPU/model pairs · external Bedrock/Mistral live and billing evidence remains open · issue #119 schema/persistence decision remains open
+Status — updated 2026-12-30 · v4.0.0 and v4.1.0 released · v4.2 feature implementation merged; adoption study and full G5d evidence remain open · v4.3 feature implementation merged in PRs #213–#219; release-evidence verification is tracked in issue #220 and PyPI publisher setup remains external · nine inference paths in main · vLLM/TGI evidence remains limited to pinned CPU/model pairs · external Bedrock/Mistral live and billing evidence remains open · issue #119 schema/persistence decision remains open
 
 This roadmap tracks Gavio from the released v3.3.0 line through the planned v5.0
 platform. The release dates below are historical targets. Current release and
@@ -21,8 +21,8 @@ extension path.
 | `4.0` | EU Compliance Edition | Released as `4.0.0` to PyPI, npm, and Maven Central on 2026-12-25; supported-runtime CI passed and external evidence goals remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
 | `4.0.1` | Cost attribution diagnostics | PR #181 and Checkpoint A in PR #182 are merged; release remains on hold pending support-policy dates and the AuditRecord compatibility decision | Report incomplete audit group dimensions without changing persisted audit records |
 | `4.1` | Provider coverage and routing | Released as `4.1.0` on 2026-12-28 under a scoped owner exception. PR #197 and PR #199 are merged, and exception PR #200 merged at `0471ace`. Tag-release and GitHub Packages workflows passed. Issue #119 remains open for its schema/persistence question | Nine inference paths are implemented. Pinned vLLM ARM64 and TGI x86_64 CPU smokes passed. PyPI, npmjs.com, and Maven Central versions are visible. PyPI/npm fresh installs and Maven dependency resolution passed. External Bedrock/Mistral live and billing evidence remains open. See the [release plan](./release-v4.1.md) |
-| `4.2` | Ecosystem and shared governance | Planned after `4.1` | Supported framework integrations, shared budget storage, and resilient MCP |
-| `4.3` | Assurance and hardening | Planned after `4.2` | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
+| `4.2` | Ecosystem and shared governance | All five feature implementations are merged; timed adoption study and full G5d evidence remain open | Supported framework integrations, shared budget storage, and resilient MCP |
+| `4.3` | Assurance and hardening | Feature implementation is merged; final release-evidence verification and one-time PyPI publisher setup remain open | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
 | `5.0` | Platform and community | Planned | Plugin SDK, outside maintainers, API freeze |
 
 Feature IDs follow the `F-*` convention used in [`CHANGELOG.md`](../CHANGELOG.md). An ID is recorded there when its feature ships.
@@ -267,10 +267,14 @@ real PDF redaction engine. PDF rendering, OCR, actual byte redaction, and
 provider-specific PDF wire mapping remain application-supplied integrations.
 | `F-REL-10` | Streaming judges with incremental post-interceptors and early stop on a hard policy breach | A leaked IBAN stops the stream mid-response in a reproducible demo |
 | `F-GOV-09` | Adaptive rate limiting from provider rate-limit headers and `retry-after` | Python, JavaScript, and Java propagate bounded retry hints and pace requests per provider/model; a deterministic benchmark and CI regression test publish the rate-limit and elapsed-time comparison |
-| `F-TRUST-03` | SBOM per release and signed artifacts on all registries | The tag release attaches SPDX SBOMs for Python, JavaScript, and Java, with GitHub attestations for each SBOM and its built package artifacts. PyPI uses Trusted Publisher attestations, npm provenance remains mandatory, and Maven Central keeps GPG signatures. Consumer verification steps are documented |
+| `F-TRUST-03` | SBOM per release and signed artifacts on all registries | The tag release verifies GitHub provenance attestations for each SDK package artifact and SPDX 2.3 attestations for each SBOM. It verifies PyPI Trusted Publisher attestations, npm signatures and provenance, and Maven GPG signatures. Pull-request CI validates unsigned SPDX output only |
 
-**Exit gate:** load tests publish latency and rate-limit results. SBOMs and
-artifact signatures verify in CI for all three SDKs.
+**Exit gate:** the deterministic provider-rate-limit benchmark publishes per-SDK
+rate-limit and elapsed-time results, with the shared regression test passing.
+The tag workflow verifies GitHub attestations for all three SDK artifacts and
+SBOMs, PyPI attestations, npm signatures and provenance, and Maven GPG
+signatures. The PyPI Trusted Publisher must be configured before this gate can
+be demonstrated on a release tag.
 
 F-REL-10 adds incremental streaming-interceptor hooks across JavaScript,
 Python, and Java. The shared IBAN case splits a valid value across provider
@@ -279,6 +283,16 @@ consumed, and confirms that no matched characters reach the stream consumer.
 Approved output remains buffered through the ordinary post-interceptor chain,
 then the streaming judge checks the final response for any later rewrite that
 reintroduced the value.
+
+The v4.3 feature implementations are merged in PRs #213, #214, #215, #217,
+and #219. The F-GOV-09 results are recorded in
+[`benchmarks/provider-rate-limit-feedback/RESULTS.md`](../benchmarks/provider-rate-limit-feedback/RESULTS.md).
+PR #219 adds tag-time SBOM generation and GitHub attestations. The remaining
+release-evidence verification wiring is tracked in
+[issue #220](https://github.com/manojmallick/gavio/issues/220). No v4.3 tag
+release has run, and the PyPI Trusted Publisher configuration is an external
+prerequisite. The exit gate stays open until a release run verifies the exact
+published files.
 
 ## Score gates for a 4/5 minimum
 
