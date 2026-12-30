@@ -370,7 +370,7 @@ def _check_workflows(root: Path, failures: list[str]) -> None:
         (
             "deterministic provider-rate-limit benchmark",
             "PyPI Trusted Publisher must be configured",
-            "issue #220",
+            "PR #221",
         ),
         failures,
     )
@@ -380,7 +380,7 @@ def _check_workflows(root: Path, failures: list[str]) -> None:
         (
             "deterministic provider-rate-limit benchmark",
             "PyPI Trusted Publisher must be configured",
-            "issue #220",
+            "PR #221",
         ),
         failures,
     )
