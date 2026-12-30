@@ -97,6 +97,8 @@
     "candidateP95RegressionPctAgainstStableBuildAtMost": 15
   },
   "scalingStudy": {
+    "sdk": "python",
+    "store": "FileStrictBudgetStore",
     "journalEntries": [0, 1000, 10000, 100000],
     "workers": [1, 8, 32],
     "metrics": [
@@ -105,8 +107,16 @@
       "settleUs",
       "recoveryUs",
       "storageBytes",
+      "storageGrowthBytes",
       "tailLatencyUs"
     ],
-    "sampleBudget": "preflight and predeclare before the full scaling run"
+    "sampleBudget": {
+      "preflightRequired": true,
+      "preflightIterationsPerWorker": 1,
+      "predeclaredByWorker": true,
+      "maximumIterationsPerWorker": 1000,
+      "defaultWallTimeBudgetSeconds": 3600,
+      "journalFixture": "synthetic completed reservation records encoded by the selected SDK source"
+    }
   }
 }

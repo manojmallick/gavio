@@ -42,9 +42,11 @@ The machine-readable [G5d protocol](https://github.com/manojmallick/gavio/blob/m
 and [evidence validator](https://github.com/manojmallick/gavio/blob/main/benchmarks/g5d/README.md)
 are in place. They validate the six-variant process matrix and artifact shape.
 The validator also emits percentile summaries, restart-level stable-build
-comparisons, A/A noise classifications, and provisional target results. The
-process runner, SDK adapters, scaling harness, and release report remain open,
-so this work does not close the G5d release gate.
+comparisons, A/A noise classifications, and provisional target results. A
+Python file-journal scaling preflight and runner are also in place, with
+explicit host/runtime pinning and a checksummed sample budget. Cross-SDK
+scaling, the six-variant process runner, and release scoring remain open, so
+this work does not close the G5d release gate.
 
 The current [`governance-store` pilot](https://github.com/manojmallick/gavio/blob/main/benchmarks/governance-store/README.md)
 measures a paired reservation and settlement against the in-memory store and

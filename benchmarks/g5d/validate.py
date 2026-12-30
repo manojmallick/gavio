@@ -70,20 +70,26 @@ def _metric_summary(values: list[float]) -> dict[str, float]:
     }
 
 
-def raw_samples_digest(bundle: dict[str, Any]) -> str:
-    """Return a stable digest for raw process and identical-binary A/A samples."""
-    raw_samples = {
-        "processRuns": bundle.get("processRuns"),
-        "aaControls": bundle.get("aaControls"),
-    }
+def canonical_json_digest(value: Any) -> str:
     canonical = json.dumps(
-        raw_samples,
+        value,
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
         allow_nan=False,
     ).encode("utf-8")
     return "sha256:" + hashlib.sha256(canonical).hexdigest()
+
+
+def raw_samples_digest(bundle: dict[str, Any]) -> str:
+    """Return a stable digest for all raw G5d process and scaling data."""
+    raw_samples = {
+        "processRuns": bundle.get("processRuns"),
+        "aaControls": bundle.get("aaControls"),
+        "scalingRuns": bundle.get("scalingRuns"),
+        "scalingPreflight": bundle.get("scalingPreflight"),
+    }
+    return canonical_json_digest(raw_samples)
 
 
 def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
@@ -358,6 +364,270 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     if mode == "release" and any(len(orders) != 2 for orders in aa_orders.values()):
         raise EvidenceError("release A/A controls must include both execution orders")
 
+    scaling_runs = bundle.get("scalingRuns")
+    if not isinstance(scaling_runs, list):
+        raise EvidenceError("scalingRuns must be an array")
+    scaling_spec = SPEC["scalingStudy"]
+    scaling_sdk = scaling_spec["sdk"]
+    expected_scaling_keys = {
+        (scaling_sdk, entries, workers)
+        for entries in scaling_spec["journalEntries"]
+        for workers in scaling_spec["workers"]
+    }
+    seen_scaling_keys: set[tuple[str, int, int]] = set()
+    scaling_report: list[dict[str, Any]] = []
+    scaling_preflight_digests: set[str] = set()
+    scaling_iteration_budgets: set[int] = set()
+    scaling_preflight = bundle.get("scalingPreflight")
+    if scaling_runs:
+        if not isinstance(scaling_preflight, dict):
+            raise EvidenceError(
+                "scalingPreflight is required when scalingRuns are present"
+            )
+        preflight_digest = scaling_preflight.get("preflightDigest")
+        preflight_without_digest = {
+            key: value
+            for key, value in scaling_preflight.items()
+            if key != "preflightDigest"
+        }
+        if not isinstance(preflight_digest, str) or not SHA256_RE.fullmatch(
+            preflight_digest
+        ):
+            raise EvidenceError(
+                "scalingPreflight.preflightDigest must be a sha256 digest"
+            )
+        if preflight_digest != canonical_json_digest(preflight_without_digest):
+            raise EvidenceError("scalingPreflight checksum does not match its contents")
+        if (
+            scaling_preflight.get("schemaVersion") != 1
+            or scaling_preflight.get("benchmark") != "g5d-journal-scaling-preflight"
+        ):
+            raise EvidenceError(
+                "scalingPreflight has an unsupported schema or benchmark"
+            )
+        if scaling_preflight.get("sourceCommit") != manifest["candidateCommit"]:
+            raise EvidenceError(
+                "scaling preflight source commit differs from the candidate"
+            )
+        if scaling_preflight.get("workingTreeDirty") is not False:
+            raise EvidenceError("scaling preflight source worktree must be clean")
+        if scaling_preflight.get("sampleBudgetFitsTarget") is not True:
+            raise EvidenceError(
+                "scaling preflight sample budget exceeds its target duration"
+            )
+        target_seconds = _require_int(
+            scaling_preflight.get("targetSeconds"),
+            "scalingPreflight.targetSeconds",
+            1,
+        )
+        max_iterations = _require_int(
+            scaling_preflight.get("maxIterationsPerWorker"),
+            "scalingPreflight.maxIterationsPerWorker",
+            1,
+        )
+        if max_iterations > scaling_spec["sampleBudget"]["maximumIterationsPerWorker"]:
+            raise EvidenceError("scaling preflight exceeds the G5d iteration cap")
+        declared_iterations = _require_int(
+            scaling_preflight.get("recommendedIterationsPerWorker"),
+            "scalingPreflight.recommendedIterationsPerWorker",
+            1,
+        )
+        if declared_iterations > max_iterations:
+            raise EvidenceError(
+                "scaling preflight exceeds its declared iteration maximum"
+            )
+        estimated_total_seconds = _finite_number(
+            scaling_preflight.get("estimatedTotalSeconds"),
+            "scalingPreflight.estimatedTotalSeconds",
+        )
+        _finite_number(
+            scaling_preflight.get("estimatedSecondsPerIterationPerWorker"),
+            "scalingPreflight.estimatedSecondsPerIterationPerWorker",
+        )
+        if estimated_total_seconds > target_seconds:
+            raise EvidenceError("scaling preflight estimate exceeds target duration")
+        preflight_runner = scaling_preflight.get("runner")
+        if not isinstance(preflight_runner, dict) or any(
+            not isinstance(preflight_runner.get(field), str)
+            or not preflight_runner[field].strip()
+            for field in ("os", "arch", "cpuModel", "python")
+        ):
+            raise EvidenceError("scalingPreflight.runner is incomplete")
+        _require_int(
+            preflight_runner.get("cpuCount"),
+            "scalingPreflight.runner.cpuCount",
+            1,
+        )
+        preflight_cases = scaling_preflight.get("cases")
+        if not isinstance(preflight_cases, list):
+            raise EvidenceError("scalingPreflight.cases must be an array")
+        expected_case_keys = {
+            (entries, workers)
+            for entries in scaling_spec["journalEntries"]
+            for workers in scaling_spec["workers"]
+        }
+        seen_case_keys: set[tuple[int, int]] = set()
+        for case in preflight_cases:
+            if not isinstance(case, dict):
+                raise EvidenceError("each scaling preflight case must be an object")
+            entries = _require_int(
+                case.get("journalEntries"), "preflight.journalEntries"
+            )
+            workers = _require_int(case.get("workers"), "preflight.workers", 1)
+            case_key = (entries, workers)
+            if case_key in seen_case_keys:
+                raise EvidenceError(f"duplicate scaling preflight case {case_key}")
+            seen_case_keys.add(case_key)
+            if (
+                _finite_number(
+                    case.get("preflightWallSeconds"),
+                    f"{case_key}.preflightWallSeconds",
+                )
+                <= 0
+            ):
+                raise EvidenceError(f"{case_key} preflight wall time must be positive")
+            _finite_number(case.get("recoveryUs"), f"{case_key}.recoveryUs")
+            if (
+                _require_int(
+                    case.get("preflightSampleCount"),
+                    f"{case_key}.preflightSampleCount",
+                    1,
+                )
+                != workers
+            ):
+                raise EvidenceError(
+                    f"{case_key} preflight sample count must equal workers"
+                )
+        if seen_case_keys != expected_case_keys:
+            raise EvidenceError(
+                "scaling preflight does not cover the full journal/worker matrix"
+            )
+    for scaling_run in scaling_runs:
+        if not isinstance(scaling_run, dict):
+            raise EvidenceError("each scaling run must be an object")
+        sdk = scaling_run.get("sdk")
+        if sdk != scaling_sdk:
+            raise EvidenceError(f"unsupported scaling SDK {sdk!r}")
+        entries = _require_int(
+            scaling_run.get("journalEntries"), "scalingRun.journalEntries"
+        )
+        workers = _require_int(scaling_run.get("workers"), "scalingRun.workers", 1)
+        key = (sdk, entries, workers)
+        if key in seen_scaling_keys:
+            raise EvidenceError(f"duplicate scaling run {key}")
+        seen_scaling_keys.add(key)
+        if (
+            entries not in scaling_spec["journalEntries"]
+            or workers not in scaling_spec["workers"]
+        ):
+            raise EvidenceError(f"unsupported journal scaling condition {key}")
+        iterations_per_worker = _require_int(
+            scaling_run.get("iterationsPerWorker"),
+            f"{key}.iterationsPerWorker",
+            1,
+        )
+        scaling_iteration_budgets.add(iterations_per_worker)
+        sample_count = workers * iterations_per_worker
+        if (
+            _require_int(scaling_run.get("sampleCount"), f"{key}.sampleCount", 1)
+            != sample_count
+        ):
+            raise EvidenceError(
+                f"{key} sampleCount differs from workers times iterations"
+            )
+        if scaling_run.get("sampleBudgetPredeclared") is not True:
+            raise EvidenceError(f"{key} sample budget was not predeclared")
+        if scaling_runs and iterations_per_worker != declared_iterations:
+            raise EvidenceError(f"{key} sample budget differs from scaling preflight")
+        preflight_digest = scaling_run.get("preflightDigest")
+        if not isinstance(preflight_digest, str) or not SHA256_RE.fullmatch(
+            preflight_digest
+        ):
+            raise EvidenceError(f"{key} preflightDigest must be a sha256 digest")
+        scaling_preflight_digests.add(preflight_digest)
+
+        samples = scaling_run.get("samples")
+        if not isinstance(samples, dict):
+            raise EvidenceError(f"{key} samples must be an object")
+        for metric in ("reserveUs", "settleUs", "tailLatencyUs"):
+            _validate_sample_array(samples.get(metric), f"{key}.{metric}", sample_count)
+        _validate_sample_array(
+            samples.get("lockWaitUs"), f"{key}.lockWaitUs", sample_count * 2
+        )
+        recovery_us = _finite_number(samples.get("recoveryUs"), f"{key}.recoveryUs")
+        storage_bytes = _require_int(samples.get("storageBytes"), f"{key}.storageBytes")
+        storage_growth_bytes = _require_int(
+            samples.get("storageGrowthBytes"), f"{key}.storageGrowthBytes"
+        )
+        throughput = _finite_number(
+            samples.get("throughputPerSecond"), f"{key}.throughputPerSecond"
+        )
+        checks = scaling_run.get("checks")
+        if not isinstance(checks, dict) or checks.get("pass") is not True:
+            raise EvidenceError(f"{key} failed its correctness self-check")
+        if (
+            _require_int(
+                checks.get("seedEntriesRecovered"), f"{key}.seedEntriesRecovered"
+            )
+            != entries
+        ):
+            raise EvidenceError(
+                f"{key} recovered entry count differs from the seeded journal"
+            )
+        if (
+            _require_int(checks.get("completedPairs"), f"{key}.completedPairs")
+            != sample_count
+        ):
+            raise EvidenceError(f"{key} completed pair count differs from sampleCount")
+        if checks.get("reservedUsd") != "0.000000000000":
+            raise EvidenceError(f"{key} leaves outstanding budget reservations")
+        if not isinstance(checks.get("journalSha256"), str) or not SHA256_RE.fullmatch(
+            checks["journalSha256"]
+        ):
+            raise EvidenceError(f"{key} journalSha256 must be a sha256 digest")
+        scaling_report.append(
+            {
+                "sdk": sdk,
+                "journalEntries": entries,
+                "workers": workers,
+                "iterationsPerWorker": iterations_per_worker,
+                "sampleCount": sample_count,
+                "metrics": {
+                    metric: _metric_summary(samples[metric])
+                    for metric in (
+                        "lockWaitUs",
+                        "reserveUs",
+                        "settleUs",
+                        "tailLatencyUs",
+                    )
+                }
+                | {
+                    "recoveryUs": recovery_us,
+                    "storageBytes": storage_bytes,
+                    "storageGrowthBytes": storage_growth_bytes,
+                    "throughputPerSecond": throughput,
+                },
+            }
+        )
+    if mode == "release" and seen_scaling_keys != expected_scaling_keys:
+        missing = sorted(expected_scaling_keys - seen_scaling_keys)
+        extra = sorted(seen_scaling_keys - expected_scaling_keys)
+        raise EvidenceError(
+            f"scaling matrix mismatch, missing={missing[:3]}, extra={extra[:3]}"
+        )
+    if len(scaling_preflight_digests) > 1:
+        raise EvidenceError("scaling runs use different preflight declarations")
+    if scaling_runs and scaling_preflight_digests != {
+        scaling_preflight["preflightDigest"]
+    }:
+        raise EvidenceError(
+            "scaling runs do not match the retained preflight declaration"
+        )
+    if len(scaling_iteration_budgets) > 1:
+        raise EvidenceError("scaling runs use different predeclared sample budgets")
+    scaling_matrix_complete = seen_scaling_keys == expected_scaling_keys
+    protocol_complete = mode == "release" and scaling_matrix_complete
+
     variant_report: list[dict[str, Any]] = []
     for sdk in SPEC["sdks"]:
         for variant_id in variants:
@@ -516,12 +786,14 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     return {
         "valid": True,
         "processMatrixComplete": True,
-        "scalingMatrixComplete": False,
-        "protocolComplete": False,
-        "protocolCompletenessReason": "separate journal-scaling study is not yet validated",
+        "scalingMatrixComplete": scaling_matrix_complete,
+        "protocolComplete": protocol_complete,
+        "protocolCompletenessReason": None
+        if protocol_complete
+        else "release mode and the complete journal-scaling matrix are required",
         "mode": mode,
         "releaseEvidenceEligible": False,
-        "releaseEvidenceEligibilityReason": "full process runner and scaling evidence are not yet implemented",
+        "releaseEvidenceEligibilityReason": "full six-variant process runner, cross-SDK adapters, and release scoring are not yet implemented",
         "processRuns": len(process_runs),
         "aaControls": len(aa_controls),
         "callsPerProcess": call_count,
@@ -531,6 +803,10 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         "variantMetrics": variant_report,
         "pairedComparisonsToStableBuild": paired_report,
         "proposedPerformanceGates": report_gates,
+        "scalingRuns": len(scaling_runs),
+        "scalingPreflightDigest": next(iter(scaling_preflight_digests), None),
+        "scalingIterationsPerWorker": next(iter(scaling_iteration_budgets), None),
+        "scalingMetrics": scaling_report,
     }
 
 

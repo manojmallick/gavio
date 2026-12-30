@@ -42,9 +42,10 @@ The machine-readable [G5d protocol](../benchmarks/g5d/spec.json) and
 [evidence validator](../benchmarks/g5d/README.md) are in place. They validate
 the six-variant process matrix and artifact shape, and emit percentile
 summaries, restart-level stable-build comparisons, A/A noise classifications,
-and provisional target results. The process runner, SDK adapters, scaling harness,
-and release report remain open, so this work does not close the G5d release
-gate.
+and provisional target results. A Python file-journal scaling preflight and
+runner are also in place, with explicit host/runtime pinning and a checksummed
+sample budget. Cross-SDK scaling, the six-variant process runner, and release
+scoring remain open, so this work does not close the G5d release gate.
 
 The current [`governance-store` pilot](../benchmarks/governance-store/README.md)
 measures a paired reservation and settlement against the in-memory store and
