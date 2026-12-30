@@ -275,6 +275,8 @@ def _recipe(
             "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/"
             "SpringAiDemoApplication.java"
             if integration_id == "spring-ai"
+            else "examples/integrations/vercel-ai-sdk/recipe.mjs"
+            if integration_id == "vercel-ai-sdk"
             else f"examples/integrations/{integration_id}/recipe.py"
         ),
     )
@@ -660,8 +662,8 @@ _INTEGRATIONS = (
         "framework",
         ("frontend streaming UX", "server actions", "provider convenience APIs"),
         (
-            "server-side runtime governance before streaming starts",
-            "metadata-only runtime export",
+            "generate and buffered stream calls routed through Gavio Gateway",
+            "Gavio trace, token, latency, and cost metadata in SDK results",
             "policy and cost labels for app routes",
         ),
         ("metadata", "runtime_events", "otel_spans", "policy_packs"),
@@ -669,6 +671,28 @@ _INTEGRATIONS = (
         {
             "framework": "vercel-ai-sdk",
             "integration": "vercel-ai-sdk",
+            "integration_kind": "framework",
+        },
+    ),
+    _recipe(
+        "llamaindex",
+        "LlamaIndex",
+        "framework",
+        (
+            "query and agent orchestration",
+            "retrieval and memory abstractions",
+            "instrumentation dispatcher",
+        ),
+        (
+            "metadata-only LLM lifecycle and usage records",
+            "safe query, retrieval, and agent tool event summaries",
+            "bounded event buffering and optional observation callback",
+        ),
+        ("metadata", "runtime_events", "token_usage"),
+        ("jsonl", "otel"),
+        {
+            "framework": "llamaindex",
+            "integration": "llamaindex",
             "integration_kind": "framework",
         },
     ),

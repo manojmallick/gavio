@@ -122,8 +122,8 @@ public final class IntegrationCatalog {
                     "framework",
                     List.of("frontend streaming UX", "server actions", "provider convenience APIs"),
                     List.of(
-                            "server-side runtime governance before streaming starts",
-                            "metadata-only runtime export",
+                            "generate and buffered stream calls routed through Gavio Gateway",
+                            "Gavio trace, token, latency, and cost metadata in SDK results",
                             "policy and cost labels for app routes"),
                     List.of("metadata", "runtime_events", "otel_spans", "policy_packs"),
                     List.of("jsonl", "otel"),
@@ -134,6 +134,18 @@ public final class IntegrationCatalog {
                             "vercel-ai-sdk",
                             "integration_kind",
                             "framework")),
+            recipe(
+                    "llamaindex",
+                    "LlamaIndex",
+                    "framework",
+                    List.of("query and agent orchestration", "retrieval and memory abstractions", "instrumentation dispatcher"),
+                    List.of(
+                            "metadata-only LLM lifecycle and usage records",
+                            "safe query, retrieval, and agent tool event summaries",
+                            "bounded event buffering and optional observation callback"),
+                    List.of("metadata", "runtime_events", "token_usage"),
+                    List.of("jsonl", "otel"),
+                    Map.of("framework", "llamaindex", "integration", "llamaindex", "integration_kind", "framework")),
             recipe(
                     "openai-sdk",
                     "OpenAI SDK",
@@ -233,6 +245,8 @@ public final class IntegrationCatalog {
                 "docs/integrations/" + id + ".md",
                 id.equals("spring-ai")
                         ? "examples/integrations/spring-ai/src/main/java/io/gavio/example/springai/SpringAiDemoApplication.java"
+                        : id.equals("vercel-ai-sdk")
+                                ? "examples/integrations/vercel-ai-sdk/recipe.mjs"
                         : "examples/integrations/" + id + "/recipe.py");
     }
 

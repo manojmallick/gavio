@@ -14,7 +14,9 @@ the app also uses common AI stack tools.
 | promptfoo | [`promptfoo/recipe.py`](./promptfoo/recipe.py) |
 | LangChain | [`langchain/recipe.py`](./langchain/recipe.py) |
 | LangGraph | [`langgraph/recipe.py`](./langgraph/recipe.py) |
-| Vercel AI SDK | [`vercel-ai-sdk/recipe.py`](./vercel-ai-sdk/recipe.py) |
+| Vercel AI SDK runtime middleware | [`vercel-ai-sdk/README.md`](./vercel-ai-sdk/README.md) |
+| Vercel AI SDK metadata helper | [`vercel-ai-sdk/recipe.py`](./vercel-ai-sdk/recipe.py) |
+| LlamaIndex instrumentation | [`llamaindex/README.md`](./llamaindex/README.md) |
 | OpenAI SDK | [`openai-sdk/recipe.py`](./openai-sdk/recipe.py) |
 | Spring AI | [`spring-ai/README.md`](./spring-ai/README.md) |
 | Adapter payload tour | [`adapters/recipe.py`](./adapters/recipe.py) |
@@ -31,6 +33,9 @@ PYTHONPATH=packages/gavio-py python examples/integrations/full-stack/integration
 PYTHONPATH=packages/gavio-py python examples/integrations/production-gateway-observability-eval/app.py
 PYTHONPATH=packages/gavio-py python examples/integrations/production-agent-framework/app.py
 bash scripts/run-spring-ai-example.sh
+bash scripts/run-vercel-ai-sdk-example.sh
+python -m pip install -e 'packages/gavio-py[llamaindex]'
+PYTHONPATH=packages/gavio-py python examples/integrations/llamaindex/recipe.py
 ```
 
 The v2.7.0 compatibility matrix is generated from
@@ -40,6 +45,9 @@ into [`docs/integrations/compatibility-matrix.json`](../../docs/integrations/com
 ```bash
 node scripts/gen-ecosystem-trust-matrix.mjs --check
 ```
+
+Framework versions and stability notes are maintained in
+[`docs/integrations/framework-compatibility.md`](../../docs/integrations/framework-compatibility.md).
 
 After installing the current package line, the same scripts run without
 `PYTHONPATH`.

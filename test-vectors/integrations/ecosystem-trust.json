@@ -17,7 +17,10 @@
       "customer raw prompt",
       "raw model text",
       "example prompt text that should be hashed",
-      "example response text that should not be emitted"
+        "example response text that should not be emitted",
+        "private prompt text must never be copied",
+        "private model answer must never be copied",
+        "private tool arguments must not be copied"
     ]
   },
   "productionApps": [
@@ -68,6 +71,36 @@
         "rawContentExported": false,
         "piiRedactedBeforeProvider": true,
         "auditAndResidencyEvidence": true
+      }
+    },
+    {
+      "id": "vercel-ai-sdk-governance",
+      "name": "Vercel AI SDK governance middleware sample",
+      "runtime": "node",
+      "path": "examples/integrations/vercel-ai-sdk/recipe.mjs",
+      "readmePath": "examples/integrations/vercel-ai-sdk/README.md",
+      "covers": ["vercel-ai-sdk"],
+      "smokeCommand": "bash scripts/run-vercel-ai-sdk-example.sh",
+      "expected": {
+        "governedGenerate": true,
+        "governedStream": true,
+        "providerBypassed": true,
+        "rawContentExported": false
+      }
+    },
+    {
+      "id": "llamaindex-instrumentation",
+      "name": "LlamaIndex metadata-only instrumentation sample",
+      "runtime": "python",
+      "requiresPythonModules": ["llama_index"],
+      "path": "examples/integrations/llamaindex/recipe.py",
+      "readmePath": "examples/integrations/llamaindex/README.md",
+      "covers": ["llamaindex"],
+      "smokeCommand": "PYTHONPATH=packages/gavio-py python examples/integrations/llamaindex/recipe.py",
+      "expected": {
+        "llmLifecycleCaptured": true,
+        "toolCallMetadataCaptured": true,
+        "rawContentExported": false
       }
     }
   ],
@@ -151,7 +184,16 @@
       "requiredMetadata": ["framework", "integration", "integration_kind"],
       "requiredSurfaces": ["runtime_events", "otel_spans", "policy_packs"],
       "requiredExporters": ["jsonl", "otel"],
-      "sampleApps": ["agent-framework-handoff"]
+      "sampleApps": ["agent-framework-handoff", "vercel-ai-sdk-governance"]
+    },
+    {
+      "id": "llamaindex",
+      "expectedCategory": "framework",
+      "adapterPayload": false,
+      "requiredMetadata": ["framework", "integration", "integration_kind"],
+      "requiredSurfaces": ["runtime_events", "token_usage"],
+      "requiredExporters": ["jsonl", "otel"],
+      "sampleApps": ["llamaindex-instrumentation"]
     },
     {
       "id": "openai-sdk",
