@@ -165,6 +165,8 @@ async function main() {
     dispatchCount: 0,
     callStartedNs: 0n,
     lastFirstChunkUs: null,
+    lastFirstCallerEventUs: null,
+    lastStreamCompletionUs: null,
     async complete(request) {
       this.dispatchCount += 1
       return baseAdapter.complete(request)
@@ -247,6 +249,8 @@ async function main() {
   const invoke = async (startedNs) => {
     provider.callStartedNs = startedNs
     provider.lastFirstChunkUs = null
+    provider.lastFirstCallerEventUs = null
+    provider.lastStreamCompletionUs = null
     if (args.variant === 'direct-mock') {
       const request = new core.GavioRequest({ messages: FIXTURE_MESSAGES, model: FIXTURE_MODEL, provider: provider.providerName })
       return (await provider.complete(request)).content
@@ -259,9 +263,8 @@ async function main() {
         chunks.push(chunk)
       }
       if (firstEventUs === null || provider.lastFirstChunkUs === null) throw new Error('stream did not produce a provider chunk and caller event')
-      providerFirstChunkUs.push(provider.lastFirstChunkUs)
-      firstCallerEventUs.push(firstEventUs)
-      streamCompletionUs.push(elapsedUs(startedNs))
+      provider.lastFirstCallerEventUs = firstEventUs
+      provider.lastStreamCompletionUs = elapsedUs(startedNs)
       return chunks.join('')
     }
     return (await gateway.complete({ messages: FIXTURE_MESSAGES })).content
@@ -278,6 +281,14 @@ async function main() {
     if (index >= args.warmup) {
       latencyUs.push(latency)
       outputHash.update(output).update('\n')
+      if (args.variant === 'candidate-streaming') {
+        if (provider.lastFirstChunkUs === null || provider.lastFirstCallerEventUs === null || provider.lastStreamCompletionUs === null) {
+          throw new Error('stream latency metrics were not captured')
+        }
+        providerFirstChunkUs.push(provider.lastFirstChunkUs)
+        firstCallerEventUs.push(provider.lastFirstCallerEventUs)
+        streamCompletionUs.push(provider.lastStreamCompletionUs)
+      }
       if (budgetStore) {
         lockWaitUs.push(sharedBudgetLockWaitUs.slice(lockStart).reduce((sum, value) => sum + value, 0))
         reserveUs.push(budgetStore.reserveUs.slice(reserveStart).reduce((sum, value) => sum + value, 0))
