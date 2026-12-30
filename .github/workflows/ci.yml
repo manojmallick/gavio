@@ -125,8 +125,8 @@ jobs:
         run: pytest tests/unit -q
       - name: Test provider rate-limit feedback benchmark (F-GOV-09)
         run: python -m pytest -q ../../benchmarks/provider-rate-limit-feedback/test_bench.py
-      - name: Test G5d evidence bundle validator
-        run: python -m pytest -q ../../benchmarks/g5d/test_validate.py ../../benchmarks/g5d/test_scaling.py ../../benchmarks/g5d/test_process_runner.py ../../benchmarks/g5d/test_python_worker.py
+      - name: Test G5d evidence bundle and process runners
+        run: python -m pytest -q ../../benchmarks/g5d/test_validate.py ../../benchmarks/g5d/test_scaling.py ../../benchmarks/g5d/test_process_runner.py ../../benchmarks/g5d/test_python_worker.py ../../benchmarks/g5d/test_java_process_runner.py
       - name: Prepare the tagged G5d baseline worktree
         working-directory: ${{ github.workspace }}
         run: |
@@ -331,7 +331,13 @@ jobs:
       - name: Install and build tagged baseline JavaScript SDK
         working-directory: ${{ runner.temp }}/g5d-baseline-v4.1.0/packages/gavio-js
         run: npm ci && npm run build
-      - name: Run SDK lifecycle tests, shared-cap race, and Python/JavaScript G5d smokes
+      - name: Build tagged baseline Java modules used by G5d
+        working-directory: ${{ runner.temp }}/g5d-baseline-v4.1.0/packages/gavio-java
+        run: mvn -B -q -pl gavio-interceptor-audit,gavio-interceptor-governance -am -DskipTests package
+      - name: Build candidate Java modules used by G5d
+        working-directory: packages/gavio-java
+        run: mvn -B -q -pl gavio-interceptor-audit,gavio-interceptor-governance -am -DskipTests package
+      - name: Run SDK lifecycle tests, shared-cap race, and all G5d SDK smokes
         env:
           GAVIO_TEST_DATABASE_URL: postgresql://gavio@127.0.0.1:5432/gavio
           GAVIO_G5D_BASELINE_TREE: ${{ runner.temp }}/g5d-baseline-v4.1.0

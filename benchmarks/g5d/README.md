@@ -1,9 +1,9 @@
 # G5d release benchmark
 
 This directory is the machine-readable protocol and evidence-bundle validator
-for the G5d release study. Python and JavaScript process adapters cover all
-five candidate paths. The Java adapter, full release runner, and cross-SDK
-scaling remain open. No smoke result is release evidence.
+for the G5d release study. Python, JavaScript, and Java process adapters cover
+all five candidate paths. The full release runner and cross-SDK scaling remain
+open. No smoke result is release evidence.
 
 The protocol is in [`spec.json`](spec.json). It records the six variants, the
 default ten fresh process restarts with 100 warmups and 1,000 observations, the
@@ -17,6 +17,7 @@ source worktrees.
 ```bash
 python3 -m pytest -q benchmarks/g5d/test_validate.py benchmarks/g5d/test_scaling.py benchmarks/g5d/test_process_runner.py benchmarks/g5d/test_python_worker.py
 node --test benchmarks/g5d/test_javascript_runner.mjs
+python3 -m pytest -q benchmarks/g5d/test_java_process_runner.py
 ```
 
 The validator expects a bundle with a `manifest`, plus a baseline and candidate
@@ -117,6 +118,39 @@ worker. The audit sink performs synchronous `fsync` before returning, so
 `shutdownDrainUs` is zero because no audit writes remain queued after the
 request completes. Synthetic shared-budget amounts are defined in `spec.json`
 and do not represent provider pricing.
+
+## Java process smoke
+
+Build the Java modules needed by the stable and candidate trees before running
+the worker. The runner compiles the benchmark worker against the candidate SDK,
+then launches a fresh JVM for each baseline/candidate pair and A/A control. It
+loads each side's SDK module classes so the stable process exercises the
+`v4.1.0` code. The dedicated PostgreSQL CI job builds both trees and runs all
+five candidate variants with an isolated schema.
+
+```bash
+cd /tmp/g5d-baseline-v4.1.0/packages/gavio-java
+mvn -B -q -pl gavio-interceptor-audit,gavio-interceptor-governance -am -DskipTests package
+cd /path/to/gavio/packages/gavio-java
+mvn -B -q -pl gavio-interceptor-audit,gavio-interceptor-governance -am -DskipTests package
+cd /path/to/gavio
+GAVIO_TEST_DATABASE_URL=postgresql://... \
+GAVIO_TEST_POSTGRES_SCHEMA=gavio_g5d \
+python3 benchmarks/g5d/java_process_runner.py \
+  --baseline-tree /tmp/g5d-baseline-v4.1.0 \
+  --candidate-tree . \
+  --output /tmp/g5d-java-smoke.json
+```
+
+The worker measures `reserveUs` and `settleUs` around the public strict-budget
+store calls. `lockWaitUs` sums PostgreSQL `FOR UPDATE` statement round-trips
+inside each request. `recoveryUs` is the first persisted totals read in each
+fresh candidate process, and `storageBytes` covers the three strict-budget
+tables. The Java audit sink uses its fsync-enabled JSONL mode, which completes
+each file force before acknowledging the record. On Linux, peak RSS comes from
+`/proc/self/status` high-water data. Platforms without procfs report the
+process RSS observed at the end of the run. Reduced smoke timings are
+diagnostic only.
 
 ## File-journal scaling preflight
 
