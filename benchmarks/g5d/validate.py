@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 SPEC = json.loads((HERE / "spec.json").read_text(encoding="utf-8"))
 SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+CANDIDATE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+ -]{0,99}$")
 
 
 class EvidenceError(ValueError):
@@ -141,6 +142,16 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     mode = manifest.get("mode")
     if not isinstance(mode, str) or mode not in {"smoke", "release"}:
         raise EvidenceError("manifest.mode must be 'smoke' or 'release'")
+    candidate_name = manifest.get("candidateName")
+    if candidate_name is not None and (
+        not isinstance(candidate_name, str)
+        or not CANDIDATE_NAME_RE.fullmatch(candidate_name)
+    ):
+        raise EvidenceError(
+            "manifest.candidateName must be a short printable release label"
+        )
+    if mode == "release" and candidate_name is None:
+        raise EvidenceError("release mode requires manifest.candidateName")
     variants = {item["id"]: item for item in SPEC["variants"]}
     all_sdks = list(SPEC["sdks"])
     all_candidate_variant_ids = [
@@ -482,9 +493,10 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(scaling_runs, list):
         raise EvidenceError("scalingRuns must be an array")
     scaling_spec = SPEC["scalingStudy"]
-    scaling_sdk = scaling_spec["sdk"]
+    scaling_sdks = scaling_spec["sdks"]
     expected_scaling_keys = {
-        (scaling_sdk, entries, workers)
+        (sdk, entries, workers)
+        for sdk in scaling_sdks
         for entries in scaling_spec["journalEntries"]
         for workers in scaling_spec["workers"]
     }
@@ -513,7 +525,7 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         if preflight_digest != canonical_json_digest(preflight_without_digest):
             raise EvidenceError("scalingPreflight checksum does not match its contents")
         if (
-            scaling_preflight.get("schemaVersion") != 1
+            scaling_preflight.get("schemaVersion") != 2
             or scaling_preflight.get("benchmark") != "g5d-journal-scaling-preflight"
         ):
             raise EvidenceError(
@@ -554,7 +566,7 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             scaling_preflight.get("estimatedTotalSeconds"),
             "scalingPreflight.estimatedTotalSeconds",
         )
-        _finite_number(
+        estimated_seconds_per_iteration = _finite_number(
             scaling_preflight.get("estimatedSecondsPerIterationPerWorker"),
             "scalingPreflight.estimatedSecondsPerIterationPerWorker",
         )
@@ -564,7 +576,7 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(preflight_runner, dict) or any(
             not isinstance(preflight_runner.get(field), str)
             or not preflight_runner[field].strip()
-            for field in ("os", "arch", "cpuModel", "python")
+            for field in ("os", "arch", "cpuModel")
         ):
             raise EvidenceError("scalingPreflight.runner is incomplete")
         _require_int(
@@ -572,23 +584,52 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             "scalingPreflight.runner.cpuCount",
             1,
         )
+        preflight_runtime_matrix = scaling_preflight.get("runtimeMatrix")
+        if not isinstance(preflight_runtime_matrix, dict) or set(
+            preflight_runtime_matrix
+        ) != set(scaling_sdks):
+            raise EvidenceError(
+                "scalingPreflight.runtimeMatrix must name exactly the scaling SDKs"
+            )
+        if any(
+            not isinstance(version, str) or not version.strip()
+            for version in preflight_runtime_matrix.values()
+        ):
+            raise EvidenceError(
+                "scalingPreflight runtime versions must be non-empty strings"
+            )
+        for sdk, version in preflight_runtime_matrix.items():
+            parts = version.split(".")
+            normalized = ".".join(parts[:2]) if sdk == "python" else parts[0]
+            if normalized not in SPEC["reviewedRuntimes"][sdk]:
+                raise EvidenceError(
+                    f"scalingPreflight.runtimeMatrix.{sdk}={version} is outside the reviewed matrix"
+                )
+            if manifest["runtimeMatrix"].get(sdk) != version:
+                raise EvidenceError(
+                    f"scaling preflight runtime for {sdk} differs from the release run"
+                )
         preflight_cases = scaling_preflight.get("cases")
         if not isinstance(preflight_cases, list):
             raise EvidenceError("scalingPreflight.cases must be an array")
         expected_case_keys = {
-            (entries, workers)
+            (sdk, entries, workers)
+            for sdk in scaling_sdks
             for entries in scaling_spec["journalEntries"]
             for workers in scaling_spec["workers"]
         }
-        seen_case_keys: set[tuple[int, int]] = set()
+        seen_case_keys: set[tuple[str, int, int]] = set()
         for case in preflight_cases:
             if not isinstance(case, dict):
                 raise EvidenceError("each scaling preflight case must be an object")
+            sdk = case.get("sdk")
+            if sdk not in scaling_sdks:
+                raise EvidenceError(f"unsupported scaling preflight SDK {sdk!r}")
             entries = _require_int(
                 case.get("journalEntries"), "preflight.journalEntries"
             )
             workers = _require_int(case.get("workers"), "preflight.workers", 1)
-            case_key = (entries, workers)
+            case_key = (sdk, entries, workers)
             if case_key in seen_case_keys:
                 raise EvidenceError(f"duplicate scaling preflight case {case_key}")
             seen_case_keys.add(case_key)
@@ -616,11 +657,32 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             raise EvidenceError(
                 "scaling preflight does not cover the full journal/worker matrix"
             )
+        measured_preflight_seconds = sum(
+            case["preflightWallSeconds"] for case in preflight_cases
+        )
+        if not math.isclose(
+            estimated_seconds_per_iteration,
+            measured_preflight_seconds,
+            rel_tol=1e-9,
+            abs_tol=1e-6,
+        ):
+            raise EvidenceError(
+                "scaling preflight estimate does not equal its case timings"
+            )
+        if not math.isclose(
+            estimated_total_seconds,
+            estimated_seconds_per_iteration * declared_iterations,
+            rel_tol=1e-9,
+            abs_tol=1e-6,
+        ):
+            raise EvidenceError(
+                "scaling preflight total does not match its declared iteration budget"
+            )
     for scaling_run in scaling_runs:
         if not isinstance(scaling_run, dict):
             raise EvidenceError("each scaling run must be an object")
         sdk = scaling_run.get("sdk")
-        if sdk != scaling_sdk:
+        if sdk not in scaling_sdks:
             raise EvidenceError(f"unsupported scaling SDK {sdk!r}")
         entries = _require_int(
             scaling_run.get("journalEntries"), "scalingRun.journalEntries"
@@ -932,9 +994,78 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
                 <= SPEC["proposedTargets"][
                     "candidateP95RegressionPctAgainstStableBuildAtMost"
                 ],
+                "candidateMetadataP50EffectClassification": next(
+                    item["p50EffectClassification"]
+                    for item in paired_report
+                    if item["sdk"] == sdk
+                    and item["variant"] == "candidate-metadata-only"
+                ),
+                "candidateMetadataP95EffectClassification": next(
+                    item["p95EffectClassification"]
+                    for item in paired_report
+                    if item["sdk"] == sdk
+                    and item["variant"] == "candidate-metadata-only"
+                ),
                 "aaNoiseP95AbsDeltaUs": aa_noise[sdk],
             }
         )
+
+    for gate in report_gates:
+        aa_classifications = (
+            gate["candidateMetadataP50EffectClassification"],
+            gate["candidateMetadataP95EffectClassification"],
+        )
+        if "inconclusive" in aa_classifications:
+            gate["candidateMetadataGateStatus"] = "inconclusive"
+        elif not (
+            gate["candidateMetadataMedianAddedLatencyPass"]
+            and gate["candidateMetadataP95RegressionPass"]
+        ):
+            gate["candidateMetadataGateStatus"] = "fail"
+        else:
+            gate["candidateMetadataGateStatus"] = "pass"
+
+    release_evidence_eligible = protocol_complete and candidate_name is not None
+    gate_statuses = [gate["candidateMetadataGateStatus"] for gate in report_gates]
+    if not release_evidence_eligible:
+        release_decision = "not-evaluated"
+        if mode != "release":
+            eligibility_reason = "a release-mode evidence bundle is required"
+        elif not full_process_matrix_complete:
+            eligibility_reason = "the full three-SDK process matrix is incomplete"
+        elif not scaling_matrix_complete:
+            eligibility_reason = "the complete journal-scaling matrix is missing"
+        else:
+            eligibility_reason = "the release candidate is not explicitly named"
+        release_decision_reason = eligibility_reason
+    elif "fail" in gate_statuses:
+        release_decision = "fail"
+        failed_sdks = [
+            gate["sdk"]
+            for gate in report_gates
+            if gate["candidateMetadataGateStatus"] == "fail"
+        ]
+        eligibility_reason = None
+        release_decision_reason = (
+            "candidate metadata performance targets failed for "
+            + ", ".join(failed_sdks)
+        )
+    elif "inconclusive" in gate_statuses:
+        release_decision = "inconclusive"
+        inconclusive_sdks = [
+            gate["sdk"]
+            for gate in report_gates
+            if gate["candidateMetadataGateStatus"] == "inconclusive"
+        ]
+        eligibility_reason = None
+        release_decision_reason = (
+            "A/A noise prevents a conclusive metadata performance result for "
+            + ", ".join(inconclusive_sdks)
+        )
+    else:
+        release_decision = "pass"
+        eligibility_reason = None
+        release_decision_reason = "all three SDKs passed the metadata latency targets with A/A-resolved comparisons"
 
     return {
         "valid": True,
@@ -948,8 +1079,11 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         if protocol_complete
         else "release mode, the complete process matrix, and the complete journal-scaling matrix are required",
         "mode": mode,
-        "releaseEvidenceEligible": False,
-        "releaseEvidenceEligibilityReason": "full six-variant process runner, cross-SDK adapters, and release scoring are not yet implemented",
+        "candidateName": candidate_name,
+        "releaseEvidenceEligible": release_evidence_eligible,
+        "releaseEvidenceEligibilityReason": eligibility_reason,
+        "releaseDecision": release_decision,
+        "releaseDecisionReason": release_decision_reason,
         "processRuns": len(process_runs),
         "aaControls": len(aa_controls),
         "callsPerProcess": call_count,

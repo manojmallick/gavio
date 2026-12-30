@@ -26,6 +26,7 @@ export {
   StrictBudgetPolicy,
 } from './strict-budget.js'
 export { FileStrictBudgetStore } from './file-strict-budget.js'
+export type { FileStrictBudgetStoreOptions } from './file-strict-budget.js'
 export { PostgresStrictBudgetStore } from './postgres-strict-budget.js'
 export type {
   PostgresStrictBudgetClient,

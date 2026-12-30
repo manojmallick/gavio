@@ -71,7 +71,7 @@ Current v4 evidence status is recorded here to keep feature completion distinct 
 
 - The 100-schedule mixed-SDK strict-budget interop check passed locally.
 - The store-only G5d pilot ran 100 warmup pairs and 1,000 measured pairs in one process per SDK. It is one deployment choice, not the six-variant G5d protocol. Its journal-backed timings grow with journal size.
-- The G5d protocol matrix and artifact validator are in place. The validator emits percentile summaries, restart-level stable-build comparisons, A/A noise classifications, and provisional target results. A Python file-journal scaling preflight is implemented with a checksummed, host/runtime/source-pinned budget. The six-variant process runner, cross-SDK adapters and scaling, and full release scoring remain open.
+- The G5d protocol matrix, three-SDK process adapters, cross-SDK journal scaling harness, full release runner, and evidence/performance scoring are implemented with reduced CI smoke coverage. The release evidence gate remains open until the release-sized process and 36-condition scaling runs complete against a clean, named candidate. The earlier G5d pilot remains diagnostic only.
 - PR #228 adds opt-in file sync to all three JSONL audit sinks. The v4.2 source snapshot must include this change and its tests before the G5d durable-audit variant can run.
 - Independent 300-case evaluation, provider-bill reconciliation, the full six-variant G5d protocol, a six-participant usability study, the 120-label DEV privacy suite, and the independent savings study remain open evidence gates.
 - The compliance mapping review and regulated-industry pilot remain open evidence goals. The release plan records the decision to proceed with v4.0.0 while those external goals stay visible.

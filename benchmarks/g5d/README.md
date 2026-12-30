@@ -2,8 +2,10 @@
 
 This directory is the machine-readable protocol and evidence-bundle validator
 for the G5d release study. Python, JavaScript, and Java process adapters cover
-all five candidate paths. The full release runner and cross-SDK scaling remain
-open. No smoke result is release evidence.
+all five candidate paths. The cross-SDK scaling adapters, full release runner,
+and release scoring are implemented. The release evidence gate remains open
+until a clean, named candidate completes the release-sized run. No smoke result
+is release evidence.
 
 The protocol is in [`spec.json`](spec.json). It records the six variants, the
 default ten fresh process restarts with 100 warmups and 1,000 observations, the
@@ -15,7 +17,7 @@ source worktrees.
 ## Validator development check
 
 ```bash
-python3 -m pytest -q benchmarks/g5d/test_validate.py benchmarks/g5d/test_scaling.py benchmarks/g5d/test_process_runner.py benchmarks/g5d/test_python_worker.py
+python3 -m pytest -q benchmarks/g5d/test_validate.py benchmarks/g5d/test_scaling.py benchmarks/g5d/test_scaling_release_runner.py benchmarks/g5d/test_release_runner.py benchmarks/g5d/test_process_runner.py benchmarks/g5d/test_python_worker.py
 node --test benchmarks/g5d/test_javascript_runner.mjs
 python3 -m pytest -q benchmarks/g5d/test_java_process_runner.py
 ```
@@ -40,10 +42,12 @@ The validator emits nearest-rank p50/p95/p99 summaries, throughput and resource
 summaries, restart-level p50/p95 deltas against the stable build, A/A noise
 classifications, and provisional target results. A complete smoke bundle
 validates the artifact shape only and is always marked ineligible as release
-evidence. The full evidence run remains open until the process runner, three
-SDK adapters, cross-SDK scaling, and full release scoring are complete. A
-release-mode bundle remains ineligible until those execution and scoring gates
-are independently verified.
+evidence. The release runner combines all three SDK process bundles and the
+cross-SDK scaling bundle, then validates the complete named-candidate artifact.
+`releaseEvidenceEligible` describes whether the full, valid release artifact is
+present. `releaseDecision` separately reports `pass`, `fail`, or `inconclusive`
+for the proposed candidate-metadata latency gates after accounting for A/A
+noise. Smoke evidence always has `releaseDecision: not-evaluated`.
 
 ## Python process smoke
 
@@ -152,21 +156,26 @@ each file force before acknowledging the record. On Linux, peak RSS comes from
 process RSS observed at the end of the run. Reduced smoke timings are
 diagnostic only.
 
-## File-journal scaling preflight
+## Cross-SDK file-journal scaling
 
-The separate scaling runner covers the Python `FileStrictBudgetStore` on a
-same-host local filesystem. It creates valid synthetic prior reservations with
-the Python SDK's journal encoder, checks the recovered totals, and measures
-lock wait, reserve, settle, recovery, storage, and tail latency. It does not
-claim cross-SDK scaling evidence.
+The separate scaling runner covers each SDK's `FileStrictBudgetStore` on a
+same-host local filesystem. It uses each SDK's journal encoder to create valid
+synthetic prior reservations, checks recovered and final totals, and measures
+lock wait, reserve, settle, recovery, storage growth, throughput, and tail
+latency. The complete matrix contains 36 conditions across Python, JavaScript,
+and Java, journal sizes 0, 1,000, 10,000, and 100,000, and 1, 8, and 32
+workers. Scaling records are separate from end-to-end request timing.
 
-Run the full 12-condition preflight on the same clean source commit, machine,
-and runtime intended for the study. It uses one iteration per worker to
-estimate a budget and writes the proposed iteration count plus a checksum to
-the preflight file.
+Run the preflight on the same clean source commit, machine, and runtime intended
+for the study. It uses one iteration per worker for every condition to estimate
+the complete matrix's wall time and writes the proposed iteration count plus a
+checksum to the preflight file. It records Python, Node.js, and Java versions,
+host details, and the candidate commit. The preflight uses one-hour file-lock
+timeouts so large-journal replay is measured instead of being cut off by a
+short application default.
 
 ```bash
-python3 benchmarks/g5d/scaling.py preflight \
+python3 benchmarks/g5d/scaling_release_runner.py preflight \
   --output /tmp/g5d-scaling-preflight.json \
   --target-seconds 3600
 ```
@@ -176,15 +185,78 @@ rejects a changed preflight checksum, host/runtime mismatch, incomplete matrix,
 or a study whose minimum sample budget exceeds the target duration.
 
 ```bash
-python3 benchmarks/g5d/scaling.py run \
+python3 benchmarks/g5d/scaling_release_runner.py run \
   --preflight /tmp/g5d-scaling-preflight.json \
   --output-dir /tmp/g5d-scaling-runs \
   --output /tmp/g5d-scaling-results.json
 ```
 
-The run output contains `scalingPreflight` and `scalingRuns`, which are the
-corresponding fields for the main evidence bundle. The six-variant process
-runner that assembles that bundle is still open. The 100,000-entry preflight
-can be expensive because each operation replays the whole journal. Do not
-start the full run until the measured preflight and its sample budget have
-been reviewed.
+The output contains `scalingPreflight` and `scalingRuns`, the fields retained in
+the main evidence bundle. A reduced smoke runs 3 seeded entries and 2 workers
+in each SDK. It verifies adapter correctness and is intended for CI. Its
+results are never release evidence.
+
+```bash
+python3 benchmarks/g5d/scaling_release_runner.py smoke \
+  --output-dir /tmp/g5d-scaling-smoke
+```
+
+The 100,000-entry condition can take substantial time because each operation
+replays the journal. Review the measured preflight and proposed sample budget
+before starting the full study. Increase `--target-seconds` if the complete
+matrix cannot fit the initial budget.
+
+## Full release run
+
+The release runner requires a frozen candidate and these prerequisites.
+
+- A clean baseline worktree at the `v4.1.0` tag and a clean, named candidate
+  worktree at the exact candidate commit.
+- Python dependencies installed with the `dev` and `postgres` extras.
+- The baseline and candidate JavaScript packages installed and built with
+  `npm ci && npm run build`.
+- The baseline and candidate Java packages built with Maven for the audit and
+  governance modules and their dependencies.
+- Python 3.10, 3.11, or 3.12, Node.js 18, 20, or 22, and Java 17 or 21.
+- `GAVIO_TEST_DATABASE_URL` and an isolated
+  `GAVIO_TEST_POSTGRES_SCHEMA` with the strict-budget migration applied.
+- A reviewed cross-SDK scaling preflight from the same commit, host, and
+  runtimes.
+
+Create the tagged baseline worktree and build both sides before running the
+scaling preflight. Keep its file and all result paths outside the candidate
+worktree.
+
+```bash
+git worktree add --detach /tmp/g5d-baseline-v4.1.0 v4.1.0
+python3 -m pip install -e "packages/gavio-py[dev,postgres]"
+(cd /tmp/g5d-baseline-v4.1.0/packages/gavio-js && npm ci && npm run build)
+(cd packages/gavio-js && npm ci && npm run build)
+(cd /tmp/g5d-baseline-v4.1.0/packages/gavio-java && mvn -B -q -pl gavio-interceptor-audit,gavio-interceptor-governance -am -DskipTests package)
+(cd packages/gavio-java && mvn -B -q -pl gavio-interceptor-audit,gavio-interceptor-governance -am -DskipTests package)
+python3 benchmarks/g5d/scaling_release_runner.py preflight \
+  --output /tmp/g5d-scaling-preflight.json \
+  --target-seconds 3600
+```
+
+After reviewing the preflight, run the full release matrix with a clear
+candidate label. The evidence bundle is written only after all SDK runs and
+artifact validation succeed.
+
+```bash
+GAVIO_TEST_DATABASE_URL=postgresql://... \
+GAVIO_TEST_POSTGRES_SCHEMA=gavio_g5d \
+python3 benchmarks/g5d/release_runner.py \
+  --baseline-tree /tmp/g5d-baseline-v4.1.0 \
+  --candidate-tree . \
+  --candidate-name v4.2.0-rc.1 \
+  --scaling-preflight /tmp/g5d-scaling-preflight.json \
+  --output /tmp/g5d-release-evidence.json
+```
+
+This full run includes 10 fresh process restarts per SDK and candidate variant,
+100 warmups and 1,000 observations per process, the A/A controls, and the
+predeclared scaling matrix. It can take hours. The runner refuses dirty or
+unpinned source trees, out-of-matrix runtimes, missing SDK builds, a mismatched
+preflight, and an output path inside the candidate tree. Reduced CI smoke runs
+test execution and artifact shape only.

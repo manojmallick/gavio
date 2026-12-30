@@ -153,6 +153,24 @@ describe('InMemoryStrictBudgetStore', () => {
 })
 
 describe('FileStrictBudgetStore', () => {
+  it('reports lock-wait microseconds after acquiring the journal lock', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'gavio-strict-budget-'))
+    const path = join(directory, 'budget.journal')
+    const lockWaitUs: number[] = []
+    try {
+      const store = new FileStrictBudgetStore(path, {
+        onLockWaitUs: (waitUs) => lockWaitUs.push(waitUs),
+      })
+      expect(store.reserve('observed', limits, '0.30').accepted).toBe(true)
+      expect(store.settle('observed', '0.20').status).toBe('settled')
+      expect(store.totals('tenant:acme').settledUsd).toBe('0.200000000000')
+      expect(lockWaitUs).toHaveLength(3)
+      expect(lockWaitUs.every((waitUs) => Number.isFinite(waitUs) && waitUs >= 0)).toBe(true)
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
   it('recovers outstanding holds and settlements across store instances', () => {
     const directory = mkdtempSync(join(tmpdir(), 'gavio-strict-budget-'))
     const path = join(directory, 'budget.journal')

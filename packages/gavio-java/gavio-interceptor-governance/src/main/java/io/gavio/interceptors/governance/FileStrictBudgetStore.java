@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.DoubleConsumer;
 import java.util.function.Function;
 
 /**
@@ -29,17 +30,27 @@ public final class FileStrictBudgetStore implements StrictBudgetStore {
     private final Path filePath;
     private final Path lockPath;
     private final long lockTimeoutMillis;
+    private final DoubleConsumer lockWaitObserver;
 
     public FileStrictBudgetStore(Path filePath) {
-        this(filePath, DEFAULT_LOCK_TIMEOUT_MILLIS);
+        this(filePath, DEFAULT_LOCK_TIMEOUT_MILLIS, null);
     }
 
     public FileStrictBudgetStore(Path filePath, long lockTimeoutMillis) {
+        this(filePath, lockTimeoutMillis, null);
+    }
+
+    /**
+     * Creates a store with an optional lock-wait observer for diagnostics.
+     * The observer receives elapsed microseconds after the lock is acquired.
+     */
+    public FileStrictBudgetStore(Path filePath, long lockTimeoutMillis, DoubleConsumer lockWaitObserver) {
         if (filePath == null) throw new IllegalArgumentException("filePath must not be null");
         if (lockTimeoutMillis < 1) throw new IllegalArgumentException("lockTimeoutMillis must be positive");
         this.filePath = filePath.toAbsolutePath().normalize();
         this.lockPath = Path.of(this.filePath.toString() + ".lock");
         this.lockTimeoutMillis = lockTimeoutMillis;
+        this.lockWaitObserver = lockWaitObserver;
         Path parent = this.filePath.getParent();
         if (parent == null || !Files.isDirectory(parent)) {
             throw new IllegalArgumentException("parent directory for strict budget journal must exist");
@@ -103,6 +114,7 @@ public final class FileStrictBudgetStore implements StrictBudgetStore {
     }
 
     private <T> T withLock(java.util.function.Supplier<T> operation) {
+        long waitStarted = System.nanoTime();
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(lockTimeoutMillis);
         while (true) {
             try {
@@ -125,6 +137,9 @@ public final class FileStrictBudgetStore implements StrictBudgetStore {
             }
         }
         try {
+            if (lockWaitObserver != null) {
+                lockWaitObserver.accept((System.nanoTime() - waitStarted) / 1_000.0);
+            }
             return operation.get();
         } finally {
             try {
@@ -235,7 +250,7 @@ public final class FileStrictBudgetStore implements StrictBudgetStore {
         return store;
     }
 
-    private static String encodeRecord(ReservationRecord record) {
+    static String encodeRecord(ReservationRecord record) {
         List<String> fields = new ArrayList<>();
         fields.add(MAGIC);
         fields.add(VERSION);
