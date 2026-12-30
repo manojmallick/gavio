@@ -124,8 +124,12 @@
     "candidateP95RegressionPctAgainstStableBuildAtMost": 15
   },
   "scalingStudy": {
-    "sdk": "python",
-    "store": "FileStrictBudgetStore",
+    "sdks": ["python", "javascript", "java"],
+    "stores": {
+      "python": "FileStrictBudgetStore",
+      "javascript": "FileStrictBudgetStore",
+      "java": "FileStrictBudgetStore"
+    },
     "journalEntries": [0, 1000, 10000, 100000],
     "workers": [1, 8, 32],
     "metrics": [
@@ -143,7 +147,7 @@
       "predeclaredByWorker": true,
       "maximumIterationsPerWorker": 1000,
       "defaultWallTimeBudgetSeconds": 3600,
-      "journalFixture": "synthetic completed reservation records encoded by the selected SDK source"
+      "journalFixture": "synthetic completed reservation records encoded by each selected SDK source"
     }
   }
 }

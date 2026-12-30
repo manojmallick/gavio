@@ -30,6 +30,8 @@ const SLEEP_CELL = new Int32Array(new SharedArrayBuffer(4))
 export interface FileStrictBudgetStoreOptions {
   /** How long to wait for another process to finish a journal transaction. */
   lockTimeoutMs?: number
+  /** Receives elapsed microseconds after the journal lock has been acquired. */
+  onLockWaitUs?: (waitUs: number) => void
 }
 
 /**
@@ -41,6 +43,7 @@ export class FileStrictBudgetStore implements StrictBudgetStore {
   readonly filePath: string
   private readonly lockPath: string
   private readonly lockTimeoutMs: number
+  private readonly onLockWaitUs: ((waitUs: number) => void) | undefined
 
   constructor(filePath: string, options: FileStrictBudgetStoreOptions = {}) {
     if (typeof filePath !== 'string' || filePath.trim() === '') {
@@ -53,6 +56,7 @@ export class FileStrictBudgetStore implements StrictBudgetStore {
     this.filePath = resolve(filePath)
     this.lockPath = `${this.filePath}.lock`
     this.lockTimeoutMs = lockTimeoutMs
+    this.onLockWaitUs = options.onLockWaitUs
   }
 
   reserve(
@@ -108,6 +112,7 @@ export class FileStrictBudgetStore implements StrictBudgetStore {
   }
 
   private withLock<T>(operation: () => T): T {
+    const waitStarted = performance.now()
     const deadline = Date.now() + this.lockTimeoutMs
     while (true) {
       try {
@@ -124,6 +129,7 @@ export class FileStrictBudgetStore implements StrictBudgetStore {
       }
     }
     try {
+      this.onLockWaitUs?.((performance.now() - waitStarted) * 1000)
       return operation()
     } finally {
       rmdirSync(this.lockPath)
@@ -221,6 +227,13 @@ function encodeRecord(record: StrictBudgetReservationRecord): string {
   ]
   for (const scope of record.scopes) fields.push(encodeText(scope.scope), scope.capUsd)
   return fields.join('\t')
+}
+
+/** Internal G5d fixture helper that uses the SDK's canonical journal encoder. */
+export function encodeStrictBudgetJournalRecordForBenchmark(
+  record: StrictBudgetReservationRecord,
+): string {
+  return encodeRecord(record)
 }
 
 function decodeRecord(line: string, lineNumber: number): StrictBudgetReservationRecord {

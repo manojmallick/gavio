@@ -51,7 +51,7 @@ class TimedFileStrictBudgetStore(FileStrictBudgetStore):
     """Measure time spent waiting for the SDK's real journal lock."""
 
     def __init__(self, path: Path) -> None:
-        super().__init__(path)
+        super().__init__(path, lock_timeout_seconds=3600)
         self._timing = local()
 
     @contextmanager
@@ -407,6 +407,13 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
+    case_parser = subparsers.add_parser(
+        "case", help="run one scaling condition for the cross-SDK orchestrator"
+    )
+    case_parser.add_argument("--entries", type=int, required=True)
+    case_parser.add_argument("--workers", type=int, required=True)
+    case_parser.add_argument("--iterations", type=int, required=True)
+    case_parser.add_argument("--run-dir", type=Path, required=True)
     preflight_parser = subparsers.add_parser(
         "preflight", help="measure the full scaling matrix and declare a budget"
     )
@@ -429,7 +436,9 @@ def main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     try:
-        if args.command == "preflight":
+        if args.command == "case":
+            result = run_case(args.entries, args.workers, args.iterations, args.run_dir)
+        elif args.command == "preflight":
             require_clean_worktree()
             result = make_preflight(args.target_seconds, args.max_iterations_per_worker)
             _write_json(args.output, result)

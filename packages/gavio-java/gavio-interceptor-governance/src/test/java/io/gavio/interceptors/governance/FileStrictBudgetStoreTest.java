@@ -26,6 +26,20 @@ class FileStrictBudgetStoreTest {
     private static final List<Limit> LIMITS = List.of(new Limit("tenant:acme", "1.000000000000"));
 
     @Test
+    void reportsLockWaitAfterAcquisitionForDiagnostics(@TempDir Path directory) {
+        List<Double> lockWaitUs = new ArrayList<>();
+        FileStrictBudgetStore store = new FileStrictBudgetStore(
+                directory.resolve("budget.journal"), 5_000, lockWaitUs::add);
+
+        assertTrue(store.reserve("observed", LIMITS, "0.30").accepted());
+        assertEquals("settled", store.settle("observed", "0.20").status());
+        assertEquals("0.200000000000", store.totals("tenant:acme").settledUsd());
+
+        assertEquals(3, lockWaitUs.size());
+        assertTrue(lockWaitUs.stream().allMatch(wait -> Double.isFinite(wait) && wait >= 0));
+    }
+
+    @Test
     void recoversHoldsSettlementsDenialsAndIdempotencyAcrossInstances(@TempDir Path directory) {
         Path path = directory.resolve("budget.journal");
         FileStrictBudgetStore first = new FileStrictBudgetStore(path);

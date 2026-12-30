@@ -6,6 +6,7 @@ import copy
 import unittest
 
 from validate import (
+    SPEC,
     EvidenceError,
     canonical_json_digest,
     classify_aa_noise,
@@ -135,17 +136,19 @@ def scaling_preflight() -> dict:
 
     cases = [
         {
+            "sdk": sdk,
             "journalEntries": entries,
             "workers": workers,
             "preflightWallSeconds": 0.1,
             "recoveryUs": 5.0,
             "preflightSampleCount": workers,
         }
+        for sdk in SPEC["scalingStudy"]["sdks"]
         for entries in SPEC["scalingStudy"]["journalEntries"]
         for workers in SPEC["scalingStudy"]["workers"]
     ]
     preflight = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "benchmark": "g5d-journal-scaling-preflight",
         "sourceCommit": "2" * 40,
         "workingTreeDirty": False,
@@ -154,14 +157,18 @@ def scaling_preflight() -> dict:
             "arch": "test",
             "cpuModel": "test",
             "cpuCount": 1,
+        },
+        "runtimeMatrix": {
             "python": "3.11.4",
+            "javascript": "20.2.0",
+            "java": "17.0.15",
         },
         "targetSeconds": 60,
         "maxIterationsPerWorker": 100,
         "cases": cases,
-        "estimatedSecondsPerIterationPerWorker": 1.2,
+        "estimatedSecondsPerIterationPerWorker": 3.6,
         "recommendedIterationsPerWorker": 1,
-        "estimatedTotalSeconds": 1.2,
+        "estimatedTotalSeconds": 3.6,
         "sampleBudgetFitsTarget": True,
     }
     preflight["preflightDigest"] = canonical_json_digest(preflight)
@@ -172,38 +179,178 @@ def scaling_run_matrix(preflight_digest: str) -> list[dict]:
     from validate import SPEC
 
     runs = []
-    for entries in SPEC["scalingStudy"]["journalEntries"]:
-        for workers in SPEC["scalingStudy"]["workers"]:
-            sample_count = workers
-            runs.append(
-                {
-                    "sdk": SPEC["scalingStudy"]["sdk"],
-                    "journalEntries": entries,
-                    "workers": workers,
-                    "iterationsPerWorker": 1,
-                    "sampleCount": sample_count,
-                    "sampleBudgetPredeclared": True,
-                    "preflightDigest": preflight_digest,
-                    "samples": {
-                        "lockWaitUs": [1.0] * (sample_count * 2),
-                        "reserveUs": [2.0] * sample_count,
-                        "settleUs": [3.0] * sample_count,
-                        "tailLatencyUs": [5.0] * sample_count,
-                        "recoveryUs": 7.0,
-                        "storageBytes": 1000 + entries,
-                        "storageGrowthBytes": 32,
-                        "throughputPerSecond": 100.0,
-                    },
-                    "checks": {
-                        "pass": True,
-                        "seedEntriesRecovered": entries,
-                        "completedPairs": sample_count,
-                        "reservedUsd": "0.000000000000",
-                        "journalSha256": "sha256:" + "d" * 64,
-                    },
-                }
-            )
+    for sdk in SPEC["scalingStudy"]["sdks"]:
+        for entries in SPEC["scalingStudy"]["journalEntries"]:
+            for workers in SPEC["scalingStudy"]["workers"]:
+                sample_count = workers
+                runs.append(
+                    {
+                        "sdk": sdk,
+                        "journalEntries": entries,
+                        "workers": workers,
+                        "iterationsPerWorker": 1,
+                        "sampleCount": sample_count,
+                        "sampleBudgetPredeclared": True,
+                        "preflightDigest": preflight_digest,
+                        "samples": {
+                            "lockWaitUs": [1.0] * (sample_count * 2),
+                            "reserveUs": [2.0] * sample_count,
+                            "settleUs": [3.0] * sample_count,
+                            "tailLatencyUs": [5.0] * sample_count,
+                            "recoveryUs": 7.0,
+                            "storageBytes": 1000 + entries,
+                            "storageGrowthBytes": 32,
+                            "throughputPerSecond": 100.0,
+                        },
+                        "checks": {
+                            "pass": True,
+                            "seedEntriesRecovered": entries,
+                            "completedPairs": sample_count,
+                            "reservedUsd": "0.000000000000",
+                            "journalSha256": "sha256:" + "d" * 64,
+                        },
+                    }
+                )
     return runs
+
+
+def full_release_bundle() -> dict:
+    from validate import SPEC
+
+    defaults = SPEC["defaultRun"]
+    baseline = "1" * 40
+    candidate = "2" * 40
+    fixture_digest = "sha256:" + "a" * 64
+    output_digest = "sha256:" + "b" * 64
+    restarts = defaults["restarts"]
+    warmup = defaults["warmup"]
+    observations = defaults["observations"]
+    call_count = warmup + observations
+    candidate_variants = [
+        variant["id"]
+        for variant in SPEC["variants"]
+        if variant["source"] == "candidate"
+    ]
+    process_runs = []
+    for sdk in SPEC["sdks"]:
+        for pair_id in candidate_variants:
+            for restart in range(1, restarts + 1):
+                pair_order = expected_pair_order(
+                    defaults["seed"], sdk, pair_id, restart, restarts
+                )
+                for variant_id, source_commit in (
+                    ("existing-stable-build", baseline),
+                    (pair_id, candidate),
+                ):
+                    latency = 1000.0
+                    if pair_id == "candidate-metadata-only" and variant_id == pair_id:
+                        latency = 1050.0
+                    samples = {
+                        "latencyUs": [latency] * observations,
+                        "throughputPerSecond": 1000.0,
+                        "peakRssBytes": 1000000,
+                        "cpuTimeUs": 2000.0,
+                        "errorCount": 0,
+                    }
+                    for metric in SPEC["requiredMetrics"].get(variant_id, []):
+                        if metric in {
+                            "providerFirstChunkUs",
+                            "firstCallerEventUs",
+                            "streamCompletionUs",
+                            "lockWaitUs",
+                            "reserveUs",
+                            "settleUs",
+                        }:
+                            samples[metric] = [10.0] * observations
+                        elif metric == "fsyncEnabled":
+                            samples[metric] = True
+                        elif metric == "storageBytes":
+                            samples[metric] = 1000
+                        elif metric == "auditRecords":
+                            samples[metric] = call_count
+                        else:
+                            samples[metric] = 0
+                    checks = {
+                        "pass": True,
+                        "callCount": call_count,
+                        "providerDispatches": call_count,
+                        "outputDigest": output_digest,
+                    }
+                    if variant_id == "candidate-shared-budget":
+                        checks.update(
+                            {"reservations": call_count, "settlements": call_count}
+                        )
+                    process_runs.append(
+                        {
+                            "sdk": sdk,
+                            "variant": variant_id,
+                            "pairId": pair_id,
+                            "restart": restart,
+                            "runSequence": (
+                                1
+                                if (variant_id == "existing-stable-build")
+                                == (pair_order == "baseline-first")
+                                else 2
+                            ),
+                            "sourceCommit": source_commit,
+                            "pairOrder": pair_order,
+                            "fixtureDigest": fixture_digest,
+                            "samples": samples,
+                            "checks": checks,
+                        }
+                    )
+    aa_controls = [
+        {
+            "sdk": sdk,
+            "restart": restart,
+            "binaryCommit": baseline,
+            "pairOrder": expected_aa_order(defaults["seed"], sdk, restart, restarts),
+            "leftUs": [1000.0] * observations,
+            "rightUs": [1001.0] * observations,
+        }
+        for sdk in SPEC["sdks"]
+        for restart in range(1, restarts + 1)
+    ]
+    preflight = scaling_preflight()
+    scaling_runs = scaling_run_matrix(preflight["preflightDigest"])
+    bundle = {
+        "schemaVersion": SPEC["schemaVersion"],
+        "benchmark": SPEC["benchmark"],
+        "manifest": {
+            "mode": "release",
+            "candidateName": "v4.2.0-g5d-rc.1",
+            "baselineTag": SPEC["baselineTag"],
+            "baselineCommit": baseline,
+            "candidateCommit": candidate,
+            "workingTreeDirty": False,
+            "fixtureDigest": fixture_digest,
+            "rawSamplesDigest": "",
+            "randomizedPairOrder": True,
+            "runner": {
+                "os": "test",
+                "arch": "test",
+                "cpuModel": "test",
+                "cpuCount": 1,
+            },
+            "runtimeMatrix": {
+                "python": "3.11.4",
+                "javascript": "20.2.0",
+                "java": "17.0.15",
+            },
+            "selectedSdks": SPEC["sdks"],
+            "selectedVariants": candidate_variants,
+            "seed": defaults["seed"],
+            "restarts": restarts,
+            "warmup": warmup,
+            "observations": observations,
+        },
+        "processRuns": process_runs,
+        "aaControls": aa_controls,
+        "scalingPreflight": preflight,
+        "scalingRuns": scaling_runs,
+    }
+    bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+    return bundle
 
 
 class G5dValidationTests(unittest.TestCase):
@@ -229,7 +376,87 @@ class G5dValidationTests(unittest.TestCase):
         self.assertEqual(len(result["variantMetrics"]), 30)
         self.assertEqual(len(result["pairedComparisonsToStableBuild"]), 15)
         self.assertEqual(len(result["proposedPerformanceGates"]), 3)
+        self.assertEqual(result["releaseDecision"], "not-evaluated")
         self.assertEqual(bundle, before, "validation must not mutate evidence input")
+
+    def test_complete_release_bundle_is_eligible_and_scores_each_sdk(self) -> None:
+        result = validate_bundle(full_release_bundle())
+
+        self.assertTrue(result["protocolComplete"])
+        self.assertTrue(result["releaseEvidenceEligible"])
+        self.assertIsNone(result["releaseEvidenceEligibilityReason"])
+        self.assertEqual(result["releaseDecision"], "pass")
+        self.assertEqual(
+            [
+                gate["candidateMetadataGateStatus"]
+                for gate in result["proposedPerformanceGates"]
+            ],
+            ["pass"] * len(SPEC["sdks"]),
+        )
+
+    def test_release_evidence_can_be_complete_when_performance_fails(self) -> None:
+        bundle = full_release_bundle()
+        for run in bundle["processRuns"]:
+            if (
+                run["pairId"] == "candidate-metadata-only"
+                and run["variant"] == run["pairId"]
+            ):
+                run["samples"]["latencyUs"] = [1200.0] * bundle["manifest"][
+                    "observations"
+                ]
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+
+        result = validate_bundle(bundle)
+
+        self.assertTrue(result["releaseEvidenceEligible"])
+        self.assertEqual(result["releaseDecision"], "fail")
+        self.assertEqual(
+            [
+                gate["candidateMetadataGateStatus"]
+                for gate in result["proposedPerformanceGates"]
+            ],
+            ["fail"] * len(SPEC["sdks"]),
+        )
+
+    def test_release_result_is_inconclusive_when_aa_noise_is_larger(self) -> None:
+        bundle = full_release_bundle()
+        for run in bundle["processRuns"]:
+            if (
+                run["pairId"] == "candidate-metadata-only"
+                and run["variant"] == run["pairId"]
+            ):
+                run["samples"]["latencyUs"] = [1005.0] * bundle["manifest"][
+                    "observations"
+                ]
+        for control in bundle["aaControls"]:
+            control["rightUs"] = [1010.0] * bundle["manifest"]["observations"]
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+
+        result = validate_bundle(bundle)
+
+        self.assertTrue(result["releaseEvidenceEligible"])
+        self.assertEqual(result["releaseDecision"], "inconclusive")
+        self.assertEqual(
+            [
+                gate["candidateMetadataGateStatus"]
+                for gate in result["proposedPerformanceGates"]
+            ],
+            ["inconclusive"] * len(SPEC["sdks"]),
+        )
+
+    def test_release_rejects_an_inconsistent_scaling_preflight_budget(self) -> None:
+        bundle = full_release_bundle()
+        preflight = bundle["scalingPreflight"]
+        preflight["estimatedTotalSeconds"] += 1.0
+        preflight["preflightDigest"] = canonical_json_digest(
+            {key: value for key, value in preflight.items() if key != "preflightDigest"}
+        )
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+
+        with self.assertRaisesRegex(
+            EvidenceError, "does not match its declared iteration budget"
+        ):
+            validate_bundle(bundle)
 
     def test_missing_variant_restart_is_rejected(self) -> None:
         bundle = smoke_bundle()
@@ -276,6 +503,7 @@ class G5dValidationTests(unittest.TestCase):
     def test_release_mode_rejects_partial_sdk_or_variant_selection(self) -> None:
         bundle = smoke_bundle()
         bundle["manifest"]["mode"] = "release"
+        bundle["manifest"]["candidateName"] = "v4.2.0-g5d-rc.1"
         bundle["manifest"]["selectedSdks"] = ["python"]
         with self.assertRaisesRegex(
             EvidenceError, "full SDK and candidate-variant matrix"
@@ -414,7 +642,11 @@ class G5dValidationTests(unittest.TestCase):
         result = validate_bundle(bundle)
         self.assertTrue(result["scalingMatrixComplete"])
         self.assertFalse(result["protocolComplete"], "smoke data is not a release run")
-        self.assertEqual(len(result["scalingMetrics"]), 12)
+        self.assertEqual(len(result["scalingMetrics"]), 36)
+        self.assertEqual(
+            {item["sdk"] for item in result["scalingMetrics"]},
+            {"python", "javascript", "java"},
+        )
         self.assertEqual(
             result["scalingMetrics"][0]["metrics"]["tailLatencyUs"]["p95"], 5.0
         )

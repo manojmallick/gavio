@@ -306,6 +306,11 @@ import io.gavio.interceptors.governance.FileStrictBudgetStore;
 var store = new FileStrictBudgetStore(Path.of("/var/lib/my-service/strict-budget.journal"));
 ```
 
+For lock-wait diagnostics, use the constructor overload that accepts a
+`DoubleConsumer`. The callback receives elapsed microseconds after the lock is
+acquired. Keep it lightweight so instrumentation does not add material time
+inside the store operation.
+
 A provider invoice can exceed the caller-supplied bound. This remains an
 admission guarantee for the stated store and bounded operation.
 

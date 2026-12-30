@@ -559,6 +559,11 @@ import { FileStrictBudgetStore } from 'gavio/interceptors/governance'
 const store = new FileStrictBudgetStore('/var/lib/my-service/strict-budget.journal')
 ```
 
+For lock-wait diagnostics, pass an `onLockWaitUs` callback in the second
+constructor argument. It receives elapsed microseconds after the lock is
+acquired. Keep the callback lightweight so instrumentation does not add
+material time inside the store operation.
+
 A provider invoice can exceed the caller-supplied bound. This remains an
 admission guarantee for the stated store and bounded operation.
 

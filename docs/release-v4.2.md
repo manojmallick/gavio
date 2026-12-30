@@ -39,19 +39,24 @@ independent evidence. No score of 4/5 or higher is claimed by this plan.
 ## G5d runtime overhead and durability protocol
 
 The machine-readable [G5d protocol](../benchmarks/g5d/spec.json) and
-[evidence validator](../benchmarks/g5d/README.md) are in place. They validate
-the six-variant process matrix and artifact shape, and emit percentile
-summaries, restart-level stable-build comparisons, A/A noise classifications,
-and provisional target results. A Python file-journal scaling preflight and
-runner are also in place, with explicit host/runtime pinning and a checksummed
-sample budget. Protocol schema v2 gives every baseline/candidate process pair a
-shared `pairId` and `pairOrder`. It records a fresh baseline process for each
-candidate comparison. Partial Python, JavaScript, and Java smoke runners
+[evidence validator](../benchmarks/g5d/README.md) validate the six-variant
+process matrix and artifact shape, and emit percentile summaries,
+restart-level stable-build comparisons, A/A noise classifications, and
+provisional target results. The Python, JavaScript, and Java process adapters
 exercise direct mock, metadata-only, durable local audit, PostgreSQL
 shared-budget, and buffered streaming paths. The dedicated PostgreSQL CI job
 runs each SDK's shared-budget path with an isolated schema and a fresh-process
-baseline comparison. Cross-SDK scaling, the full release runner, and release
-scoring remain open, so this work does not complete the G5d release gate.
+baseline comparison.
+
+The cross-SDK scaling harness now covers 36 conditions across the three
+`FileStrictBudgetStore` implementations, with source/runtime/host-pinned
+preflight and a checksummed sample budget. The full release runner combines all
+three SDK process bundles and scaling results. Validator scoring separately
+reports evidence completeness and the candidate-metadata performance decision,
+including an inconclusive outcome when A/A noise prevents a conclusion. These
+tools and their reduced CI smoke checks are implemented. The G5d release gate
+remains open until the release-sized protocol is run against a clean, named
+candidate and its raw evidence is reviewed.
 
 The current [`governance-store` pilot](../benchmarks/governance-store/README.md)
 measures a paired reservation and settlement against the in-memory store and
