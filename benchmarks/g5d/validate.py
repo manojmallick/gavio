@@ -141,6 +141,44 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     mode = manifest.get("mode")
     if not isinstance(mode, str) or mode not in {"smoke", "release"}:
         raise EvidenceError("manifest.mode must be 'smoke' or 'release'")
+    variants = {item["id"]: item for item in SPEC["variants"]}
+    all_sdks = list(SPEC["sdks"])
+    all_candidate_variant_ids = [
+        variant_id
+        for variant_id, variant in variants.items()
+        if variant["source"] == "candidate"
+    ]
+    selected_sdks = manifest.get("selectedSdks", all_sdks)
+    if (
+        not isinstance(selected_sdks, list)
+        or not selected_sdks
+        or any(not isinstance(sdk, str) for sdk in selected_sdks)
+        or len(selected_sdks) != len(set(selected_sdks))
+        or any(sdk not in all_sdks for sdk in selected_sdks)
+    ):
+        raise EvidenceError(
+            "manifest.selectedSdks must be a non-empty unique SDK subset"
+        )
+    candidate_variant_ids = manifest.get("selectedVariants", all_candidate_variant_ids)
+    if (
+        not isinstance(candidate_variant_ids, list)
+        or not candidate_variant_ids
+        or any(not isinstance(variant_id, str) for variant_id in candidate_variant_ids)
+        or len(candidate_variant_ids) != len(set(candidate_variant_ids))
+        or any(
+            variant_id not in all_candidate_variant_ids
+            for variant_id in candidate_variant_ids
+        )
+    ):
+        raise EvidenceError(
+            "manifest.selectedVariants must be a non-empty unique candidate-variant subset"
+        )
+    if mode == "release" and (
+        selected_sdks != all_sdks or candidate_variant_ids != all_candidate_variant_ids
+    ):
+        raise EvidenceError(
+            "release mode requires the full SDK and candidate-variant matrix"
+        )
     if manifest.get("baselineTag") != SPEC["baselineTag"]:
         raise EvidenceError(f"baselineTag must be {SPEC['baselineTag']}")
     for key in ("baselineCommit", "candidateCommit"):
@@ -173,8 +211,12 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             raise EvidenceError(f"manifest.runner.{key} must be a non-empty string")
     _require_int(runner.get("cpuCount"), "manifest.runner.cpuCount", 1)
     runtime_matrix = manifest.get("runtimeMatrix")
-    if not isinstance(runtime_matrix, dict) or set(runtime_matrix) != set(SPEC["sdks"]):
-        raise EvidenceError("manifest.runtimeMatrix must name all three SDKs")
+    if not isinstance(runtime_matrix, dict) or set(runtime_matrix) != set(
+        selected_sdks
+    ):
+        raise EvidenceError(
+            "manifest.runtimeMatrix must name exactly manifest.selectedSdks"
+        )
     if any(
         not isinstance(value, str) or not value.strip()
         for value in runtime_matrix.values()
@@ -213,15 +255,9 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     process_runs = bundle.get("processRuns")
     if not isinstance(process_runs, list):
         raise EvidenceError("processRuns must be an array")
-    variants = {item["id"]: item for item in SPEC["variants"]}
-    candidate_variant_ids = [
-        variant_id
-        for variant_id, variant in variants.items()
-        if variant["source"] == "candidate"
-    ]
     expected_keys = {
         (sdk, pair_id, variant_id, restart)
-        for sdk in SPEC["sdks"]
+        for sdk in selected_sdks
         for pair_id in candidate_variant_ids
         for variant_id in ("existing-stable-build", pair_id)
         for restart in range(1, restarts + 1)
@@ -230,7 +266,7 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     runs_by_key: dict[tuple[str, str, str, int], dict[str, Any]] = {}
     pair_orders: dict[tuple[str, str], set[str]] = {}
     pair_order_by_restart: dict[tuple[str, str, int], str] = {}
-    output_digests: dict[str, set[str]] = {sdk: set() for sdk in SPEC["sdks"]}
+    output_digests: dict[str, set[str]] = {sdk: set() for sdk in selected_sdks}
 
     for run in process_runs:
         if not isinstance(run, dict):
@@ -246,7 +282,7 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             )
         sdk = run.get("sdk")
         variant_id = run.get("variant")
-        if sdk not in SPEC["sdks"]:
+        if sdk not in selected_sdks:
             raise EvidenceError(f"unsupported SDK {sdk!r}")
         if not isinstance(variant_id, str) or variant_id not in variants:
             raise EvidenceError(f"unsupported G5d variant {variant_id!r}")
@@ -285,6 +321,17 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             raise EvidenceError(f"{order_key} baseline/candidate order does not match")
         if pair_order != expected_pair_order(seed, sdk, pair_id, restart, restarts):
             raise EvidenceError(f"{key} pairOrder differs from the seeded schedule")
+        run_sequence = _require_int(run.get("runSequence"), f"{key}.runSequence", 1)
+        if run_sequence > 2:
+            raise EvidenceError(f"{key}.runSequence must be 1 or 2")
+        baseline_sequence = 1 if pair_order == "baseline-first" else 2
+        expected_sequence = (
+            baseline_sequence
+            if variant_id == "existing-stable-build"
+            else 3 - baseline_sequence
+        )
+        if run_sequence != expected_sequence:
+            raise EvidenceError(f"{key}.runSequence conflicts with pairOrder")
         pair_orders.setdefault((sdk, pair_id), set()).add(pair_order)
         if run.get("fixtureDigest") != fixture_digest:
             raise EvidenceError(f"{key} fixture digest differs from the manifest")
@@ -385,16 +432,18 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(aa_controls, list):
         raise EvidenceError("aaControls must be an array")
     expected_aa = {
-        (sdk, restart) for sdk in SPEC["sdks"] for restart in range(1, restarts + 1)
+        (sdk, restart) for sdk in selected_sdks for restart in range(1, restarts + 1)
     }
     seen_aa: set[tuple[str, int]] = set()
     aa_orders: dict[str, set[str]] = {}
-    aa_p95_abs_delta_us: dict[str, dict[int, float]] = {sdk: {} for sdk in SPEC["sdks"]}
+    aa_p95_abs_delta_us: dict[str, dict[int, float]] = {
+        sdk: {} for sdk in selected_sdks
+    }
     for control in aa_controls:
         if not isinstance(control, dict):
             raise EvidenceError("each A/A control must be an object")
         sdk = control.get("sdk")
-        if sdk not in SPEC["sdks"]:
+        if sdk not in selected_sdks:
             raise EvidenceError(f"unsupported A/A SDK {sdk!r}")
         restart = _require_int(control.get("restart"), "aaControl.restart", 1)
         if restart > restarts:
@@ -691,10 +740,25 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     if len(scaling_iteration_budgets) > 1:
         raise EvidenceError("scaling runs use different predeclared sample budgets")
     scaling_matrix_complete = seen_scaling_keys == expected_scaling_keys
-    protocol_complete = mode == "release" and scaling_matrix_complete
+    full_expected_keys = {
+        (sdk, pair_id, variant_id, restart)
+        for sdk in all_sdks
+        for pair_id in all_candidate_variant_ids
+        for variant_id in ("existing-stable-build", pair_id)
+        for restart in range(1, restarts + 1)
+    }
+    selected_process_matrix_complete = seen_keys == expected_keys
+    full_process_matrix_complete = (
+        selected_sdks == all_sdks
+        and candidate_variant_ids == all_candidate_variant_ids
+        and seen_keys == full_expected_keys
+    )
+    protocol_complete = (
+        mode == "release" and full_process_matrix_complete and scaling_matrix_complete
+    )
 
     variant_report: list[dict[str, Any]] = []
-    for sdk in SPEC["sdks"]:
+    for sdk in selected_sdks:
         for pair_id in candidate_variant_ids:
             for variant_id in ("existing-stable-build", pair_id):
                 restart_summaries = []
@@ -730,7 +794,7 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         for sdk, restarts_by_restart in aa_p95_abs_delta_us.items()
     }
     report_gates: list[dict[str, Any]] = []
-    for sdk in SPEC["sdks"]:
+    for sdk in selected_sdks:
         for variant_id in candidate_variant_ids:
             baseline = {
                 restart: runs_by_key[
@@ -786,6 +850,10 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
                 }
             )
 
+        if not {"direct-mock", "candidate-metadata-only"}.issubset(
+            candidate_variant_ids
+        ):
+            continue
         direct_medians = []
         metadata_medians = []
         for restart in range(1, restarts + 1):
@@ -870,19 +938,24 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "valid": True,
-        "processMatrixComplete": True,
+        "processMatrixComplete": full_process_matrix_complete,
+        "selectedProcessMatrixComplete": selected_process_matrix_complete,
+        "selectedSdks": selected_sdks,
+        "selectedVariants": candidate_variant_ids,
         "scalingMatrixComplete": scaling_matrix_complete,
         "protocolComplete": protocol_complete,
         "protocolCompletenessReason": None
         if protocol_complete
-        else "release mode and the complete journal-scaling matrix are required",
+        else "release mode, the complete process matrix, and the complete journal-scaling matrix are required",
         "mode": mode,
         "releaseEvidenceEligible": False,
         "releaseEvidenceEligibilityReason": "full six-variant process runner, cross-SDK adapters, and release scoring are not yet implemented",
         "processRuns": len(process_runs),
         "aaControls": len(aa_controls),
         "callsPerProcess": call_count,
-        "measuredCalls": len(process_runs) * observations,
+        "measuredProcessCalls": len(process_runs) * observations,
+        "measuredAACalls": len(aa_controls) * 2 * observations,
+        "measuredCalls": (len(process_runs) + len(aa_controls) * 2) * observations,
         "sdkOutputDigestsAgreeWithinSdk": True,
         "aaP95AbsDeltaUsBySdkAndRestart": aa_p95_abs_delta_us,
         "variantMetrics": variant_report,

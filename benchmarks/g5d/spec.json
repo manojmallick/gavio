@@ -94,6 +94,7 @@
       "variant",
       "pairId",
       "restart",
+      "runSequence",
       "sourceCommit",
       "pairOrder",
       "fixtureDigest",

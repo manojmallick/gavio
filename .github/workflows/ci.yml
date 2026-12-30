@@ -126,7 +126,19 @@ jobs:
       - name: Test provider rate-limit feedback benchmark (F-GOV-09)
         run: python -m pytest -q ../../benchmarks/provider-rate-limit-feedback/test_bench.py
       - name: Test G5d evidence bundle validator
-        run: python -m pytest -q ../../benchmarks/g5d/test_validate.py ../../benchmarks/g5d/test_scaling.py
+        run: python -m pytest -q ../../benchmarks/g5d/test_validate.py ../../benchmarks/g5d/test_scaling.py ../../benchmarks/g5d/test_process_runner.py ../../benchmarks/g5d/test_python_worker.py
+      - name: Prepare the tagged G5d baseline worktree
+        working-directory: ${{ github.workspace }}
+        run: |
+          git fetch --no-tags origin refs/tags/v4.1.0:refs/tags/v4.1.0
+          git worktree add --detach "$RUNNER_TEMP/g5d-baseline-v4.1.0" v4.1.0
+      - name: Run the partial Python process smoke and validate its bundle
+        run: |
+          python ../../benchmarks/g5d/process_runner.py \
+            --baseline-tree "$RUNNER_TEMP/g5d-baseline-v4.1.0" \
+            --candidate-tree "$GITHUB_WORKSPACE" \
+            --output "$RUNNER_TEMP/g5d-python-smoke.json"
+          python ../../benchmarks/g5d/validate.py "$RUNNER_TEMP/g5d-python-smoke.json"
 
   javascript:
     name: JavaScript SDK
