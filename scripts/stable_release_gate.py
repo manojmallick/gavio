@@ -271,7 +271,7 @@ def _check_workflows(root: Path, failures: list[str]) -> None:
     _require_contains(
         root,
         ".github/workflows/ci.yml",
-        ("scripts/stable_release_gate.py",),
+        ("scripts/stable_release_gate.py", "anchore/sbom-action@v0", "Validate generated SPDX SBOMs"),
         failures,
     )
     _require_contains(
@@ -284,6 +284,63 @@ def _check_workflows(root: Path, failures: list[str]) -> None:
         root,
         ".github/workflows/release-ghp.yml",
         ('scripts/stable_release_gate.py --tag "$GITHUB_REF_NAME"',),
+        failures,
+    )
+    _require_contains(
+        root,
+        ".github/workflows/release.yml",
+        (
+            "pypa/gh-action-pypi-publish@release/v1",
+            "id-token: write",
+            "attestations: write",
+            "anchore/sbom-action@v0",
+            "actions/attest@v4",
+            "Attest Python distributions and SBOM",
+            "Attest Java artifacts and SBOM",
+            "Attest npm tarball and SBOM",
+            "actions/download-artifact@v4",
+            "release-assets/sboms/*.spdx.json",
+            "npm publish",
+            "--provenance",
+        ),
+        failures,
+    )
+    release_workflow = root / ".github/workflows/release.yml"
+    if release_workflow.is_file() and "secrets.PYPI_TOKEN" in release_workflow.read_text(encoding="utf-8"):
+        failures.append("release.yml must use PyPI Trusted Publishing instead of PYPI_TOKEN")
+    _require_contains(
+        root,
+        ".github/workflows/release-npm.yml",
+        (
+            "Require the default branch",
+            "id-token: write",
+            "attestations: write",
+            "anchore/sbom-action@v0",
+            "actions/attest@v4",
+            "npm publish",
+            "--provenance",
+        ),
+        failures,
+    )
+    manual_npm = root / ".github/workflows/release-npm.yml"
+    if manual_npm.is_file() and "inputs.provenance" in manual_npm.read_text(encoding="utf-8"):
+        failures.append("release-npm.yml must not allow publication without npm provenance")
+    _require_contains(
+        root,
+        ".github/workflows/release-java.yml",
+        (
+            "Require the default branch",
+            "gpg-private-key:",
+            "mvn -B -Prelease deploy",
+            "anchore/sbom-action@v0",
+            "actions/attest@v4",
+        ),
+        failures,
+    )
+    _require_contains(
+        root,
+        "RELEASING.md",
+        ("Trusted Publisher", "pypi-attestations verify pypi", "npm audit signatures", "gh attestation verify"),
         failures,
     )
 
