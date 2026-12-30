@@ -74,6 +74,19 @@ jobs:
           subject-path: ${{ steps.pack.outputs.package }}
           sbom-path: ${{ runner.temp }}/gavio-javascript.spdx.json
 
+      - name: Verify npm GitHub provenance and SPDX attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify "${{ steps.pack.outputs.package }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-npm.yml" \
+            --predicate-type https://slsa.dev/provenance/v1
+          gh attestation verify "$RUNNER_TEMP/gavio-javascript.spdx.json" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-npm.yml" \
+            --predicate-type https://spdx.dev/Document/v2.3
+
       - name: Upload JavaScript SBOM
         uses: actions/upload-artifact@v4
         with:
@@ -87,3 +100,10 @@ jobs:
         run: npm publish "${{ steps.pack.outputs.package }}" --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Verify npm registry signatures and provenance
+        run: |
+          version=$(node -p "require('./packages/gavio-js/package.json').version")
+          npm install --prefix "$RUNNER_TEMP/gavio-npm-signature-check" \
+            --ignore-scripts --save-exact "gavio@$version"
+          npm audit signatures --prefix "$RUNNER_TEMP/gavio-npm-signature-check"

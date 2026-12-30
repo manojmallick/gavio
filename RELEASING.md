@@ -154,29 +154,59 @@ gh secret list
 ## 5. SBOM and signature verification
 
 The tag workflow publishes three SPDX JSON SBOMs as GitHub Release assets and
-creates GitHub artifact attestations for each SBOM and its SDK package
-artifacts. Download and verify an SBOM with the GitHub CLI:
+creates GitHub artifact attestations for each SDK package artifact and SBOM.
+It verifies SLSA provenance for each built package artifact and the SPDX 2.3
+predicate for every SBOM before the publisher jobs complete. It also checks
+PyPI's per-file Trusted Publisher attestations, npm registry signatures and
+provenance, and the Maven JAR signatures. Pull-request CI generates unsigned
+SBOMs and validates their SPDX format. It does not create attestations.
+
+Download the release SBOMs and verify one with the GitHub CLI:
 
 ```bash
 gh release download vX.Y.Z --repo manojmallick/gavio --pattern '*.spdx.json'
-gh attestation verify gavio-python.spdx.json --repo manojmallick/gavio
+gh attestation verify gavio-python.spdx.json \
+  --repo manojmallick/gavio \
+  --signer-workflow manojmallick/gavio/.github/workflows/release.yml \
+  --predicate-type https://spdx.dev/Document/v2.3
 ```
 
-The registries also expose their native signatures or provenance records:
+After downloading an SDK artifact from its registry, verify its GitHub
+provenance attestation with the release workflow identity:
+
+```bash
+gh attestation verify <downloaded-sdk-artifact> \
+  --repo manojmallick/gavio \
+  --signer-workflow manojmallick/gavio/.github/workflows/release.yml \
+  --predicate-type https://slsa.dev/provenance/v1
+```
+
+The registries also expose native signatures or provenance records:
 
 - **PyPI** publishes Trusted Publisher attestations for each wheel and sdist.
-  Verify a distribution with `pypi-attestations verify pypi --repository
-  https://github.com/manojmallick/gavio <direct-PyPI-file-URL>`.
-- **npm** publishes provenance from GitHub Actions. Install the release in a
-  clean npm project, then run `npm audit signatures` with npm 9.5.0 or later
-  to verify registry signatures and provenance attestations.
+  Install `pypi-attestations`, then verify each direct file URL returned by the
+  release's PyPI JSON API with `pypi-attestations verify pypi --repository
+  https://github.com/manojmallick/gavio <direct-PyPI-file-URL>`. The tag
+  workflow runs this check against every wheel and sdist for the tagged
+  version.
+- **npm** publishes provenance from GitHub Actions. Install the exact release
+  in a clean npm project with lifecycle scripts disabled, then run
+  `npm audit signatures` with npm 9.5.0 or later to verify registry signatures
+  and provenance attestations. The tag and manual npm workflows do this after
+  publication, including when a registry version already exists.
 - **Maven Central** continues to publish detached GPG signatures. Download the
   matching `.asc` and artifact files, import the published Gavio public key,
-  then run `gpg --verify <artifact>.asc <artifact>`.
+  then run `gpg --verify <artifact>.asc <artifact>`. Release workflows verify
+  each locally signed JAR and GitHub-attest the exact JARs from the build.
+  Registry propagation can take time, so consumer verification of downloaded
+  Central artifacts remains useful after the workflow completes.
 
 Manual npm and Java publication workflows also generate and attest SBOMs. Their
-SBOM files are available as workflow artifacts. The full tag release attaches
-the three per-SDK SBOMs to the GitHub Release.
+SBOM files are available as workflow artifacts, and each workflow verifies its
+GitHub attestations. The full tag release attaches the three per-SDK SBOMs to
+the GitHub Release. PyPI Trusted Publisher configuration is required before
+the next tag release. If it is absent, publication and native-attestation
+verification fail without falling back to a long-lived token.
 
 ## 6. First-publish notes
 

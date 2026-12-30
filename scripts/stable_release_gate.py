@@ -298,6 +298,13 @@ def _check_workflows(root: Path, failures: list[str]) -> None:
             "Attest Python distributions and SBOM",
             "Attest Java artifacts and SBOM",
             "Attest npm tarball and SBOM",
+            "gh attestation verify",
+            "--predicate-type https://slsa.dev/provenance/v1",
+            "--predicate-type https://spdx.dev/Document/v2.3",
+            "pypi-attestations verify pypi",
+            "npm audit signatures",
+            "gpg --batch --verify",
+            "target/gpg/*.jar.asc",
             "actions/download-artifact@v4",
             "release-assets/sboms/*.spdx.json",
             "npm publish",
@@ -319,6 +326,9 @@ def _check_workflows(root: Path, failures: list[str]) -> None:
             "actions/attest@v4",
             "npm publish",
             "--provenance",
+            "gh attestation verify",
+            "--predicate-type https://spdx.dev/Document/v2.3",
+            "npm audit signatures",
         ),
         failures,
     )
@@ -334,13 +344,44 @@ def _check_workflows(root: Path, failures: list[str]) -> None:
             "mvn -B -Prelease deploy",
             "anchore/sbom-action@v0",
             "actions/attest@v4",
+            "gh attestation verify",
+            "--predicate-type https://spdx.dev/Document/v2.3",
+            "gpg --batch --verify",
+            "target/gpg/*.jar.asc",
         ),
         failures,
     )
     _require_contains(
         root,
         "RELEASING.md",
-        ("Trusted Publisher", "pypi-attestations verify pypi", "npm audit signatures", "gh attestation verify"),
+        (
+            "Trusted Publisher",
+            "pypi-attestations verify pypi",
+            "npm audit signatures",
+            "gh attestation verify",
+            "https://spdx.dev/Document/v2.3",
+            "Pull-request CI generates unsigned",
+        ),
+        failures,
+    )
+    _require_contains(
+        root,
+        "docs/roadmap.md",
+        (
+            "deterministic provider-rate-limit benchmark",
+            "PyPI Trusted Publisher must be configured",
+            "issue #220",
+        ),
+        failures,
+    )
+    _require_contains(
+        root,
+        "docs-vp/guide/roadmap.md",
+        (
+            "deterministic provider-rate-limit benchmark",
+            "PyPI Trusted Publisher must be configured",
+            "issue #220",
+        ),
         failures,
     )
 

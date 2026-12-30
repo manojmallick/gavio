@@ -80,6 +80,44 @@ jobs:
           subject-path: ${{ github.workspace }}/packages/gavio-java/**/target/*.jar
           sbom-path: ${{ runner.temp }}/gavio-java.spdx.json
 
+      - name: Verify Maven GPG signatures
+        shell: bash
+        run: |
+          signature_count=0
+          while IFS= read -r -d '' signature; do
+            artifact_dir=$(dirname "$(dirname "$signature")")
+            artifact="$artifact_dir/$(basename "${signature%.asc}")"
+            test -f "$artifact"
+            gpg --batch --verify "$signature" "$artifact"
+            signature_count=$((signature_count + 1))
+          done < <(find packages/gavio-java -type f -path '*/target/gpg/*.jar.asc' -print0)
+          if [ "$signature_count" -eq 0 ]; then
+            echo "No signed Maven JARs were found" >&2
+            exit 1
+          fi
+
+      - name: Verify Java GitHub provenance and SPDX attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          artifact_count=0
+          while IFS= read -r -d '' artifact; do
+            gh attestation verify "$artifact" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-java.yml" \
+              --predicate-type https://slsa.dev/provenance/v1
+            artifact_count=$((artifact_count + 1))
+          done < <(find packages/gavio-java -type f -path '*/target/*.jar' -print0)
+          if [ "$artifact_count" -eq 0 ]; then
+            echo "No Maven JARs were found for GitHub attestation verification" >&2
+            exit 1
+          fi
+          gh attestation verify "$RUNNER_TEMP/gavio-java.spdx.json" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-java.yml" \
+            --predicate-type https://spdx.dev/Document/v2.3
+
       - name: Upload Java SBOM
         uses: actions/upload-artifact@v4
         with:
