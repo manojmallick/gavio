@@ -89,6 +89,7 @@ export default defineConfig({
           { text: 'Provider capability matrix', link: '/guide/provider-matrix' },
           { text: 'v4.0.0 release plan', link: '/guide/release-v4.0' },
           { text: 'v4.1.0 release plan', link: '/guide/release-v4.1' },
+          { text: 'v4.2.0 release plan', link: '/guide/release-v4.2' },
           { text: 'Runtime Events', link: '/guide/runtime-events' },
           { text: 'Prompt Registry + Evals', link: '/guide/prompt-registry-evals' },
           { text: 'Control Plane', link: '/guide/control-plane' },
