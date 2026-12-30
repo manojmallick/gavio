@@ -4,7 +4,7 @@ description: "Current Gavio roadmap, release status, feature IDs, implementation
 
 # Gavio roadmap: v3.2 → v5.0
 
-Status — updated 2026-12-30 · v4.0.0 and v4.1.0 released · v4.2 feature implementation merged; adoption study and full G5d evidence remain open · v4.3 implementation and tag-workflow verification merged in PRs #213–#221; a v4.3 tag run and PyPI Trusted Publisher setup remain open · nine inference paths in main · vLLM/TGI evidence remains limited to pinned CPU/model pairs · external Bedrock/Mistral live and billing evidence remains open · issue #119 schema/persistence decision remains open
+Status — updated 2026-12-30 · v4.0.0 and v4.1.0 released · v4.2 implementation merged; G5d and six-participant usability evidence remain open; the v4.2 source boundary needs confirmation because v4.3 code is on main · G5h outside adoption evidence remains open · v4.3 implementation and tag-workflow verification merged in PRs #213–#221; a v4.3 tag run and PyPI Trusted Publisher setup remain open · nine inference paths in main · vLLM/TGI evidence remains limited to pinned CPU/model pairs · external Bedrock/Mistral live and billing evidence remains open · issue #119 schema/persistence decision remains open
 
 This roadmap tracks Gavio from the released v3.3.0 line through the planned v5.0
 platform. The release dates below are historical targets. Current release and
@@ -25,7 +25,7 @@ extension path.
 | `4.0` | EU Compliance Edition | Released as `4.0.0` to PyPI, npm, and Maven Central on 2026-12-25; supported-runtime CI passed and external evidence goals remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
 | `4.0.1` | Cost attribution diagnostics | PR #181 and Checkpoint A in PR #182 are merged; release remains on hold pending support-policy dates and the AuditRecord compatibility decision | Report incomplete audit group dimensions without changing persisted audit records |
 | `4.1` | Provider coverage and routing | Released as `4.1.0` on 2026-12-28 under a scoped owner exception. PR #197 and PR #199 are merged, and exception PR #200 merged at `0471ace`. Tag-release and GitHub Packages workflows passed. Issue #119 remains open for its schema/persistence question | Nine inference paths are implemented. Pinned vLLM ARM64 and TGI x86_64 CPU smokes passed. PyPI, npmjs.com, and Maven Central versions are visible. PyPI/npm fresh installs and Maven dependency resolution passed. External Bedrock/Mistral live and billing evidence remains open. See the [release plan](./release-v4.1.md) |
-| `4.2` | Ecosystem and shared governance | All five feature implementations are merged; timed adoption study and full G5d evidence remain open | Supported framework integrations, shared budget storage, and resilient MCP |
+| `4.2` | Ecosystem and shared governance | All five implementations are merged; G5d and six-participant G5g usability remain open; confirm the v4.2 source boundary before release | Supported framework integrations, shared budget storage, and resilient MCP |
 | `4.3` | Assurance and hardening | Feature implementation and tag-workflow verification are merged; a v4.3 tag run and one-time PyPI Trusted Publisher setup remain open | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
 | `5.0` | Platform and community | Planned | Plugin SDK, outside maintainers, API freeze |
 
@@ -225,6 +225,9 @@ Makes the supported provider and governance surface easy to adopt and safe to
 run across processes. Framework and database adapters remain optional packages
 so the core stays dependency-free.
 
+See the [v4.2.0 release plan](./release-v4.2.md) for the open evidence gates
+and the source/version-boundary recommendation.
+
 | ID | Feature | Done when |
 |---|---|---|
 | `F-INT-04` | LangChain / LangGraph middleware for Python and JavaScript | A CI-tested sample works against the documented framework version matrix |
@@ -243,10 +246,13 @@ in-process and does not establish separate-process or network load-balancer
 behavior.
 
 **Exit gate:** the five framework integrations have CI-tested samples and a
-published compatibility matrix. Three first-time users complete a timed
-adoption study. The full six-variant G5d protocol runs with ten fresh processes
-per SDK on reviewed runtimes. Shared-budget concurrency and multi-replica MCP
-are verified in CI.
+published compatibility matrix. The six-participant G5g usability study meets
+its predeclared criteria. The full six-variant G5d protocol runs with ten fresh
+processes per SDK on reviewed runtimes. Shared-budget concurrency and
+multi-replica MCP are verified in CI. G5h's three external adopters,
+independent benchmark rerun, and sanitized multi-agent TaskRecord remain
+separate open adoption-evidence goals. Keep them separate from the usability
+study and the v4.2 score target until their evidence is published.
 
 ## v4.3: Assurance and hardening
 
