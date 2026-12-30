@@ -414,7 +414,7 @@ Inspector emits this object as `gavioCostAssessment`. The task-level
 `/api/cost-reconciliation` contract and its evidence limits are documented in
 the [Inspector guide](../inspector.md#attempt-level-cost-reconciliation).
 
-### Strict budget reservations (v4 work in progress)
+### Strict budget reservations
 
 `StrictBudgetPolicy` reserves a caller-supplied upper bound immediately around
 each provider attempt. Gateway keeps it inside retry, fallback, and cache
@@ -502,6 +502,13 @@ a same-host local POSIX filesystem. It does not claim network-filesystem or
 multi-host safety. A stale lock fails closed and must only be removed after
 confirming its owner exited. The journal has no automatic compaction, so use a
 database-backed store for high-volume or multi-host deployments.
+
+`PostgresStrictBudgetStore` is the shared-database option. Install the optional
+`gavio[postgres]` extra and pass an open psycopg pool. Database calls are
+offloaded from the asyncio event loop. Apply the shared
+[`V001` migration](../../schemas/postgres/V001__strict_budget_reservations.sql)
+first. See the [PostgreSQL store guide](../postgres-strict-budget.md) and
+[example 47](../../examples/python/47-postgres-strict-budget/).
 
 ```python
 from gavio.interceptors.governance import FileStrictBudgetStore

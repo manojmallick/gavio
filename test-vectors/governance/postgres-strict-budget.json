@@ -1,0 +1,17 @@
+{
+  "id": "F-GOV-10-postgres-strict-budget-v1",
+  "capUsd": "0.500000000000",
+  "firstUpperBoundUsd": "0.300000000001",
+  "secondUpperBoundUsd": "0.200000000000",
+  "expectedDuplicateReason": "reservation_id_reused",
+  "expectedDeniedReason": "cap_exceeded",
+  "settlementActualUsd": "0.350000000001",
+  "expectedSettlementStatus": "breached",
+  "expectedOverageUsd": "0.050000000000",
+  "conflictingSettlementUsd": "0.350000000002",
+  "expectedSettledUsd": "0.350000000001",
+  "expectedReservedAfterSettlementUsd": "0.000000000000",
+  "releaseUpperBoundUsd": "0.100000000000",
+  "expectedReleaseStatus": "released",
+  "settlementReplay": true
+}

@@ -82,15 +82,19 @@ supplies the operation's upper USD bound and a resolver for final usage. The
 in-memory store provides atomic holds within one shared instance. The optional
 file store shares a synced append-only journal across SDK processes on one
 host, using a local POSIX filesystem and an atomic directory lock. A stale lock
-fails closed for manual recovery. The file store is not a multi-host database,
-does not compact its journal, and does not validate provider invoices. See the
-[package guides](./packages/) for store setup and limits.
+fails closed for manual recovery. The optional PostgreSQL store uses atomic
+transactions and row locks to coordinate scopes across processes and hosts.
+All three adapters use the shared [versioned migration](../schemas/postgres/V001__strict_budget_reservations.sql).
+See the [PostgreSQL store guide](./postgres-strict-budget.md) for setup and
+operational limits.
 
 Every file-store operation replays and validates the journal while holding the
 lock. Its work grows with the record count, so this backend fits local,
 low-volume deployments and cross-SDK demonstrations. The governance-store
 benchmark records this separately from complete Gateway latency. Use a
 database-backed implementation for high-volume or latency-sensitive workloads.
+The PostgreSQL adapter has a dedicated CI integration run that includes
+cross-SDK shared-cap concurrency.
 
 ---
 

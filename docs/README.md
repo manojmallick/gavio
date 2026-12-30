@@ -10,7 +10,8 @@ Start here, then dive into the language you use.
 - [Inspector](./inspector.md) — dev-time visualizer: live traces, waterfalls, PII diffs; v0.7.0 adds agent DAGs, replay, and the read-only dashboard
 - [Cost reconciliation](./inspector.md#attempt-level-cost-reconciliation) — exact modeled pricing, attempt IDs, event-window coverage, and evidence limits
 - [Cost attribution report](../spec/CostAttributionReport.schema.json) — persisted runtime-event JSONL grouping, explicit unassigned coverage, and exact currency totals
-- [Strict budget reservations](./architecture.md#strict-budget-reservation-stores) — exact per-attempt upper-bound admission, settlement, and local journal limits
+- [Strict budget reservations](./architecture.md#strict-budget-reservation-stores) — exact per-attempt upper-bound admission, settlement, local journal limits, and shared PostgreSQL storage
+- [PostgreSQL strict-budget setup](./postgres-strict-budget.md) — migration, pool injection, failure behavior, and operational limits
 - [Tool comparison](./tool-comparison.md) — dated, equal-weight comparison across ten runtime, evaluation, cost, and evidence dimensions, with score-profile similarity and uniqueness indexes
 - [v4.0 release plan](./release-v4.0.md) — feature readiness, open evidence gates, package preparation, and the v4.0.0 tag sequence
 - [Runtime events](./runtime-events.md) — metadata-safe runtime event/export contract, JSONL exporter, and OTel span bridge

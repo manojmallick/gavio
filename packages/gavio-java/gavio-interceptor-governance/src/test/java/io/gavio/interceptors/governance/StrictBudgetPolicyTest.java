@@ -261,7 +261,7 @@ class StrictBudgetPolicyTest {
 
     @Test
     void storeFailuresFailClosedBeforeDispatchAndKeepPostDispatchResponse() {
-        StrictBudgetStore unavailable = failingStore(new InMemoryStrictBudgetStore(), true, false);
+        StrictBudgetStore unavailable = failingStore(new InMemoryStrictBudgetStore(), true, false, false);
         StrictBudgetPolicy blocked = policy(unavailable, (request, response) -> "0.20");
         GavioRequest request = request("trace-store-down");
         InterceptorContext ctx = InterceptorContext.fromRequest(request, false);
@@ -275,7 +275,7 @@ class StrictBudgetPolicyTest {
         assertFalse(dispatched.get());
 
         InMemoryStrictBudgetStore delegate = new InMemoryStrictBudgetStore();
-        StrictBudgetStore settlementUnavailable = failingStore(delegate, false, true);
+        StrictBudgetStore settlementUnavailable = failingStore(delegate, false, true, false);
         StrictBudgetPolicy policy = policy(settlementUnavailable, (req, res) -> "0.20");
         GavioRequest dispatchedRequest = request("trace-settlement-down");
         InterceptorContext dispatchedCtx = InterceptorContext.fromRequest(dispatchedRequest, false);
@@ -285,6 +285,19 @@ class StrictBudgetPolicyTest {
         }).join();
         assertEquals("ok", result.content());
         assertEquals("0.300000000000", delegate.totals("tenant:acme").reservedUsd());
+
+        InMemoryStrictBudgetStore releaseDelegate = new InMemoryStrictBudgetStore();
+        StrictBudgetStore releaseUnavailable = failingStore(releaseDelegate, false, false, true);
+        StrictBudgetPolicy releasePolicy = policy(releaseUnavailable, (req, res) -> "0");
+        GavioRequest releaseRequest = request("trace-release-down");
+        InterceptorContext releaseContext = InterceptorContext.fromRequest(releaseRequest, false);
+        GavioResponse releaseResult = releasePolicy.around(
+                releaseRequest,
+                releaseContext,
+                ignored -> CompletableFuture.completedFuture(response("trace-release-down")))
+                .join();
+        assertEquals("ok", releaseResult.content());
+        assertEquals("0.300000000000", releaseDelegate.totals("tenant:acme").reservedUsd());
     }
 
     @Test
@@ -325,7 +338,10 @@ class StrictBudgetPolicyTest {
     }
 
     private static StrictBudgetStore failingStore(
-            StrictBudgetStore delegate, boolean reserveFailure, boolean settleFailure) {
+            StrictBudgetStore delegate,
+            boolean reserveFailure,
+            boolean settleFailure,
+            boolean releaseFailure) {
         return new StrictBudgetStore() {
             @Override
             public ReserveResult reserve(String id, List<Limit> limits, String upperBound) {
@@ -335,6 +351,7 @@ class StrictBudgetPolicyTest {
 
             @Override
             public boolean release(String id) {
+                if (releaseFailure) throw new IllegalStateException("release unavailable");
                 return delegate.release(id);
             }
 

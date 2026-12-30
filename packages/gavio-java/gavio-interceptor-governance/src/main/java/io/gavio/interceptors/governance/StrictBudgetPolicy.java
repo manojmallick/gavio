@@ -126,11 +126,18 @@ public final class StrictBudgetPolicy implements ExecutorPolicy {
                 throw error instanceof CompletionException ce ? ce : new CompletionException(error);
             }
             if (dispatchCount(ctx) <= dispatchBefore) {
-                store.release(reservationId);
-                record(ctx, Map.of(
-                        "reservationId", reservationId,
-                        "status", "released",
-                        "reason", "no-provider-dispatch"));
+                try {
+                    store.release(reservationId);
+                    record(ctx, Map.of(
+                            "reservationId", reservationId,
+                            "status", "released",
+                            "reason", "no-provider-dispatch"));
+                } catch (Throwable releaseError) {
+                    record(ctx, Map.of(
+                            "reservationId", reservationId,
+                            "status", "pending",
+                            "reason", "reservation-release-store-unavailable: " + message(releaseError)));
+                }
                 return response;
             }
             String actualUsd;
@@ -176,11 +183,18 @@ public final class StrictBudgetPolicy implements ExecutorPolicy {
     private void finishFailure(
             InterceptorContext ctx, String reservationId, int dispatchBefore, Throwable error) {
         if (dispatchCount(ctx) <= dispatchBefore) {
-            store.release(reservationId);
-            record(ctx, Map.of(
-                    "reservationId", reservationId,
-                    "status", "released",
-                    "reason", "provider-not-dispatched"));
+            try {
+                store.release(reservationId);
+                record(ctx, Map.of(
+                        "reservationId", reservationId,
+                        "status", "released",
+                        "reason", "provider-not-dispatched"));
+            } catch (Throwable releaseError) {
+                record(ctx, Map.of(
+                        "reservationId", reservationId,
+                        "status", "pending",
+                        "reason", "reservation-release-store-unavailable: " + message(releaseError)));
+            }
         } else {
             record(ctx, Map.of(
                     "reservationId", reservationId,

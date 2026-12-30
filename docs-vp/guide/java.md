@@ -431,7 +431,7 @@ var taskGateway = Gateway.builder()
     .build();
 ```
 
-## Strict budget reservations (v4 work in progress)
+## Strict budget reservations
 
 `StrictBudgetPolicy` reserves an application-supplied USD upper bound around
 each final provider attempt. It checks all configured scopes atomically and
@@ -451,6 +451,9 @@ with a local POSIX filesystem. Every operation replays and validates the
 journal, so latency grows with journal size. It has no automatic compaction or
 multi-host guarantee. See [example 39](https://github.com/manojmallick/gavio/tree/main/examples/java/39-strict-budget-reservations)
 and [example 40](https://github.com/manojmallick/gavio/tree/main/examples/java/40-shared-budget-journal).
+For shared PostgreSQL reservations, pass a JDBC `DataSource` to
+`PostgresStrictBudgetStore`. Add the PostgreSQL driver to the application
+runtime and apply the shared [`V001` migration](./postgres-strict-budget.md).
 
 ## Self-hosted Control Plane
 

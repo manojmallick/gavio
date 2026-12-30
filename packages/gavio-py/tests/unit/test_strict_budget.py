@@ -349,6 +349,45 @@ async def test_policy_settles_exact_actual_amount_after_dispatch() -> None:
 
 
 @pytest.mark.asyncio
+async def test_policy_awaits_async_store_methods() -> None:
+    class AsyncStore:
+        def __init__(self) -> None:
+            self.inner = InMemoryStrictBudgetStore()
+
+        async def reserve(self, reservation_id, limits, upper_bound):
+            return self.inner.reserve(reservation_id, limits, upper_bound)
+
+        async def release(self, reservation_id):
+            return self.inner.release(reservation_id)
+
+        async def settle(self, reservation_id, actual_usd):
+            return self.inner.settle(reservation_id, actual_usd)
+
+        async def totals(self, scope):
+            return self.inner.totals(scope)
+
+        async def reservation(self, reservation_id):
+            return self.inner.reservation(reservation_id)
+
+    store = AsyncStore()
+    policy = StrictBudgetPolicy(
+        "strict-async",
+        resolve_admission=lambda _request, _ctx: _admission(),
+        resolve_actual_usd=lambda _request, _response: "0.20",
+        store=store,
+    )
+    request = _request("trace-async-store")
+    context = InterceptorContext(trace_id=request.trace_id)
+
+    async def provider_call(_request: GavioRequest) -> GavioResponse:
+        context.state["gavio:provider-dispatch-count"] = 1
+        return _response(request.trace_id)
+
+    await policy.around(request, context, provider_call)
+    assert (await store.totals("tenant:acme")).settled_usd == "0.200000000000"
+
+
+@pytest.mark.asyncio
 async def test_gateway_places_reservation_inside_route_changing_executor_policy() -> None:
     store = InMemoryStrictBudgetStore()
     resolved_models: list[str] = []
@@ -428,6 +467,25 @@ async def test_store_errors_fail_closed_before_dispatch_and_keep_post_dispatch_r
     result = await policy.around(dispatched_request, dispatched_context, provider_call)
     assert result.content == "ok"
     assert settlement_store.totals("tenant:acme").reserved_usd == "0.300000000000"
+
+    class ReleaseUnavailable(InMemoryStrictBudgetStore):
+        def release(self, *args, **kwargs):
+            raise RuntimeError("release unavailable")
+
+    release_store = ReleaseUnavailable()
+    release_policy = StrictBudgetPolicy(
+        "strict-release-down",
+        resolve_admission=lambda _request, _ctx: _admission(),
+        resolve_actual_usd=lambda _request, _response: "0",
+        store=release_store,
+    )
+    release_request = _request("trace-release-down")
+    release_context = InterceptorContext(trace_id=release_request.trace_id)
+    result = await release_policy.around(
+        release_request, release_context, lambda _request: _async_response()
+    )
+    assert result.content == "ok"
+    assert release_store.totals("tenant:acme").reserved_usd == "0.300000000000"
 
 
 @pytest.mark.asyncio

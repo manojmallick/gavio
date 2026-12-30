@@ -550,7 +550,7 @@ gateway = Gateway.builder().use(
 ).build()
 ```
 
-### Strict per-attempt budget reservations (v4 work in progress)
+### Strict per-attempt budget reservations
 
 `StrictBudgetPolicy` checks a caller-supplied upper bound immediately around
 each final provider attempt. It reserves before dispatch, checks multiple
@@ -566,8 +566,15 @@ on a local POSIX filesystem. It replays and validates the append-only journal
 for each operation, which makes the file store suitable for local and
 low-volume use. It has no compaction and no multi-host guarantee.
 
+`PostgresStrictBudgetStore` coordinates reservations across SDK processes and
+hosts with atomic PostgreSQL transactions. Apply the shared versioned `V001`
+migration before connecting a pool. See the
+[PostgreSQL store guide](./postgres-strict-budget.md) for SDK setup and failure
+behavior.
+
 The complete bounded mock request is [example 39](https://github.com/manojmallick/gavio/tree/main/examples/python/39-strict-budget-reservations).
 The cross-SDK journal flow is [example 40](https://github.com/manojmallick/gavio/tree/main/examples/python/40-shared-budget-journal).
+The shared PostgreSQL example is [example 47](https://github.com/manojmallick/gavio/tree/main/examples/python/47-postgres-strict-budget).
 
 #### Cost-optimiser routing (`F-GOV-06`)
 

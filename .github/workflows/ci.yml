@@ -103,7 +103,10 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
-      - name: Test (vitest, incl. shared vectors + Redis backend, F-CACHE-04)
+      - name: Build (including Node 18 runtime support)
+        run: npm run build
+      - name: Test (Vitest 4, Node 20+)
+        if: matrix.node-version != '18'
         run: npm test
 
   python-framework-integrations:
@@ -213,6 +216,47 @@ jobs:
           cache: maven
       - name: Test (maven, incl. shared vectors + Redis backend, F-CACHE-04)
         run: mvn -B test
+
+  postgres-strict-budget:
+    name: PostgreSQL strict-budget sharing (F-GOV-10)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: gavio
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: gavio
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U gavio -d gavio"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: packages/gavio-js/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Install Python SDK and optional PostgreSQL pool
+        run: python -m pip install -e "packages/gavio-py[dev,postgres]"
+      - name: Install and build JavaScript SDK
+        working-directory: packages/gavio-js
+        run: npm ci && npm run build
+      - name: Run SDK lifecycle tests and cross-SDK shared-cap race
+        env:
+          GAVIO_TEST_DATABASE_URL: postgresql://gavio@127.0.0.1:5432/gavio
+        run: node scripts/test-postgres-strict-budget.mjs
 
   # F-DX-13: examples must stay in parity across SDKs and must run against the
   # code in THIS repository, not the last published packages, so a feature can

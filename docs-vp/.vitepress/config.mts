@@ -83,6 +83,7 @@ export default defineConfig({
           { text: 'Quickstart', link: '/guide/getting-started' },
           { text: 'Architecture', link: '/guide/architecture' },
           { text: 'Interceptors', link: '/guide/interceptors' },
+          { text: 'PostgreSQL strict-budget store', link: '/guide/postgres-strict-budget' },
           { text: 'Inspector', link: '/guide/inspector' },
           { text: 'Tool comparison', link: '/guide/tool-comparison' },
           { text: 'Provider capability matrix', link: '/guide/provider-matrix' },
