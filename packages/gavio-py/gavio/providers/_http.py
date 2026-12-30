@@ -16,6 +16,7 @@ from ..exceptions import (
     RateLimitError,
     ServerError,
 )
+from ._rate_limit import provider_retry_after_ms
 
 
 async def post_json(
@@ -65,6 +66,7 @@ async def post_json(
                     f"429 from provider: {detail}",
                     status_code=error.code,
                     provider_request_id=request_id,
+                    retry_after_ms=provider_retry_after_ms(error.headers),
                 ) from error
             if error.code >= 500:
                 raise ServerError(

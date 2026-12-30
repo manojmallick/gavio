@@ -15,6 +15,7 @@ import io.gavio.json.Json;
 import io.gavio.providers.AbstractProviderAdapter;
 import io.gavio.providers.CancellationSupport;
 import io.gavio.providers.ChatCompletionsWire;
+import io.gavio.providers.ProviderRateLimitFeedback;
 import io.gavio.toolcalling.ProviderCompletion;
 import io.gavio.types.EndpointRegion;
 import java.io.BufferedReader;
@@ -129,7 +130,8 @@ public abstract class SelfHostedAdapter extends AbstractProviderAdapter {
                             engine + " request failed: " + cause.getMessage(), cause));
                 })
                 .thenApply(response -> {
-                    checkStatus(response.statusCode(), response.body(), requestId(response));
+                    checkStatus(response.statusCode(), response.body(), requestId(response),
+                            ProviderRateLimitFeedback.retryAfterMillis(response.headers()));
                     Map<String, Object> data = new LinkedHashMap<>(Json.parseObject(response.body()));
                     String requestId = requestId(response);
                     if (requestId != null) data.put("__gavioProviderRequestId", requestId);
@@ -191,7 +193,7 @@ public abstract class SelfHostedAdapter extends AbstractProviderAdapter {
         try (InputStream input = response.body()) {
             if (status >= 400) {
                 String detail = new String(input.readNBytes(200), StandardCharsets.UTF_8);
-                checkStatus(status, detail, requestId);
+                checkStatus(status, detail, requestId, ProviderRateLimitFeedback.retryAfterMillis(response.headers()));
             }
             CancellationToken token = request.cancellationToken();
             AutoCloseable cancellation = token == null ? () -> { } : token.onCancel(() -> {
@@ -247,11 +249,12 @@ public abstract class SelfHostedAdapter extends AbstractProviderAdapter {
         return false;
     }
 
-    private void checkStatus(int status, String body, String requestId) {
+    private void checkStatus(int status, String body, String requestId, Long retryAfterMs) {
         if (status < 400) return;
         String detail = body == null ? "" : body.substring(0, Math.min(200, body.length()));
         if (apiKey != null && !apiKey.isBlank()) detail = detail.replace(apiKey, "[redacted]");
-        if (status == 429) throw new RateLimitException(status + " from " + engine + ": " + detail, status, requestId);
+        if (status == 429) throw new RateLimitException(status + " from " + engine + ": " + detail,
+                status, requestId, retryAfterMs);
         if (status >= 500) throw new ServerException(status + " from " + engine + ": " + detail, status, requestId);
         throw new ProviderUnavailableException(status + " from " + engine + ": " + detail, status, requestId);
     }

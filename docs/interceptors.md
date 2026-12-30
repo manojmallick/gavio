@@ -442,12 +442,42 @@ All three implement `ExecutorPolicy` and wrap the provider call
 
 | Policy | ID | Key options |
 |---|---|---|
-| `RetryInterceptor` | `F-REL-01` | `max_attempts`, `base_delay_ms`, `max_delay_ms`, `jitter`, `retry_on` |
+| `RetryInterceptor` | `F-REL-01`, `F-GOV-09` | `max_attempts`, `base_delay_ms`, `max_delay_ms`, `max_provider_delay_ms`, `jitter`, `retry_on`, `scope_key` |
 | `FallbackChain` | `F-REL-02` | list of fallback adapters, tried in order on `ProviderError` |
 | `TimeoutPolicy` | `F-REL-07` | `timeout_seconds` — raises `TimeoutError` on breach |
 
 Retry backs off exponentially with full jitter and only retries transient errors
 (`RateLimitError`, `TimeoutError`, `ServerError`, `ProviderUnavailableError`).
+
+When a built-in HTTP adapter receives a provider `429`, it normalizes a timing
+hint from `Retry-After`, `Retry-After-ms`, `x-ratelimit-reset`,
+`x-ratelimit-reset-requests`, `x-ratelimit-reset-tokens`,
+`ratelimit-reset`, and Anthropic request/token reset headers. HTTP-date,
+seconds, milliseconds, and common duration strings such as `1s` are supported.
+The raw headers are discarded. The resulting `RateLimitError.retryAfterMs`
+(`retry_after_ms` in Python) is the only provider timing value carried forward.
+
+Retries honor that hint and share an in-memory cooldown among calls with the
+same provider and model through one retry-policy instance. After a cooldown,
+the policy paces later calls by the observed reset interval so concurrent
+waiters do not all resume at once. A later provider `429` can extend the
+cooldown. This state is local to the policy instance and is not coordinated
+between processes. It expires after at least one minute and at most five
+minutes after the observed window.
+
+`maxProviderDelayMs` (`max_provider_delay_ms` in Python) defaults to `60000`
+and accepts `0` through `86400000`. If a provider asks for a longer wait than
+the configured cap, the current request returns its `RateLimitError` without
+an early retry. Later calls wait for at most the configured cap before probing
+again. Set `scopeKey` (`scope_key` in Python, a
+`Function<GavioRequest, String>` in Java) when one gateway instance uses
+separate provider credential pools. Cancellation interrupts an active wait.
+Without a valid provider hint, the existing exponential backoff remains in
+effect.
+
+Example 51 runs the same offline 429-then-success scenario in all three SDKs.
+The deterministic load comparison and its limits are in
+[`benchmarks/provider-rate-limit-feedback/RESULTS.md`](../benchmarks/provider-rate-limit-feedback/RESULTS.md).
 
 ### Policy routing and bounded fallback (`F-ROUTE-01/02`)
 

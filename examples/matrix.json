@@ -396,6 +396,14 @@
       "python": { "path": "examples/python/50-streaming-pii-judge" },
       "javascript": { "path": "examples/javascript/50-streaming-pii-judge" },
       "java": { "path": "examples/java/50-streaming-pii-judge" }
+    },
+    {
+      "id": "51",
+      "title": "Provider Rate-Limit Feedback",
+      "needsKey": "no",
+      "python": { "path": "examples/python/51-provider-rate-limit-feedback" },
+      "javascript": { "path": "examples/javascript/51-provider-rate-limit-feedback" },
+      "java": { "path": "examples/java/51-provider-rate-limit-feedback" }
     }
   ]
 }

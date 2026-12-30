@@ -329,6 +329,7 @@ compared side by side.
 | 48 | MCP Governance Across Replicas — interleaved allow/deny decisions, request-scoped state, redaction, and metadata-only audit collection | [py](./examples/python/48-mcp-multi-replica/) | [js](./examples/javascript/48-mcp-multi-replica/) | [java](./examples/java/48-mcp-multi-replica/) | no |
 | 49 | PDF PII Masking Contract — normalized page regions, fail-closed masking, and sanitized bytes at a PDF-capable adapter | [py](./examples/python/49-pdf-pii-mask/) | [js](./examples/javascript/49-pdf-pii-mask/) | [java](./examples/java/49-pdf-pii-mask/) | no |
 | 50 | Streaming PII Judge — detect an IBAN across chunks, cancel provider generation, and emit only a safe prefix | [py](./examples/python/50-streaming-pii-judge/) | [js](./examples/javascript/50-streaming-pii-judge/) | [java](./examples/java/50-streaming-pii-judge/) | no |
+| 51 | Provider Rate-Limit Feedback — honor a scripted 429 reset hint, pace retries, and show the retry outcome | [py](./examples/python/51-provider-rate-limit-feedback/) | [js](./examples/javascript/51-provider-rate-limit-feedback/) | [java](./examples/java/51-provider-rate-limit-feedback/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. Examples 43 and 44 remain

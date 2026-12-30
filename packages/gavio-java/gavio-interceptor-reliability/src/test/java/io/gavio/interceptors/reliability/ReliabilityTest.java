@@ -1,10 +1,14 @@
 package io.gavio.interceptors.reliability;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.gavio.CancellationToken;
+import io.gavio.GavioException.ProviderCancelledException;
 import io.gavio.GavioException.ProviderUnavailableException;
+import io.gavio.GavioException.RateLimitException;
 import io.gavio.GavioException.ResidencyPolicyBlockedException;
 import io.gavio.GavioException.ServerException;
 import io.gavio.GavioException.TimeoutException;
@@ -18,6 +22,7 @@ import io.gavio.types.EndpointRegion;
 import io.gavio.types.Provider;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -79,6 +84,100 @@ class ReliabilityTest {
                 .maxAttempts(5).baseDelayMs(1).jitter(false).build();
         assertThrows(IllegalStateException.class,
                 () -> retry.around(req(), new InterceptorContext("t"), failsHard));
+        assertEquals(1, attempts.get());
+    }
+
+    @Test
+    void retryHonorsProviderDelayAndRecordsFeedback() {
+        AtomicInteger attempts = new AtomicInteger();
+        InterceptorContext ctx = new InterceptorContext("t");
+        Executor provider = request -> {
+            if (attempts.incrementAndGet() == 1) {
+                throw new RateLimitException("limited", 429, "req-429", 1L);
+            }
+            return CompletableFuture.completedFuture(resp("recovered"));
+        };
+        RetryInterceptor retry = RetryInterceptor.builder()
+                .maxAttempts(2).maxProviderDelayMs(1_000).jitter(false).build();
+
+        GavioResponse out = retry.around(req(), ctx, provider).join();
+        assertEquals("recovered", out.content());
+        assertEquals(2, attempts.get());
+        assertEquals(1L, ctx.retryCauses().get(0).get("providerRetryAfterMs"));
+        assertEquals(1L, ctx.retryCauses().get(0).get("delayMs"));
+    }
+
+    @Test
+    void retrySharesProviderCooldownWithLaterCallsInSameScope() throws Exception {
+        AtomicInteger firstAttempts = new AtomicInteger();
+        AtomicInteger secondAttempts = new AtomicInteger();
+        InterceptorContext firstContext = new InterceptorContext("first");
+        RetryInterceptor retry = RetryInterceptor.builder()
+                .maxAttempts(2).maxProviderDelayMs(1_000).jitter(false).build();
+        Executor firstProvider = request -> {
+            if (firstAttempts.incrementAndGet() == 1) {
+                throw new RateLimitException("limited", 429, null, 150L);
+            }
+            return CompletableFuture.completedFuture(resp("first recovered"));
+        };
+        CompletableFuture<GavioResponse> first = CompletableFuture.supplyAsync(
+                () -> retry.around(req(), firstContext, firstProvider).join());
+
+        long deadline = System.currentTimeMillis() + 2_000;
+        while (firstContext.retryCauses().isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(1);
+        }
+        assertEquals(1, firstContext.retryCauses().size());
+
+        Executor secondProvider = request -> {
+            secondAttempts.incrementAndGet();
+            return CompletableFuture.completedFuture(resp("second recovered"));
+        };
+        CompletableFuture<GavioResponse> second = CompletableFuture.supplyAsync(
+                () -> retry.around(req(), new InterceptorContext("second"), secondProvider).join());
+        Thread.sleep(20);
+        assertEquals(0, secondAttempts.get());
+        assertEquals("first recovered", first.join().content());
+        assertEquals("second recovered", second.join().content());
+        assertEquals(2, firstAttempts.get());
+        assertEquals(1, secondAttempts.get());
+    }
+
+    @Test
+    void retryDoesNotRetryAboveProviderDelayCap() {
+        AtomicInteger attempts = new AtomicInteger();
+        RetryInterceptor retry = RetryInterceptor.builder()
+                .maxAttempts(3).maxProviderDelayMs(100).jitter(false).build();
+        assertThrows(RateLimitException.class, () -> retry.around(req(), new InterceptorContext("t"), request -> {
+            attempts.incrementAndGet();
+            throw new RateLimitException("wait longer", 429, null, 101L);
+        }));
+        assertEquals(1, attempts.get());
+    }
+
+    @Test
+    void retryCancellationInterruptsProviderFeedbackWait() throws Exception {
+        CancellationToken token = new CancellationToken();
+        GavioRequest request = GavioRequest.builder()
+                .message("user", "hi").model("mock").provider(Provider.MOCK)
+                .cancellationToken(token).build();
+        InterceptorContext ctx = new InterceptorContext("cancelled");
+        AtomicInteger attempts = new AtomicInteger();
+        RetryInterceptor retry = RetryInterceptor.builder()
+                .maxAttempts(2).maxProviderDelayMs(10_000).jitter(false).build();
+        CompletableFuture<GavioResponse> running = CompletableFuture.supplyAsync(() ->
+                retry.around(request, ctx, ignored -> {
+                    attempts.incrementAndGet();
+                    throw new RateLimitException("limited", 429, null, 5_000L);
+                }).join());
+        long deadline = System.currentTimeMillis() + 2_000;
+        while (ctx.retryCauses().isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(1);
+        }
+        assertEquals(1, ctx.retryCauses().size());
+        token.cancel();
+        CompletionException failure = assertThrows(CompletionException.class, running::join);
+        assertInstanceOf(ProviderCancelledException.class, failure.getCause());
         assertEquals(1, attempts.get());
     }
 

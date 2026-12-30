@@ -1,0 +1,12 @@
+{
+  "name": "gavio-example-provider-rate-limit-feedback",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node provider-rate-limit-feedback.mjs"
+  },
+  "dependencies": {
+    "gavio": "file:../../../packages/gavio-js"
+  }
+}

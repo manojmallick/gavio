@@ -14,6 +14,7 @@ import io.gavio.PricingProvider;
 import io.gavio.json.Json;
 import io.gavio.providers.AbstractProviderAdapter;
 import io.gavio.providers.CancellationSupport;
+import io.gavio.providers.ProviderRateLimitFeedback;
 import io.gavio.toolcalling.ProviderCompletion;
 import io.gavio.toolcalling.ToolCalling;
 import io.gavio.types.EndpointRegion;
@@ -337,7 +338,8 @@ public final class BedrockAdapter extends AbstractProviderAdapter {
                     int code = response.statusCode();
                     String requestId = response.headers().firstValue("x-amzn-requestid")
                             .orElseGet(() -> response.headers().firstValue("x-amzn-request-id").orElse(null));
-                    if (code == 429) throw new RateLimitException("429 from Bedrock", code, requestId);
+                    if (code == 429) throw new RateLimitException("429 from Bedrock", code, requestId,
+                            ProviderRateLimitFeedback.retryAfterMillis(response.headers()));
                     if (code >= 500) throw new ServerException(code + " from Bedrock", code, requestId);
                     if (code >= 400) throw new ProviderUnavailableException(code + " from Bedrock", code, requestId);
                     Map<String, Object> parsed = new LinkedHashMap<>(Json.parseObject(response.body()));

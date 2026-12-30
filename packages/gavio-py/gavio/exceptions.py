@@ -26,6 +26,7 @@ class ProviderError(GavioError):
         *,
         status_code: int | None = None,
         provider_request_id: str | None = None,
+        retry_after_ms: int | None = None,
     ) -> None:
         super().__init__(message)
         self.status_code = (
@@ -34,6 +35,13 @@ class ProviderError(GavioError):
         self.provider_request_id = (
             provider_request_id.strip()[:512]
             if isinstance(provider_request_id, str) and provider_request_id.strip()
+            else None
+        )
+        self.retry_after_ms = (
+            retry_after_ms
+            if isinstance(retry_after_ms, int)
+            and not isinstance(retry_after_ms, bool)
+            and 0 <= retry_after_ms <= 9_007_199_254_740_991
             else None
         )
 

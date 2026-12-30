@@ -3,6 +3,7 @@ package io.gavio.providers.openai;
 import io.gavio.CancellationToken;
 import io.gavio.GavioException.ProviderCancelledException;
 import io.gavio.providers.CancellationSupport;
+import io.gavio.providers.ProviderRateLimitFeedback;
 
 import io.gavio.GavioException.ProviderUnavailableException;
 import io.gavio.GavioException.RateLimitException;
@@ -61,7 +62,8 @@ final class HttpJson {
                     String body = response.body();
                     String requestId = requestId(response);
                     if (code == 429) {
-                        throw new RateLimitException("429 from provider: " + truncate(body), code, requestId);
+                        throw new RateLimitException("429 from provider: " + truncate(body), code, requestId,
+                                ProviderRateLimitFeedback.retryAfterMillis(response.headers()));
                     }
                     if (code >= 500) {
                         throw new ServerException(code + " from provider: " + truncate(body), code, requestId);

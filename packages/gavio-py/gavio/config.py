@@ -137,6 +137,7 @@ def build_from_config(config: dict) -> Any:
             RetryInterceptor(
                 max_attempts=int(c.get("max_attempts", 3)),
                 base_delay_ms=int(c.get("base_delay_ms", 500)),
+                max_provider_delay_ms=int(c.get("max_provider_delay_ms", 60_000)),
             )
         )
 

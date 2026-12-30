@@ -43,6 +43,7 @@ class HttpJsonDiagnosticsTest {
         server.createContext("/limited", exchange -> {
             byte[] body = "slow down".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("request-id", "provider-429");
+            exchange.getResponseHeaders().add("Retry-After", "1.25");
             exchange.sendResponseHeaders(429, body.length);
             try (var output = exchange.getResponseBody()) {
                 output.write(body);
@@ -56,6 +57,7 @@ class HttpJsonDiagnosticsTest {
             RateLimitException rateLimit = (RateLimitException) failure.getCause();
             assertEquals(429, rateLimit.statusCode());
             assertEquals("provider-429", rateLimit.providerRequestId());
+            assertEquals(1_250L, rateLimit.retryAfterMs());
         } finally {
             server.stop(0);
         }

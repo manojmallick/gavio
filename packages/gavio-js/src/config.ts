@@ -135,6 +135,7 @@ export async function buildFromConfig(config: Cfg): Promise<Gateway> {
       retryInterceptor({
         maxAttempts: Number(c['maxAttempts'] ?? c['max_attempts'] ?? 3),
         baseDelayMs: Number(c['baseDelayMs'] ?? c['base_delay_ms'] ?? 500),
+        maxProviderDelayMs: Number(c['maxProviderDelayMs'] ?? c['max_provider_delay_ms'] ?? 60_000),
       }),
     )
   }

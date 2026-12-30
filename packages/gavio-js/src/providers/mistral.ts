@@ -8,6 +8,7 @@ import type { EndpointRegion } from '../residency.js'
 import type { ProviderCompletion, Wire } from '../tool-calling.js'
 import { BaseProviderAdapter } from './base.js'
 import { postJson } from './http.js'
+import { providerRetryAfterMs } from './rate-limit-feedback.js'
 import { fromProviderResponse as fromChatCompletion, toProviderPayload as toChatCompletion } from './openai.js'
 
 const BASE_URLS = {
@@ -135,7 +136,11 @@ class MistralAdapter extends BaseProviderAdapter {
       if (!response.ok) {
         const detail = (await response.text().catch(() => '')).slice(0, 200)
         const requestId = responseRequestId(response.headers)
-        if (response.status === 429) throw new RateLimitError(`429 from Mistral: ${detail}`, { statusCode: response.status, providerRequestId: requestId })
+        if (response.status === 429) throw new RateLimitError(`429 from Mistral: ${detail}`, {
+          statusCode: response.status,
+          providerRequestId: requestId,
+          retryAfterMs: providerRetryAfterMs(response.headers),
+        })
         if (response.status >= 500) throw new ServerError(`${response.status} from Mistral: ${detail}`, { statusCode: response.status, providerRequestId: requestId })
         throw new ProviderUnavailableError(`${response.status} from Mistral: ${detail}`, { statusCode: response.status, providerRequestId: requestId })
       }

@@ -18,12 +18,15 @@ export class ConfigurationError extends GavioError {}
 export interface ProviderErrorDetails {
   statusCode?: number
   providerRequestId?: string
+  /** Normalized provider retry/reset hint in milliseconds, when supplied. */
+  retryAfterMs?: number
 }
 
 /** Base class for provider-adapter failures. */
 export class ProviderError extends GavioError {
   readonly statusCode: number | null
   readonly providerRequestId: string | null
+  readonly retryAfterMs: number | null
 
   constructor(message?: string, details: ProviderErrorDetails = {}) {
     super(message)
@@ -31,6 +34,9 @@ export class ProviderError extends GavioError {
       ? details.statusCode!
       : null
     this.providerRequestId = details.providerRequestId?.trim().slice(0, 512) || null
+    this.retryAfterMs = Number.isSafeInteger(details.retryAfterMs) && details.retryAfterMs! >= 0
+      ? details.retryAfterMs!
+      : null
   }
 }
 

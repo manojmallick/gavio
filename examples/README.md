@@ -48,6 +48,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 48 | **MCP Governance Across Replicas** — interleaved allow/deny decisions, request-scoped state, redaction, and metadata-only audit collection | [py](./python/48-mcp-multi-replica/) | [js](./javascript/48-mcp-multi-replica/) | [java](./java/48-mcp-multi-replica/) | no |
 | 49 | **PDF PII Masking Contract** — normalized page regions, fail-closed masking, and sanitized bytes at a PDF-capable adapter | [py](./python/49-pdf-pii-mask/) | [js](./javascript/49-pdf-pii-mask/) | [java](./java/49-pdf-pii-mask/) | no |
 | 50 | **Streaming PII Judge** — detect an IBAN across chunks, cancel provider generation, and emit only a safe prefix | [py](./python/50-streaming-pii-judge/) | [js](./javascript/50-streaming-pii-judge/) | [java](./java/50-streaming-pii-judge/) | no |
+| 51 | **Provider Rate-Limit Feedback** — honor a scripted 429 reset hint, pace retries, and show the retry outcome | [py](./python/51-provider-rate-limit-feedback/) | [js](./javascript/51-provider-rate-limit-feedback/) | [java](./java/51-provider-rate-limit-feedback/) | no |
 
 Example 02 may use a real provider when `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set and otherwise falls back to the mock provider. Example
@@ -144,6 +145,9 @@ Example 50 uses the unreleased F-REL-10 streaming interceptor API and requires
 the current source checkout in each language. Its provider emits scripted text
 locally. `stream()` still returns the approved buffer after ordinary post
 interceptors complete.
+Example 51 uses the unreleased F-GOV-09 retry feedback API and requires the
+current source checkout in each language. Its provider emits one scripted 429
+locally before succeeding.
 Example 47 also runs from this repository branch after applying its migration
 to a PostgreSQL schema. The offline example runner skips it when no database
 is configured.

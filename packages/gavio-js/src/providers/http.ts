@@ -7,6 +7,7 @@ import {
   RateLimitError,
   ServerError,
 } from '../errors.js'
+import { providerRetryAfterMs } from './rate-limit-feedback.js'
 
 /**
  * POST `payload` as JSON and return the parsed response.
@@ -46,7 +47,11 @@ export async function postJson(
         ? (await resp.text().catch(() => '')).slice(0, 200)
         : 'provider rejected the request'
       if (resp.status === 429) {
-        throw new RateLimitError(`429 from provider: ${body}`, { statusCode: resp.status, providerRequestId })
+        throw new RateLimitError(`429 from provider: ${body}`, {
+          statusCode: resp.status,
+          providerRequestId,
+          retryAfterMs: providerRetryAfterMs(resp.headers),
+        })
       }
       if (resp.status >= 500) {
         throw new ServerError(`${resp.status} from provider: ${body}`, { statusCode: resp.status, providerRequestId })

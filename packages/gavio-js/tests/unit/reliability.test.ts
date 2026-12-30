@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   retryInterceptor,
   timeoutPolicy,
@@ -8,6 +8,7 @@ import { InterceptorContext } from '../../src/context.js'
 import { GavioRequest } from '../../src/request.js'
 import { GavioResponse } from '../../src/response.js'
 import {
+  ProviderCancelledError,
   ServerError,
   RateLimitError,
   TimeoutError,
@@ -15,11 +16,11 @@ import {
 } from '../../src/errors.js'
 import { mockProvider } from '../../src/providers/mock.js'
 
-function req(): GavioRequest {
+function req(provider = 'mock', model = 'mock'): GavioRequest {
   return new GavioRequest({
     messages: [{ role: 'user', content: 'hi' }],
-    model: 'mock',
-    provider: 'mock',
+    model,
+    provider,
   })
 }
 const ctx = (r: GavioRequest) => new InterceptorContext({ traceId: r.traceId })
@@ -110,6 +111,141 @@ describe('retryInterceptor', () => {
       }),
     ).rejects.toThrow('non-transient')
     expect(calls).toBe(1)
+  })
+
+  it('honors and records a provider-directed retry delay', async () => {
+    let calls = 0
+    let now = 0
+    const delays: number[] = []
+    const policy = retryInterceptor({
+      maxAttempts: 2,
+      maxProviderDelayMs: 1000,
+      jitter: false,
+      now: () => now,
+      sleep: async (ms) => {
+        delays.push(ms)
+        now += ms
+      },
+    })
+    const r = req()
+    const requestContext = ctx(r)
+    const result = await policy.around(r, requestContext, async (request) => {
+      calls += 1
+      if (calls === 1) throw new RateLimitError('limited', { statusCode: 429, retryAfterMs: 250 })
+      return ok(request)
+    })
+    expect(result.content).toBe('ok')
+    expect(calls).toBe(2)
+    expect(delays).toEqual([250])
+    expect(requestContext.retryCauses[0]).toMatchObject({
+      errorType: 'RateLimitError',
+      providerRetryAfterMs: 250,
+      delayMs: 250,
+      retrying: true,
+    })
+  })
+
+  it('shares a provider cooldown with later calls in the same scope', async () => {
+    let now = 0
+    const pending: Array<{ ms: number; release: () => void }> = []
+    const policy = retryInterceptor({
+      maxAttempts: 2,
+      maxProviderDelayMs: 1000,
+      jitter: false,
+      now: () => now,
+      sleep: async (ms) => new Promise<void>((resolve) => pending.push({ ms, release: resolve })),
+    })
+    const firstRequest = req()
+    let firstCalls = 0
+    const first = policy.around(firstRequest, ctx(firstRequest), async (request) => {
+      firstCalls += 1
+      if (firstCalls === 1) throw new RateLimitError('limited', { retryAfterMs: 100 })
+      return ok(request)
+    })
+    await vi.waitFor(() => expect(pending).toHaveLength(1))
+
+    const secondRequest = req()
+    let secondCalls = 0
+    const second = policy.around(secondRequest, ctx(secondRequest), async (request) => {
+      secondCalls += 1
+      return ok(request)
+    })
+    await vi.waitFor(() => expect(pending).toHaveLength(2))
+    expect(secondCalls).toBe(0)
+    expect(pending.map(({ ms }) => ms)).toEqual([100, 200])
+
+    now = 100
+    pending[0]!.release()
+    await first
+    expect(firstCalls).toBe(2)
+    expect(secondCalls).toBe(0)
+    now = 200
+    pending[1]!.release()
+    await second
+    expect(secondCalls).toBe(1)
+  })
+
+  it('keeps cooldowns isolated by provider and model', async () => {
+    let now = 0
+    const delays: number[] = []
+    const policy = retryInterceptor({
+      maxAttempts: 2,
+      jitter: false,
+      now: () => now,
+      sleep: async (ms) => {
+        delays.push(ms)
+        now += ms
+      },
+    })
+    const limitedRequest = req()
+    let limitedCalls = 0
+    await policy.around(limitedRequest, ctx(limitedRequest), async (request) => {
+      limitedCalls += 1
+      if (limitedCalls === 1) throw new RateLimitError('limited', { retryAfterMs: 100 })
+      return ok(request)
+    })
+
+    const separateRequest = req('openai', 'other-model')
+    await policy.around(separateRequest, ctx(separateRequest), async (request) => ok(request))
+    expect(delays).toEqual([100])
+  })
+
+  it('does not retry above the configured provider-delay cap', async () => {
+    let calls = 0
+    const policy = retryInterceptor({ maxAttempts: 3, maxProviderDelayMs: 100, jitter: false })
+    const request = req()
+    const requestContext = ctx(request)
+    await expect(policy.around(request, requestContext, async () => {
+      calls += 1
+      throw new RateLimitError('wait longer', { retryAfterMs: 101 })
+    })).rejects.toBeInstanceOf(RateLimitError)
+    expect(calls).toBe(1)
+    expect(requestContext.retryCauses[0]).toMatchObject({ retrying: false, providerRetryAfterMs: 101 })
+  })
+
+  it('cancels while waiting for provider feedback', async () => {
+    const controller = new AbortController()
+    const request = new GavioRequest({
+      messages: [{ role: 'user', content: 'hi' }],
+      model: 'mock',
+      provider: 'mock',
+      signal: controller.signal,
+    })
+    let waiting = false
+    const policy = retryInterceptor({
+      maxAttempts: 2,
+      jitter: false,
+      sleep: async () => {
+        waiting = true
+        await new Promise<void>(() => {})
+      },
+    })
+    const result = policy.around(request, ctx(request), async () => {
+      throw new RateLimitError('limited', { retryAfterMs: 10_000 })
+    })
+    await vi.waitFor(() => expect(waiting).toBe(true))
+    controller.abort()
+    await expect(result).rejects.toBeInstanceOf(ProviderCancelledError)
   })
 })
 

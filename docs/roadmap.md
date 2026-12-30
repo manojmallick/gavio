@@ -266,7 +266,7 @@ and masker doubles; they verify the pipeline boundary, not OCR quality or a
 real PDF redaction engine. PDF rendering, OCR, actual byte redaction, and
 provider-specific PDF wire mapping remain application-supplied integrations.
 | `F-REL-10` | Streaming judges with incremental post-interceptors and early stop on a hard policy breach | A leaked IBAN stops the stream mid-response in a reproducible demo |
-| `F-GOV-09` | Adaptive rate limiting from provider rate-limit headers and `retry-after` | Load tests publish fewer 429 responses and document the retry behavior |
+| `F-GOV-09` | Adaptive rate limiting from provider rate-limit headers and `retry-after` | Python, JavaScript, and Java propagate bounded retry hints and pace requests per provider/model; a deterministic benchmark and CI regression test publish the rate-limit and elapsed-time comparison |
 | `F-TRUST-03` | SBOM per release and signed artifacts on all registries | Each release ships verifiable SBOMs and signatures in CI |
 
 **Exit gate:** load tests publish latency and rate-limit results. SBOMs and

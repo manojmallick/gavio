@@ -17,6 +17,7 @@ import type { ProviderCompletion, Wire } from '../tool-calling.js'
 import type { ProviderAdapter } from './base.js'
 import { BaseProviderAdapter } from './base.js'
 import { postJson } from './http.js'
+import { providerRetryAfterMs } from './rate-limit-feedback.js'
 import { fromProviderResponse as fromChatCompletion, toProviderPayload as toChatCompletion } from './openai.js'
 
 export type SelfHostedEngine = 'vllm' | 'tgi'
@@ -159,6 +160,7 @@ class SelfHostedAdapter extends BaseProviderAdapter {
           throw new RateLimitError(`429 from ${this.engine}: ${detail}`, {
             statusCode: response.status,
             providerRequestId: requestId,
+            retryAfterMs: providerRetryAfterMs(response.headers),
           })
         }
         if (response.status >= 500) {
