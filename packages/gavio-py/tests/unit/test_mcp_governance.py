@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -23,6 +24,10 @@ _SECRET = "sk-ant-abcdef0123456789ABCDEF0123"
 
 def _cases() -> list[dict]:
     return json.loads((_VECTORS / "cases.json").read_text())["cases"]
+
+
+def _replica_vectors() -> dict:
+    return json.loads((_VECTORS / "replicas.json").read_text())
 
 
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["id"])
@@ -59,7 +64,7 @@ def _request(*, tools: list[dict], messages: list[dict] | None = None) -> GavioR
     )
 
 
-def _mcp_tool(server: str, name: str) -> dict:
+def _mcp_tool(server: str | None, name: str) -> dict:
     return {"name": name, "parameters": {"type": "object"}, "mcp": {"server": server}}
 
 
@@ -274,3 +279,96 @@ async def test_mcp_redaction_survives_pii_response_restoration() -> None:
     restored = await pii.after(governed, ctx)
     assert restored.tool_calls[0].arguments["iban"] == "[MCP_REDACTED:IBAN]"
     assert _IBAN not in json.dumps(restored.tool_calls[0].arguments)
+
+
+async def test_mcp_governance_is_request_scoped_across_independent_replicas() -> None:
+    sink = CollectingSink()
+    vectors = _replica_vectors()
+    allowed_servers = vectors["allowedServers"]
+    replicas = {
+        "replica-a": (
+            McpGovernanceInterceptor(allowed_servers=allowed_servers),
+            AuditInterceptor(sink=sink, hash_chain=False),
+        ),
+        "replica-b": (
+            McpGovernanceInterceptor(allowed_servers=allowed_servers),
+            AuditInterceptor(sink=sink, hash_chain=False),
+        ),
+    }
+    scenarios = vectors["scenarios"]
+
+    async def run_scenario(scenario: dict) -> None:
+        guard, audit = replicas[scenario["replica"]]
+        messages = [{"role": "user", "content": f"Run {scenario['id']}"}]
+        if "toolResult" in scenario:
+            messages.append(
+                {
+                    "role": "tool",
+                    "name": scenario["tool"],
+                    "tool_call_id": f"result-{scenario['traceId']}",
+                    "content": scenario["toolResult"],
+                }
+            )
+        request = _request(
+            tools=[_mcp_tool(scenario["server"], scenario["tool"])],
+            messages=messages,
+        )
+        ctx = InterceptorContext(trace_id=scenario["traceId"])
+        await audit.before(request, ctx)
+        filtered = await guard.before(request, ctx)
+        tool_visible = any(tool["name"] == scenario["tool"] for tool in filtered.tools or [])
+        assert tool_visible is scenario["expected"]["toolVisible"]
+
+        if "toolResult" in scenario:
+            clean_result = next(
+                message["content"] for message in filtered.messages if message["role"] == "tool"
+            )
+            assert clean_result != scenario["toolResult"]
+            for raw_value in scenario["rawAuditValues"]:
+                assert raw_value not in clean_result
+
+        tool_calls = []
+        if scenario.get("includeToolCall", True):
+            tool_calls = [
+                ToolCall(
+                    id=f"call-{scenario['traceId']}",
+                    name=scenario["tool"],
+                    arguments=scenario["arguments"],
+                )
+            ]
+        response = GavioResponse(
+            trace_id=scenario["traceId"],
+            content="",
+            model="mock",
+            provider=Provider.MOCK,
+            tool_calls=tool_calls,
+        )
+
+        if scenario["expected"]["status"] == "blocked":
+            try:
+                await guard.after(response, ctx)
+            except McpGovernanceBlockedError as error:
+                await audit.on_error(error, ctx)
+            else:
+                raise AssertionError(f"{scenario['id']} should have been blocked")
+        else:
+            governed = await guard.after(response, ctx)
+            if "arguments" in scenario["expected"]:
+                assert governed.tool_calls[0].arguments == scenario["expected"]["arguments"]
+            await audit.after(governed, ctx)
+
+    for scenario in scenarios:
+        if scenario["mode"] == "sequential":
+            await run_scenario(scenario)
+    await asyncio.gather(
+        *(run_scenario(scenario) for scenario in scenarios if scenario["mode"] == "concurrent")
+    )
+
+    assert len(sink.records) == len(scenarios)
+    for scenario in scenarios:
+        record = next(item for item in sink.records if item.trace_id == scenario["traceId"])
+        assert record.status == scenario["expected"]["status"]
+        assert record.mcp_calls == scenario["expected"]["mcpCalls"]
+        serialized = json.dumps(record.to_dict())
+        for raw_value in scenario["rawAuditValues"]:
+            assert raw_value not in serialized

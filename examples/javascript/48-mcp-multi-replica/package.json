@@ -1,0 +1,12 @@
+{
+  "name": "gavio-example-mcp-multi-replica",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node mcp-multi-replica.mjs"
+  },
+  "dependencies": {
+    "gavio": "^4.1.0"
+  }
+}

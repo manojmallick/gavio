@@ -24,9 +24,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -49,10 +51,27 @@ class McpGovernanceTest {
         throw new IllegalStateException("could not locate MCP governance vectors");
     }
 
+    private static Path replicaVectorFile() {
+        Path dir = Path.of("").toAbsolutePath();
+        while (dir != null) {
+            Path candidate = dir.resolve("test-vectors/mcp-governance/replicas.json");
+            if (Files.isRegularFile(candidate)) {
+                return candidate;
+            }
+            dir = dir.getParent();
+        }
+        throw new IllegalStateException("could not locate MCP replica governance vectors");
+    }
+
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> cases() throws IOException {
         Object parsed = Json.parseObject(Files.readString(vectorFile())).get("cases");
         return (List<Map<String, Object>>) parsed;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> replicaVectors() throws IOException {
+        return Json.parseObject(Files.readString(replicaVectorFile()));
     }
 
     @TestFactory
@@ -79,7 +98,9 @@ class McpGovernanceTest {
         Map<String, Object> definition = new LinkedHashMap<>();
         definition.put("name", name);
         definition.put("parameters", Map.of("type", "object", "properties", Map.of()));
-        definition.put("mcp", Map.of("server", server));
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("server", server);
+        definition.put("mcp", metadata);
         return definition;
     }
 
@@ -268,4 +289,109 @@ class McpGovernanceTest {
         assertEquals("[MCP_REDACTED:IBAN]", restored.toolCalls().get(0).arguments().get("iban"));
         assertFalse(restored.toolCalls().get(0).arguments().toString().contains(IBAN));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void keepsDecisionsAndAuditMetadataRequestScopedAcrossIndependentReplicas() throws IOException {
+        List<AuditRecord> records = new CopyOnWriteArrayList<>();
+        AuditSink sink = record -> {
+            records.add(record);
+            return CompletableFuture.completedFuture(null);
+        };
+        Map<String, Object> vectors = replicaVectors();
+        Set<String> allowedServers = Set.copyOf((List<String>) vectors.get("allowedServers"));
+        Map<String, Replica> replicas = Map.of(
+                "replica-a", new Replica(
+                        new McpGovernanceInterceptor(allowedServers), new AuditInterceptor(sink, false)),
+                "replica-b", new Replica(
+                        new McpGovernanceInterceptor(allowedServers), new AuditInterceptor(sink, false)));
+        List<Map<String, Object>> scenarios = (List<Map<String, Object>>) vectors.get("scenarios");
+        for (Map<String, Object> scenario : scenarios) {
+            if ("sequential".equals(scenario.get("mode"))) {
+                runReplicaScenario(scenario, replicas);
+            }
+        }
+        List<CompletableFuture<Void>> runs = scenarios.stream()
+                .filter(scenario -> "concurrent".equals(scenario.get("mode")))
+                .map(scenario -> CompletableFuture.runAsync(() -> runReplicaScenario(scenario, replicas)))
+                .toList();
+        CompletableFuture.allOf(runs.toArray(CompletableFuture[]::new)).join();
+
+        assertEquals(scenarios.size(), records.size());
+        for (Map<String, Object> scenario : scenarios) {
+            Map<String, Object> expected = (Map<String, Object>) scenario.get("expected");
+            String traceId = String.valueOf(scenario.get("traceId"));
+            AuditRecord record = records.stream()
+                    .filter(candidate -> candidate.traceId().equals(traceId))
+                    .findFirst().orElseThrow();
+            assertEquals(expected.get("status"), record.status());
+            assertEquals(expected.get("mcpCalls"), record.mcpCalls());
+            String serialized = record.toJson();
+            for (String rawValue : (List<String>) scenario.get("rawAuditValues")) {
+                assertFalse(serialized.contains(rawValue), traceId + " audit leaked " + rawValue);
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void runReplicaScenario(
+            Map<String, Object> scenario, Map<String, Replica> replicas) {
+        Replica replica = replicas.get(String.valueOf(scenario.get("replica")));
+        String traceId = String.valueOf(scenario.get("traceId"));
+        String toolName = String.valueOf(scenario.get("tool"));
+        List<Message> messages = new ArrayList<>();
+        messages.add(Message.of("user", "Run " + scenario.get("id")));
+        if (scenario.containsKey("toolResult")) {
+            messages.add(Message.toolResult(
+                    "result-" + traceId, String.valueOf(scenario.get("toolResult")), toolName, false));
+        }
+
+        GavioRequest request = GavioRequest.builder()
+                .traceId(traceId)
+                .model("mock")
+                .provider(Provider.MOCK)
+                .messages(messages)
+                .tools(List.of(mcpTool((String) scenario.get("server"), toolName)))
+                .build();
+        InterceptorContext ctx = new InterceptorContext(traceId);
+        replica.audit().before(request, ctx).join();
+        GavioRequest filtered = replica.guard().before(request, ctx).join();
+        Map<String, Object> expected = (Map<String, Object>) scenario.get("expected");
+        boolean toolVisible = filtered.tools().stream()
+                .anyMatch(tool -> Objects.equals(tool.get("name"), toolName));
+        assertEquals(expected.get("toolVisible"), toolVisible, traceId + " tool visibility");
+
+        if (scenario.containsKey("toolResult")) {
+            String cleanResult = filtered.messages().stream()
+                    .filter(message -> "tool".equals(message.role()))
+                    .findFirst().orElseThrow().content();
+            assertFalse(cleanResult.equals(scenario.get("toolResult")), traceId + " result was not redacted");
+            for (String rawValue : (List<String>) scenario.get("rawAuditValues")) {
+                assertFalse(cleanResult.contains(rawValue), traceId + " result retained " + rawValue);
+            }
+        }
+
+        List<ToolCall> calls = List.of();
+        if (!Boolean.FALSE.equals(scenario.get("includeToolCall"))) {
+            calls = List.of(new ToolCall(
+                    "call-" + traceId, toolName, (Map<String, Object>) scenario.get("arguments")));
+        }
+        GavioResponse response = GavioResponse.builder()
+                .traceId(traceId).content("").model("mock").provider("mock")
+                .toolCalls(calls).build();
+        if ("blocked".equals(expected.get("status"))) {
+            CompletionException error = assertThrows(
+                    CompletionException.class, () -> replica.guard().after(response, ctx).join());
+            assertTrue(error.getCause() instanceof McpGovernanceBlockedException);
+            replica.audit().onError(error.getCause(), ctx);
+        } else {
+            GavioResponse governed = replica.guard().after(response, ctx).join();
+            if (expected.containsKey("arguments")) {
+                assertEquals(expected.get("arguments"), governed.toolCalls().get(0).arguments());
+            }
+            replica.audit().after(governed, ctx).join();
+        }
+    }
+
+    private record Replica(McpGovernanceInterceptor guard, AuditInterceptor audit) {}
 }
