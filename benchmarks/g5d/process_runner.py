@@ -31,7 +31,7 @@ SMOKE_VARIANTS = [
     "candidate-streaming",
 ]
 MESSAGES = [{"role": "user", "content": "g5d fixed input"}]
-MODEL = "g5d-fixed-mock"
+MODEL = "gpt-4o-mini"
 RESPONSE = "g5d fixed response"
 
 

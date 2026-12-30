@@ -9,12 +9,13 @@ from typing import Any
 
 import pytest
 from process_runner import ROOT
-from python_worker import _TimedCursor, run_worker
+from python_worker import _TimedCursor, postgres_storage_bytes, run_worker
 
 
 class _FakeCursor:
     def __init__(self) -> None:
         self.queries: list[str] = []
+        self.parameters: list[object] = []
 
     def __enter__(self) -> Any:
         return self
@@ -24,7 +25,33 @@ class _FakeCursor:
 
     def execute(self, query: str, *_args: object, **_kwargs: object) -> str:
         self.queries.append(query)
+        self.parameters.extend(_args)
         return query
+
+    def fetchone(self) -> tuple[int]:
+        return (8192,)
+
+
+class _FakeConnection:
+    def __init__(self, cursor: _FakeCursor) -> None:
+        self._cursor = cursor
+
+    def __enter__(self) -> Any:
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        return None
+
+    def cursor(self) -> _FakeCursor:
+        return self._cursor
+
+
+class _FakePool:
+    def __init__(self, connection: _FakeConnection) -> None:
+        self._connection = connection
+
+    def connection(self) -> _FakeConnection:
+        return self._connection
 
 
 def test_timed_cursor_records_row_lock_sql_only() -> None:
@@ -43,6 +70,25 @@ def test_timed_cursor_records_row_lock_sql_only() -> None:
     ]
     assert len(lock_wait_us) == 1
     assert lock_wait_us[0] >= 0
+
+
+def test_postgres_storage_size_uses_literal_safe_relation_lookup() -> None:
+    cursor = _FakeCursor()
+    pool = _FakePool(_FakeConnection(cursor))
+
+    assert postgres_storage_bytes(pool) == 8192
+    assert len(cursor.queries) == 1
+    assert "pg_total_relation_size" in cursor.queries[0]
+    assert "%I" not in cursor.queries[0]
+    assert cursor.parameters == [
+        (
+            [
+                "gavio_strict_budget_reservations",
+                "gavio_strict_budget_reservation_scopes",
+                "gavio_strict_budget_totals",
+            ],
+        )
+    ]
 
 
 def test_shared_budget_worker_requires_an_isolated_postgres_schema(

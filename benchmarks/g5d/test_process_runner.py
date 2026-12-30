@@ -48,3 +48,13 @@ def test_python_process_smoke_lists_shared_budget_variant() -> None:
 
     assert "candidate-shared-budget" in SMOKE_VARIANTS
     assert "candidate-shared-budget" in SUPPORTED_VARIANTS
+
+
+def test_python_g5d_fixture_uses_a_model_with_known_pricing() -> None:
+    from gavio.pricing import PricingProvider
+    from gavio.types import TokenUsage
+    from process_runner import MODEL
+
+    assessment = PricingProvider().assess(MODEL, TokenUsage(10, 5))
+
+    assert assessment.status == "priced"

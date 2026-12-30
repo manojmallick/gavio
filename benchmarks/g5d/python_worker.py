@@ -19,7 +19,7 @@ from typing import Any
 from validate import SPEC
 
 FIXTURE_MESSAGES = [{"role": "user", "content": "g5d fixed input"}]
-FIXTURE_MODEL = "g5d-fixed-mock"
+FIXTURE_MODEL = "gpt-4o-mini"
 FIXTURE_RESPONSE = "g5d fixed response"
 SUPPORTED_VARIANTS = {
     "direct-mock",
@@ -134,7 +134,7 @@ def postgres_storage_bytes(pool: Any) -> int:
     with pool.connection() as connection, connection.cursor() as cursor:
         cursor.execute(
             """SELECT COALESCE(SUM(pg_total_relation_size(
-                           format('%I.%I', current_schema(), table_name)::regclass
+                           (current_schema() || '.' || table_name)::regclass
                        )), 0)::bigint
                    FROM unnest(%s::text[]) AS relations(table_name)""",
             (table_names,),
