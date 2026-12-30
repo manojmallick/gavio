@@ -138,9 +138,13 @@ detection; the default `"tag"` records detections without blocking.
 Requests can also carry typed PDF byte inputs. A configured
 `PdfModalityScanner` returns OCR text and normalized page-relative regions.
 Regions use zero-based `pageIndex`, coordinates in `[0, 1]`, and optional
-half-open `textStart`/`textEnd` offsets into the scanner's OCR text. Gavio's
-configured text scanners map those offsets back to the PII boxes. A direct
-detection must include its `entityType` on at least one region to be maskable.
+half-open `textStart`/`textEnd` offsets into the scanner's OCR text, using the
+SDK's native string indexing. Gavio's configured text scanners map those
+offsets back to PII boxes. In mask mode, the spans must cover every
+non-whitespace character in every detected PII match. `entityTypes` contains
+one entry per direct detection, and every occurrence needs a region with the
+same `entityType`. A missing region for any match or detection stops the call
+before masking and provider dispatch.
 
 ```python
 from gavio import PdfInput

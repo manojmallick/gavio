@@ -86,6 +86,11 @@ public final class ModalityGuard implements Interceptor {
                     ModalityScanResult result = scanner.scanPdf(pdf);
                     if (onDetect.equals("mask")) validateRegions(result);
                     Analysis analysis = analyze(result);
+                    if (onDetect.equals("mask") && !analysis.uncovered().isEmpty()) {
+                        throw new ModalitySecurityException(
+                                "PII detections lack complete mask regions for: "
+                                        + String.join(", ", new TreeSet<>(analysis.uncovered())));
+                    }
                     found.addAll(analysis.types());
                     types.addAll(analysis.types());
                     regions.addAll(analysis.regions());
@@ -137,7 +142,13 @@ public final class ModalityGuard implements Interceptor {
 
     private Analysis analyze(ModalityScanResult result) {
         Set<String> types = new TreeSet<>(result.entityTypes());
+        Set<String> uncovered = new TreeSet<>();
         List<ModalityRegion> regions = new ArrayList<>();
+        java.util.Map<String, Integer> directCounts = new java.util.HashMap<>();
+        java.util.Map<String, Integer> regionCounts = new java.util.HashMap<>();
+        for (String entityType : result.entityTypes()) {
+            directCounts.merge(entityType.trim(), 1, Integer::sum);
+        }
         for (ModalityRegion region : result.regions()) {
             if (region.entityType() != null && !region.entityType().isBlank()) {
                 String entityType = region.entityType().trim();
@@ -145,29 +156,61 @@ public final class ModalityGuard implements Interceptor {
                 regions.add(new ModalityRegion(
                         region.pageIndex(), region.x(), region.y(), region.width(), region.height(),
                         entityType, region.textStart(), region.textEnd()));
+                regionCounts.merge(entityType, 1, Integer::sum);
             }
         }
-        if (result.text().isEmpty()) return new Analysis(types, regions);
+        for (java.util.Map.Entry<String, Integer> entry : directCounts.entrySet()) {
+            if (regionCounts.getOrDefault(entry.getKey(), 0) < entry.getValue()) {
+                uncovered.add(entry.getKey());
+            }
+        }
+        if (result.text().isEmpty()) return new Analysis(types, regions, uncovered);
 
         for (PiiScanner scanner : textScanners) {
             List<PiiMatch> matches = scanner.scan(result.text(), new ScanContext());
             if (matches.isEmpty()) continue;
             types.add(scanner.entityType());
             for (PiiMatch match : matches) {
+                List<ModalityRegion> matchingRegions = new ArrayList<>();
                 for (ModalityRegion region : result.regions()) {
                     if (region.textStart() != null && region.textEnd() != null
                             && region.textStart() < match.end() && region.textEnd() > match.start()) {
+                        matchingRegions.add(region);
                         regions.add(new ModalityRegion(
                                 region.pageIndex(), region.x(), region.y(), region.width(), region.height(),
                                 scanner.entityType(), region.textStart(), region.textEnd()));
                     }
                 }
+                if (!hasCompleteTextCoverage(result.text(), match, matchingRegions)) {
+                    uncovered.add(scanner.entityType());
+                }
             }
         }
-        return new Analysis(types, regions);
+        return new Analysis(types, regions, uncovered);
+    }
+
+    private static boolean hasCompleteTextCoverage(
+            String text, PiiMatch match, List<ModalityRegion> regions) {
+        for (int offset = match.start(); offset < match.end(); offset++) {
+            char character = text.charAt(offset);
+            if (Character.isWhitespace(character) || Character.isSpaceChar(character)) continue;
+            boolean covered = false;
+            for (ModalityRegion region : regions) {
+                if (region.textStart() != null && region.textEnd() != null
+                        && region.textStart() <= offset && region.textEnd() > offset) {
+                    covered = true;
+                    break;
+                }
+            }
+            if (!covered) return false;
+        }
+        return true;
     }
 
     private static void validateRegions(ModalityScanResult result) {
+        if (result.entityTypes().stream().anyMatch(type -> type == null || type.isBlank())) {
+            throw new ModalitySecurityException("PDF scanner returned an invalid direct entity type");
+        }
         for (ModalityRegion region : result.regions()) {
             if (region.pageIndex() < 0
                     || !Double.isFinite(region.x()) || !Double.isFinite(region.y())
@@ -187,5 +230,5 @@ public final class ModalityGuard implements Interceptor {
         return List.copyOf(new LinkedHashSet<>(regions));
     }
 
-    private record Analysis(Set<String> types, List<ModalityRegion> regions) {}
+    private record Analysis(Set<String> types, List<ModalityRegion> regions, Set<String> uncovered) {}
 }

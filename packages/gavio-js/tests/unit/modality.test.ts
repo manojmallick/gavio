@@ -193,4 +193,45 @@ describe('PDF modality masking (F-SEC-11)', () => {
       .rejects.toBeInstanceOf(ModalitySecurityError)
     expect(adapter.received).toEqual([])
   })
+
+  const incompleteUrl = new URL(
+    '../../../../test-vectors/pii/pdf-incomplete-region-coverage.json',
+    import.meta.url,
+  )
+  const incompleteCases = JSON.parse(readFileSync(fileURLToPath(incompleteUrl), 'utf8')) as {
+    cases: Array<{
+      id: string
+      inputBytesHex: string
+      ocrText: string
+      entityTypes: string[]
+      regions: ModalityRegion[]
+    }>
+  }
+  for (const c of incompleteCases.cases) {
+    it(`fails before masking or dispatch when ${c.id}`, async () => {
+      const source = fromHex(c.inputBytesHex)
+      const adapter = new CapturingAdapter()
+      let maskCalls = 0
+      const g = new Gateway({ model: 'mock' }).withAdapter(adapter).use(modalityGuard({
+        scanners: [],
+        pdfScanners: [{
+          name: 'incomplete-vector',
+          scanPdf: () => ({ text: c.ocrText, entityTypes: c.entityTypes, regions: c.regions }),
+        }],
+        pdfMasker: {
+          mask: () => {
+            maskCalls += 1
+            return new Uint8Array([9])
+          },
+        },
+        onDetect: 'mask',
+      }))
+      await expect(g.complete({
+        messages: [{ role: 'user', content: 'q' }],
+        pdfs: [{ content: source }],
+      })).rejects.toBeInstanceOf(ModalitySecurityError)
+      expect(maskCalls).toBe(0)
+      expect(adapter.received).toEqual([])
+    })
+  }
 })

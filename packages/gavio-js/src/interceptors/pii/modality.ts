@@ -26,7 +26,7 @@ export interface ModalityRegion {
 export interface ModalityScanResult {
   /** OCR-extracted text (empty when none). Fed to the text PII scanners. */
   text: string
-  /** Direct entity detections, e.g. `['FACE']` from face detection. */
+  /** Direct detections, one entity type entry per occurrence in mask mode. */
   entityTypes: string[]
   /** Normalized page-relative regions; text spans let the guard map OCR matches. */
   regions?: ModalityRegion[]
@@ -107,6 +107,11 @@ export function modalityGuard(options: ModalityGuardOptions): Interceptor {
           const result = await scanner.scanPdf(pdf)
           if (onDetect === 'mask') validateRegions(result)
           const analysis = await analyze(result, textScanners)
+          if (onDetect === 'mask' && analysis.uncovered.size > 0) {
+            throw new ModalitySecurityError(
+              `PII detections lack complete mask regions for: ${[...analysis.uncovered].sort().join(', ')}`,
+            )
+          }
           for (const type of analysis.types) {
             found.add(type)
             docTypes.add(type)
@@ -159,8 +164,10 @@ export function modalityGuard(options: ModalityGuardOptions): Interceptor {
 async function analyze(
   result: ModalityScanResult,
   textScanners: PiiScanner[],
-): Promise<{ types: Set<string>; regions: ModalityRegion[] }> {
-  const found = new Set(result.entityTypes)
+): Promise<{ types: Set<string>; regions: ModalityRegion[]; uncovered: Set<string> }> {
+  const directTypes = result.entityTypes.map((entityType) => entityType.trim())
+  const found = new Set(directTypes)
+  const uncovered = new Set<string>()
   const regions: ModalityRegion[] = []
   for (const region of result.regions ?? []) {
     if (region.entityType?.trim()) {
@@ -169,26 +176,65 @@ async function analyze(
       regions.push({ ...region, entityType })
     }
   }
-  if (!result.text) return { types: found, regions }
+  const directCounts = new Map<string, number>()
+  const regionCounts = new Map<string, number>()
+  for (const entityType of directTypes) {
+    directCounts.set(entityType, (directCounts.get(entityType) ?? 0) + 1)
+  }
+  for (const region of regions) {
+    if (region.entityType !== undefined) {
+      regionCounts.set(region.entityType, (regionCounts.get(region.entityType) ?? 0) + 1)
+    }
+  }
+  for (const [entityType, count] of directCounts) {
+    if ((regionCounts.get(entityType) ?? 0) < count) uncovered.add(entityType)
+  }
+  if (!result.text) return { types: found, regions, uncovered }
   for (const scanner of textScanners) {
     const matches = await scanner.scan(result.text, new ScanContext())
     if (matches.length === 0) continue
     found.add(scanner.entityType)
     for (const match of matches) {
+      const matchingRegions: ModalityRegion[] = []
       for (const region of result.regions ?? []) {
         if (
           region.textStart !== undefined && region.textEnd !== undefined &&
           region.textStart < match.end && region.textEnd > match.start
         ) {
+          matchingRegions.push(region)
           regions.push({ ...region, entityType: scanner.entityType })
         }
       }
+      if (!hasCompleteTextCoverage(result.text, match.start, match.end, matchingRegions)) {
+        uncovered.add(scanner.entityType)
+      }
     }
   }
-  return { types: found, regions }
+  return { types: found, regions, uncovered }
+}
+
+function hasCompleteTextCoverage(
+  text: string,
+  start: number,
+  end: number,
+  regions: ModalityRegion[],
+): boolean {
+  for (let offset = start; offset < end; offset++) {
+    if (/\s/u.test(text[offset] ?? '')) continue
+    if (!regions.some(
+      (region) => region.textStart !== undefined && region.textEnd !== undefined &&
+        region.textStart <= offset && region.textEnd > offset,
+    )) {
+      return false
+    }
+  }
+  return true
 }
 
 function validateRegions(result: ModalityScanResult): void {
+  if (result.entityTypes.some((entityType) => !entityType.trim())) {
+    throw new ModalitySecurityError('PDF scanner returned an invalid direct entity type')
+  }
   for (const region of result.regions ?? []) {
     const values = [region.x, region.y, region.width, region.height]
     if (

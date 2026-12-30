@@ -52,9 +52,13 @@ class PdfModalityGuardTest {
     }
 
     private static Path vectorFile() {
+        return vectorFile("pdf-region-masking.json");
+    }
+
+    private static Path vectorFile(String fileName) {
         Path dir = Path.of("").toAbsolutePath();
         while (dir != null) {
-            Path candidate = dir.resolve("test-vectors/pii/pdf-region-masking.json");
+            Path candidate = dir.resolve("test-vectors/pii").resolve(fileName);
             if (Files.isRegularFile(candidate)) return candidate;
             dir = dir.getParent();
         }
@@ -91,7 +95,12 @@ class PdfModalityGuardTest {
 
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> cases() throws IOException {
-        Map<String, Object> payload = io.gavio.json.Json.parseObject(Files.readString(vectorFile()));
+        return cases("pdf-region-masking.json");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> cases(String fileName) throws IOException {
+        Map<String, Object> payload = io.gavio.json.Json.parseObject(Files.readString(vectorFile(fileName)));
         return (List<Map<String, Object>>) (List<?>) payload.get("cases");
     }
 
@@ -147,6 +156,34 @@ class PdfModalityGuardTest {
                     assertEquals(((Number) region.get("height")).doubleValue(), actual.height());
                     assertEquals(region.get("entityType").toString(), actual.entityType());
                 }
+            }));
+        }
+        return tests.stream();
+    }
+
+    @TestFactory
+    Stream<DynamicTest> incompleteDetectionCoverageStopsBeforeMasking() throws IOException {
+        List<DynamicTest> tests = new ArrayList<>();
+        for (Map<String, Object> vector : cases("pdf-incomplete-region-coverage.json")) {
+            String id = vector.get("id").toString();
+            tests.add(DynamicTest.dynamicTest("incomplete:" + id, () -> {
+                PdfModalityScanner scanner = scannerWith(result(vector));
+                int[] maskCalls = {0};
+                PdfMasker masker = (pdf, regions) -> {
+                    maskCalls[0]++;
+                    return new byte[] {9};
+                };
+                CapturingProvider provider = new CapturingProvider();
+                Gateway gateway = Gateway.builder().adapter(provider).model("mock")
+                        .use(new ModalityGuard(List.of(), List.of(scanner), null, "mask", masker))
+                        .build();
+                byte[] source = fromHex(vector.get("inputBytesHex").toString());
+                CompletionException failure = assertThrows(CompletionException.class,
+                        () -> gateway.complete(GavioRequest.builder().model("mock")
+                                .pdf(new PdfInput(source)).message("user", "q").build()).join());
+                assertInstanceOf(ModalitySecurityException.class, failure.getCause());
+                assertEquals(0, maskCalls[0]);
+                assertEquals(0, provider.received.size());
             }));
         }
         return tests.stream();

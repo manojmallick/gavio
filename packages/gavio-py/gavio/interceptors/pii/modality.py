@@ -35,7 +35,7 @@ class ModalityRegion:
 class ModalityScanResult:
     #: OCR-extracted text (empty when none). Fed to the text PII scanners.
     text: str = ""
-    #: Direct entity detections, e.g. ``["FACE"]`` from face detection.
+    #: Direct detections, one entity type entry per occurrence in mask mode.
     entity_types: list[str] = field(default_factory=list)
     #: Normalized page-relative regions; text spans map OCR matches to boxes.
     regions: list[ModalityRegion] = field(default_factory=list)
@@ -134,7 +134,7 @@ class ModalityGuard(Interceptor):
 
         for image in request.images:
             for scanner in self.scanners:
-                types, _ = self._analyze(scanner.scan(image))
+                types, _, _ = self._analyze(scanner.scan(image))
                 found.update(types)
                 image_found.update(types)
 
@@ -148,7 +148,12 @@ class ModalityGuard(Interceptor):
                 result = scanner.scan_pdf(pdf)
                 if self.on_detect == "mask":
                     _validate_regions(result)
-                types, regions = self._analyze(result)
+                types, regions, uncovered = self._analyze(result)
+                if self.on_detect == "mask" and uncovered:
+                    raise ModalitySecurityError(
+                        "PII detections lack complete mask regions for: "
+                        f"{', '.join(sorted(uncovered))}"
+                    )
                 found.update(types)
                 doc_types.update(types)
                 doc_regions.extend(regions)
@@ -193,8 +198,12 @@ class ModalityGuard(Interceptor):
                 raise ModalitySecurityError("PDF masking failed before provider dispatch") from exc
         return request.copy_with_pdfs(masked)
 
-    def _analyze(self, result: ModalityScanResult) -> tuple[set[str], list[ModalityRegion]]:
-        found = set(result.entity_types)
+    def _analyze(
+        self, result: ModalityScanResult
+    ) -> tuple[set[str], list[ModalityRegion], set[str]]:
+        direct_types = [entity_type.strip() for entity_type in result.entity_types]
+        found = set(direct_types)
+        uncovered: set[str] = set()
         regions: list[ModalityRegion] = []
         for region in result.regions:
             if region.entity_type and region.entity_type.strip():
@@ -206,8 +215,18 @@ class ModalityGuard(Interceptor):
                         entity_type, region.text_start, region.text_end,
                     )
                 )
+        direct_counts: dict[str, int] = {}
+        region_counts: dict[str, int] = {}
+        for entity_type in direct_types:
+            direct_counts[entity_type] = direct_counts.get(entity_type, 0) + 1
+        for region in regions:
+            if region.entity_type is not None:
+                region_counts[region.entity_type] = region_counts.get(region.entity_type, 0) + 1
+        for entity_type, count in direct_counts.items():
+            if region_counts.get(entity_type, 0) < count:
+                uncovered.add(entity_type)
         if not result.text:
-            return found, regions
+            return found, regions, uncovered
 
         for scanner in self.text_scanners:
             matches = scanner.scan(result.text, ScanContext())
@@ -215,6 +234,7 @@ class ModalityGuard(Interceptor):
                 continue
             found.add(scanner.entity_type)
             for match in matches:
+                matching_regions: list[ModalityRegion] = []
                 for region in result.regions:
                     if (
                         region.text_start is not None
@@ -222,16 +242,42 @@ class ModalityGuard(Interceptor):
                         and region.text_start < match.end
                         and region.text_end > match.start
                     ):
+                        matching_regions.append(region)
                         regions.append(
                             ModalityRegion(
                                 region.page_index, region.x, region.y, region.width, region.height,
                                 scanner.entity_type, region.text_start, region.text_end,
                             )
                         )
-        return found, regions
+                if not _has_complete_text_coverage(
+                    result.text, match.start, match.end, matching_regions
+                ):
+                    uncovered.add(scanner.entity_type)
+        return found, regions, uncovered
+
+
+def _has_complete_text_coverage(
+    text: str, start: int, end: int, regions: list[ModalityRegion]
+) -> bool:
+    for offset in range(start, end):
+        if text[offset].isspace():
+            continue
+        if not any(
+            region.text_start is not None
+            and region.text_end is not None
+            and region.text_start <= offset < region.text_end
+            for region in regions
+        ):
+            return False
+    return True
 
 
 def _validate_regions(result: ModalityScanResult) -> None:
+    if any(
+        not isinstance(entity_type, str) or not entity_type.strip()
+        for entity_type in result.entity_types
+    ):
+        raise ModalitySecurityError("PDF scanner returned an invalid direct entity type")
     for region in result.regions:
         values = (region.x, region.y, region.width, region.height)
         if (
