@@ -14,7 +14,7 @@ source worktrees.
 ## Validator development check
 
 ```bash
-python3 benchmarks/g5d/test_validate.py
+python3 -m pytest -q benchmarks/g5d/test_validate.py benchmarks/g5d/test_scaling.py benchmarks/g5d/test_process_runner.py benchmarks/g5d/test_python_worker.py
 ```
 
 The validator expects a bundle with a `manifest`, plus a baseline and candidate
@@ -41,6 +41,28 @@ evidence. The full evidence run remains open until the process runner, three
 SDK adapters, cross-SDK scaling, and full release scoring are complete. A
 release-mode bundle remains ineligible until those execution and scoring gates
 are independently verified.
+
+## Python process smoke
+
+The Python smoke runner launches a fresh process for each selected baseline and
+candidate side. It covers direct mock, candidate metadata-only, durable local
+audit with `fsync`, and buffered Gateway streaming. It uses two restarts, one
+warmup, and two observations by default. It requires clean worktrees for the
+`v4.1.0` baseline tag and candidate commit.
+
+```bash
+git worktree add --detach /tmp/g5d-baseline-v4.1.0 v4.1.0
+python3 benchmarks/g5d/process_runner.py \
+  --baseline-tree /tmp/g5d-baseline-v4.1.0 \
+  --candidate-tree . \
+  --output /tmp/g5d-python-smoke.json
+python3 benchmarks/g5d/validate.py /tmp/g5d-python-smoke.json
+```
+
+This smoke bundle is intentionally partial. It omits the PostgreSQL shared-
+budget variant and the JavaScript and Java adapters. The report therefore has
+`selectedProcessMatrixComplete: true`, `processMatrixComplete: false`, and
+`releaseEvidenceEligible: false`. Smoke timing values are diagnostic only.
 
 ## File-journal scaling preflight
 

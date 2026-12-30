@@ -94,6 +94,12 @@ def smoke_bundle() -> dict:
                         "variant": variant_id,
                         "pairId": pair_id,
                         "restart": 1,
+                        "runSequence": (
+                            1
+                            if (variant_id == "existing-stable-build")
+                            == (pair_order == "baseline-first")
+                            else 2
+                        ),
                         "sourceCommit": source_commit,
                         "pairOrder": pair_order,
                         "fixtureDigest": fixture_digest,
@@ -234,6 +240,48 @@ class G5dValidationTests(unittest.TestCase):
         ):
             validate_bundle(bundle)
 
+    def test_partial_smoke_matrix_is_valid_but_not_full_or_release_eligible(
+        self,
+    ) -> None:
+        bundle = smoke_bundle()
+        selected_variants = [
+            "direct-mock",
+            "candidate-metadata-only",
+            "candidate-durable-local-audit",
+            "candidate-streaming",
+        ]
+        bundle["manifest"]["selectedSdks"] = ["python"]
+        bundle["manifest"]["selectedVariants"] = selected_variants
+        bundle["manifest"]["runtimeMatrix"] = {"python": "3.11.4"}
+        bundle["processRuns"] = [
+            run
+            for run in bundle["processRuns"]
+            if run["sdk"] == "python" and run["pairId"] in selected_variants
+        ]
+        bundle["aaControls"] = [
+            control for control in bundle["aaControls"] if control["sdk"] == "python"
+        ]
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+
+        result = validate_bundle(bundle)
+
+        self.assertFalse(result["processMatrixComplete"])
+        self.assertTrue(result["selectedProcessMatrixComplete"])
+        self.assertFalse(result["releaseEvidenceEligible"])
+        self.assertEqual(result["selectedSdks"], ["python"])
+        self.assertEqual(result["selectedVariants"], selected_variants)
+        self.assertEqual(len(result["pairedComparisonsToStableBuild"]), 4)
+        self.assertEqual(len(result["proposedPerformanceGates"]), 1)
+
+    def test_release_mode_rejects_partial_sdk_or_variant_selection(self) -> None:
+        bundle = smoke_bundle()
+        bundle["manifest"]["mode"] = "release"
+        bundle["manifest"]["selectedSdks"] = ["python"]
+        with self.assertRaisesRegex(
+            EvidenceError, "full SDK and candidate-variant matrix"
+        ):
+            validate_bundle(bundle)
+
     def test_baseline_and_candidate_must_share_pair_order(self) -> None:
         bundle = smoke_bundle()
         candidate_run = next(
@@ -255,6 +303,20 @@ class G5dValidationTests(unittest.TestCase):
         bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
         with self.assertRaisesRegex(
             EvidenceError, "must be the baseline or candidate side"
+        ):
+            validate_bundle(bundle)
+
+    def test_pair_run_sequence_must_match_declared_order(self) -> None:
+        bundle = smoke_bundle()
+        run = next(
+            run
+            for run in bundle["processRuns"]
+            if run["sdk"] == "python" and run["variant"] == "direct-mock"
+        )
+        run["runSequence"] = 1 if run["runSequence"] == 2 else 2
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(
+            EvidenceError, "runSequence conflicts with pairOrder"
         ):
             validate_bundle(bundle)
 
