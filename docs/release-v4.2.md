@@ -46,13 +46,12 @@ and provisional target results. A Python file-journal scaling preflight and
 runner are also in place, with explicit host/runtime pinning and a checksummed
 sample budget. Protocol schema v2 gives every baseline/candidate process pair a
 shared `pairId` and `pairOrder`. It records a fresh baseline process for each
-candidate comparison. Partial Python and JavaScript smoke runners exercise
-direct mock, metadata-only, durable local audit, PostgreSQL shared-budget, and
-buffered streaming paths. The dedicated PostgreSQL CI job runs each SDK's
-shared-budget path with an isolated schema and a fresh-process baseline
-comparison. The Java adapter, cross-SDK scaling, the full release runner, and
-release scoring remain open, so this work does not complete the G5d release
-gate.
+candidate comparison. Partial Python, JavaScript, and Java smoke runners
+exercise direct mock, metadata-only, durable local audit, PostgreSQL
+shared-budget, and buffered streaming paths. The dedicated PostgreSQL CI job
+runs each SDK's shared-budget path with an isolated schema and a fresh-process
+baseline comparison. Cross-SDK scaling, the full release runner, and release
+scoring remain open, so this work does not complete the G5d release gate.
 
 The current [`governance-store` pilot](../benchmarks/governance-store/README.md)
 measures a paired reservation and settlement against the in-memory store and
