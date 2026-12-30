@@ -77,6 +77,13 @@ journal size before each block. Measure lock wait, reserve, settle, recovery,
 storage growth, and tail latency. Compare repeated reopen with long-running
 operation. Do not mix store-only timing with end-to-end overhead.
 
+The current Python, JavaScript, and Java `Gateway.stream` implementations
+buffer provider chunks until post-interceptors finish, then emit the completed
+response. Record provider first-chunk latency separately from the first
+caller-visible event and total completion. The first caller-visible event can
+therefore coincide with completion. Report this as buffered Gateway output,
+not incremental user-visible streaming.
+
 The current Python, JavaScript, and Java JSONL sinks do not sync each record
 before acknowledging the write. Issue [#227](https://github.com/manojmallick/gavio/issues/227)
 adds an opt-in file-sync mode. The durable-audit variant is eligible only when
