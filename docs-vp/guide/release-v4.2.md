@@ -38,6 +38,14 @@ independent evidence. No score of 4/5 or higher is claimed by this plan.
 
 ## G5d runtime overhead and durability protocol
 
+The machine-readable [G5d protocol](https://github.com/manojmallick/gavio/blob/main/benchmarks/g5d/spec.json)
+and [evidence validator](https://github.com/manojmallick/gavio/blob/main/benchmarks/g5d/README.md)
+are in place. They validate the six-variant process matrix and artifact shape.
+The validator also emits percentile summaries, restart-level stable-build
+comparisons, A/A noise classifications, and provisional target results. The
+process runner, SDK adapters, scaling harness, and release report remain open,
+so this work does not close the G5d release gate.
+
 The current [`governance-store` pilot](https://github.com/manojmallick/gavio/blob/main/benchmarks/governance-store/README.md)
 measures a paired reservation and settlement against the in-memory store and
 the same-host file journal. The recorded pilot used one fresh process per SDK.
@@ -84,12 +92,12 @@ caller-visible event and total completion. The first caller-visible event can
 therefore coincide with completion. Report this as buffered Gateway output,
 not incremental user-visible streaming.
 
-The current Python, JavaScript, and Java JSONL sinks do not sync each record
-before acknowledging the write. Issue [#227](https://github.com/manojmallick/gavio/issues/227)
-adds an opt-in file-sync mode. The durable-audit variant is eligible only when
-that mode and its tests are present in the selected v4.2 source snapshot. The
-benchmark must report the sync setting and must not imply protection from
-power loss beyond the documented operating-system and storage guarantees.
+PR [#228](https://github.com/manojmallick/gavio/pull/228) adds opt-in file sync
+to the Python, JavaScript, and Java JSONL sinks. The durable-audit variant is
+eligible only when that mode and its tests are present in the selected v4.2
+source snapshot. The benchmark must report the sync setting and must not imply
+protection from power loss beyond the documented operating-system and storage
+guarantees.
 
 For the original counter-only scope, the proposed target is less than 1 ms
 median added latency against the direct mock and no more than 15% p95
@@ -136,9 +144,9 @@ scope-controlled v4.2 release branch based on the feature-complete state at
 [PR #211](https://github.com/manojmallick/gavio/pull/211), audit intervening
 commits, and review backports of the release-workflow changes from PRs #219
 and #221, plus the stable-gate and roadmap updates from PR #223. Run the full
-release checks on that candidate. If the file-sync change from issue #227 is
-merged on `main`, include it in the v4.2 source audit and backport it with its
-cross-SDK tests before running the durable-audit variant. This recommendation
+release checks on that candidate. Include PR #228 in the v4.2 source audit and
+backport it with its cross-SDK tests before running the durable-audit variant.
+This recommendation
 preserves the roadmap's version order while keeping v4.3 work for its own
 release. The owner must confirm the source boundary before any version bump.
 
