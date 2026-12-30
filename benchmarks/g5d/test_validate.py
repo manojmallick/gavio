@@ -7,6 +7,7 @@ import unittest
 
 from validate import (
     EvidenceError,
+    canonical_json_digest,
     classify_aa_noise,
     nearest_rank,
     raw_samples_digest,
@@ -107,9 +108,86 @@ def smoke_bundle() -> dict:
         "manifest": manifest,
         "processRuns": runs,
         "aaControls": aa,
+        "scalingRuns": [],
     }
     manifest["rawSamplesDigest"] = raw_samples_digest(bundle)
     return bundle
+
+
+def scaling_preflight() -> dict:
+    from validate import SPEC
+
+    cases = [
+        {
+            "journalEntries": entries,
+            "workers": workers,
+            "preflightWallSeconds": 0.1,
+            "recoveryUs": 5.0,
+            "preflightSampleCount": workers,
+        }
+        for entries in SPEC["scalingStudy"]["journalEntries"]
+        for workers in SPEC["scalingStudy"]["workers"]
+    ]
+    preflight = {
+        "schemaVersion": 1,
+        "benchmark": "g5d-journal-scaling-preflight",
+        "sourceCommit": "2" * 40,
+        "workingTreeDirty": False,
+        "runner": {
+            "os": "test",
+            "arch": "test",
+            "cpuModel": "test",
+            "cpuCount": 1,
+            "python": "3.11.4",
+        },
+        "targetSeconds": 60,
+        "maxIterationsPerWorker": 100,
+        "cases": cases,
+        "estimatedSecondsPerIterationPerWorker": 1.2,
+        "recommendedIterationsPerWorker": 1,
+        "estimatedTotalSeconds": 1.2,
+        "sampleBudgetFitsTarget": True,
+    }
+    preflight["preflightDigest"] = canonical_json_digest(preflight)
+    return preflight
+
+
+def scaling_run_matrix(preflight_digest: str) -> list[dict]:
+    from validate import SPEC
+
+    runs = []
+    for entries in SPEC["scalingStudy"]["journalEntries"]:
+        for workers in SPEC["scalingStudy"]["workers"]:
+            sample_count = workers
+            runs.append(
+                {
+                    "sdk": SPEC["scalingStudy"]["sdk"],
+                    "journalEntries": entries,
+                    "workers": workers,
+                    "iterationsPerWorker": 1,
+                    "sampleCount": sample_count,
+                    "sampleBudgetPredeclared": True,
+                    "preflightDigest": preflight_digest,
+                    "samples": {
+                        "lockWaitUs": [1.0] * (sample_count * 2),
+                        "reserveUs": [2.0] * sample_count,
+                        "settleUs": [3.0] * sample_count,
+                        "tailLatencyUs": [5.0] * sample_count,
+                        "recoveryUs": 7.0,
+                        "storageBytes": 1000 + entries,
+                        "storageGrowthBytes": 32,
+                        "throughputPerSecond": 100.0,
+                    },
+                    "checks": {
+                        "pass": True,
+                        "seedEntriesRecovered": entries,
+                        "completedPairs": sample_count,
+                        "reservedUsd": "0.000000000000",
+                        "journalSha256": "sha256:" + "d" * 64,
+                    },
+                }
+            )
+    return runs
 
 
 class G5dValidationTests(unittest.TestCase):
@@ -181,6 +259,45 @@ class G5dValidationTests(unittest.TestCase):
         bundle = smoke_bundle()
         bundle["processRuns"][0]["samples"]["latencyUs"][0] = 999.0
         with self.assertRaisesRegex(EvidenceError, "fail their checksum"):
+            validate_bundle(bundle)
+
+    def test_scaling_matrix_requires_predeclared_samples_and_reports_percentiles(
+        self,
+    ) -> None:
+        bundle = smoke_bundle()
+        preflight = scaling_preflight()
+        bundle["scalingPreflight"] = preflight
+        bundle["scalingRuns"] = scaling_run_matrix(preflight["preflightDigest"])
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        result = validate_bundle(bundle)
+        self.assertTrue(result["scalingMatrixComplete"])
+        self.assertFalse(result["protocolComplete"], "smoke data is not a release run")
+        self.assertEqual(len(result["scalingMetrics"]), 12)
+        self.assertEqual(
+            result["scalingMetrics"][0]["metrics"]["tailLatencyUs"]["p95"], 5.0
+        )
+
+    def test_scaling_run_without_predeclared_budget_is_rejected(self) -> None:
+        bundle = smoke_bundle()
+        preflight = scaling_preflight()
+        bundle["scalingPreflight"] = preflight
+        bundle["scalingRuns"] = scaling_run_matrix(preflight["preflightDigest"])
+        bundle["scalingRuns"][0]["sampleBudgetPredeclared"] = False
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(EvidenceError, "was not predeclared"):
+            validate_bundle(bundle)
+
+    def test_scaling_preflight_requires_clean_candidate_source(self) -> None:
+        bundle = smoke_bundle()
+        preflight = scaling_preflight()
+        preflight["workingTreeDirty"] = True
+        preflight["preflightDigest"] = canonical_json_digest(
+            {key: value for key, value in preflight.items() if key != "preflightDigest"}
+        )
+        bundle["scalingPreflight"] = preflight
+        bundle["scalingRuns"] = scaling_run_matrix(preflight["preflightDigest"])
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(EvidenceError, "source worktree must be clean"):
             validate_bundle(bundle)
 
     def test_non_object_bundle_is_rejected(self) -> None:

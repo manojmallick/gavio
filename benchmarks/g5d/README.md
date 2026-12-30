@@ -21,9 +21,9 @@ The validator expects a bundle with a `manifest`, one `processRuns` entry for
 each SDK, variant, and restart, plus one identical-binary A/A control per SDK
 and restart. Each process entry carries raw observation arrays, a fixture
 digest, a source commit, and correctness self-checks. The manifest includes a
-canonical JSON SHA-256 digest over all process and A/A raw samples. The
-durable-audit variant
-must report `fsyncEnabled: true` and zero dropped records. The streaming
+canonical JSON SHA-256 digest over all process, A/A, and scaling raw samples.
+The durable-audit variant must report `fsyncEnabled: true` and zero dropped
+records. The streaming
 variant reports provider first chunk, first caller-visible event, and complete
 stream separately.
 
@@ -32,6 +32,43 @@ summaries, restart-level p50/p95 deltas against the stable build, A/A noise
 classifications, and provisional target results. A complete smoke bundle
 validates the artifact shape only and is always marked ineligible as release
 evidence. The full evidence run remains open until the process runner, three
-SDK adapters, preflighted scaling study, and release report are complete. A
-release-mode bundle remains ineligible until those execution and scaling gates
+SDK adapters, cross-SDK scaling, and full release scoring are complete. A
+release-mode bundle remains ineligible until those execution and scoring gates
 are independently verified.
+
+## File-journal scaling preflight
+
+The separate scaling runner covers the Python `FileStrictBudgetStore` on a
+same-host local filesystem. It creates valid synthetic prior reservations with
+the Python SDK's journal encoder, checks the recovered totals, and measures
+lock wait, reserve, settle, recovery, storage, and tail latency. It does not
+claim cross-SDK scaling evidence.
+
+Run the full 12-condition preflight on the same clean source commit, machine,
+and runtime intended for the study. It uses one iteration per worker to
+estimate a budget and writes the proposed iteration count plus a checksum to
+the preflight file.
+
+```bash
+python3 benchmarks/g5d/scaling.py preflight \
+  --output /tmp/g5d-scaling-preflight.json \
+  --target-seconds 3600
+```
+
+Review the preflight report, then run with the declared budget. The runner
+rejects a changed preflight checksum, host/runtime mismatch, incomplete matrix,
+or a study whose minimum sample budget exceeds the target duration.
+
+```bash
+python3 benchmarks/g5d/scaling.py run \
+  --preflight /tmp/g5d-scaling-preflight.json \
+  --output-dir /tmp/g5d-scaling-runs \
+  --output /tmp/g5d-scaling-results.json
+```
+
+The run output contains `scalingPreflight` and `scalingRuns`, which are the
+corresponding fields for the main evidence bundle. The six-variant process
+runner that assembles that bundle is still open. The 100,000-entry preflight
+can be expensive because each operation replays the whole journal. Do not
+start the full run until the measured preflight and its sample budget have
+been reviewed.
