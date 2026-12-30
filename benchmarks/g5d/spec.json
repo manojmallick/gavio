@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "benchmark": "g5d-release",
   "baselineTag": "v4.1.0",
   "defaultRun": {
@@ -88,6 +88,24 @@
   },
   "pairedControls": {
     "randomizedOrder": true,
+    "pairIdentity": ["sdk", "candidateVariant", "restart"],
+    "processRunFields": [
+      "sdk",
+      "variant",
+      "pairId",
+      "restart",
+      "sourceCommit",
+      "pairOrder",
+      "fixtureDigest",
+      "samples",
+      "checks"
+    ],
+    "baselineProcessPerCandidatePair": true,
+    "pairedProcessRunsShareOrder": true,
+    "orderDerivation": {
+      "baselineCandidate": "balanced domain-separated SHA-256 schedule from manifest.seed",
+      "identicalBinaryAA": "balanced domain-separated SHA-256 schedule from manifest.seed"
+    },
     "identicalBinaryAA": true,
     "aaSource": "baseline",
     "classifyAsInconclusiveWhenAaP95DeltaAtLeastMeasuredMedianDelta": true

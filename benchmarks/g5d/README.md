@@ -5,7 +5,7 @@ for the G5d release study. The full process runner and SDK adapters are still
 being implemented. No result from a smoke test is release evidence.
 
 The protocol is in [`spec.json`](spec.json). It records the six variants, the
-default ten fresh processes with 100 warmups and 1,000 observations, the
+default ten fresh process restarts with 100 warmups and 1,000 observations, the
 separate store-scaling dimensions, required metrics, and proposed counter-only
 targets. The stable comparison build is `v4.1.0`. A release bundle must pin the
 full 40-character commit IDs for both baseline and v4.2 candidate and use clean
@@ -17,11 +17,17 @@ source worktrees.
 python3 benchmarks/g5d/test_validate.py
 ```
 
-The validator expects a bundle with a `manifest`, one `processRuns` entry for
-each SDK, variant, and restart, plus one identical-binary A/A control per SDK
-and restart. Each process entry carries raw observation arrays, a fixture
-digest, a source commit, and correctness self-checks. The manifest includes a
-canonical JSON SHA-256 digest over all process, A/A, and scaling raw samples.
+The validator expects a bundle with a `manifest`, plus a baseline and candidate
+process entry for every SDK, candidate variant, and restart. Both entries share
+the same `pairId` and `pairOrder`, and the baseline process is repeated for each
+candidate comparison. This keeps randomized pair ordering auditable instead of
+reusing one baseline sample set across unrelated pairs. One identical-binary
+A/A control is also required per SDK and restart. Each process entry carries
+raw observation arrays, a fixture digest, a source commit, and correctness
+self-checks. The validator derives a balanced order from the manifest seed and
+checks both sides of each pair against it. The manifest includes a canonical
+JSON SHA-256 digest over all
+process, A/A, and scaling raw samples.
 The durable-audit variant must report `fsyncEnabled: true` and zero dropped
 records. The streaming
 variant reports provider first chunk, first caller-visible event, and complete
