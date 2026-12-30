@@ -49,6 +49,9 @@ and cross-SDK domain examples.
 
 **v3.4.0** — [MCP governance](#mcp-governance-f-tool-09): per-server allow-lists,
 PII and secret redaction on MCP arguments and results, and metadata-only audit events.
+The v4.2 follow-up (`F-TOOL-10`) documents request-scoped state across replicas,
+consistent policy configuration, and audit aggregation limits in the
+[MCP governance guide](./mcp-governance.md).
 
 ---
 

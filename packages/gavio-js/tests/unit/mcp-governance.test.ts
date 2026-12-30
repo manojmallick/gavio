@@ -33,12 +33,42 @@ interface VectorCase {
   }
 }
 
+interface ReplicaScenario {
+  id: string
+  mode: 'sequential' | 'concurrent'
+  replica: 'replica-a' | 'replica-b'
+  traceId: string
+  server: string | null
+  tool: string
+  arguments: Record<string, unknown>
+  toolResult?: string
+  includeToolCall?: boolean
+  rawAuditValues: string[]
+  expected: {
+    status: 'ok' | 'blocked'
+    toolVisible: boolean
+    arguments?: Record<string, unknown>
+    mcpCalls: Array<{
+      server: string | null
+      tool: string
+      direction: 'call' | 'result'
+      action: 'allow' | 'deny' | 'redact'
+      redactedEntityTypes: string[]
+    }>
+  }
+}
+
 function vectors(): VectorCase[] {
   const text = readFileSync(join(process.cwd(), '../../test-vectors/mcp-governance/cases.json'), 'utf8')
   return (JSON.parse(text) as { cases: VectorCase[] }).cases
 }
 
-function mcpTool(server: string, name: string): ToolDefinition {
+function replicaVectors(): { allowedServers: string[]; scenarios: ReplicaScenario[] } {
+  const text = readFileSync(join(process.cwd(), '../../test-vectors/mcp-governance/replicas.json'), 'utf8')
+  return JSON.parse(text) as { allowedServers: string[]; scenarios: ReplicaScenario[] }
+}
+
+function mcpTool(server: string | null, name: string): ToolDefinition {
   return {
     name,
     description: '',
@@ -285,5 +315,93 @@ describe('MCP governance interceptor', () => {
     const restored = await piiAfter.call(pii, governed, ctx)
     expect(restored.toolCalls[0]!.arguments['iban']).toBe('[MCP_REDACTED:IBAN]')
     expect(JSON.stringify(restored.toolCalls[0]!.arguments)).not.toContain(IBAN)
+  })
+})
+
+describe('MCP governance across independent replicas', () => {
+  it('keeps decisions and audit metadata request-scoped under an interleaved schedule', async () => {
+    const sink = new CollectingSink()
+    const vectors = replicaVectors()
+    const replicas = {
+      'replica-a': {
+        guard: new McpGovernanceInterceptor({ allowedServers: vectors.allowedServers }),
+        audit: new AuditInterceptor({ sink, hashChain: false }),
+      },
+      'replica-b': {
+        guard: new McpGovernanceInterceptor({ allowedServers: vectors.allowedServers }),
+        audit: new AuditInterceptor({ sink, hashChain: false }),
+      },
+    }
+    const scenarios = vectors.scenarios
+
+    const runScenario = async (scenario: ReplicaScenario) => {
+      const replica = replicas[scenario.replica]
+      const messages: GavioRequest['messages'] = scenario.toolResult === undefined
+        ? [{ role: 'user', content: `Run ${scenario.id}` }]
+        : [
+            { role: 'user', content: `Run ${scenario.id}` },
+            {
+              role: 'tool',
+              name: scenario.tool,
+              toolCallId: `result-${scenario.traceId}`,
+              content: scenario.toolResult,
+            },
+          ]
+      const req = request([mcpTool(scenario.server, scenario.tool)], messages)
+      const ctx = new InterceptorContext({ traceId: scenario.traceId })
+      await replica.audit.before(req, ctx)
+      const filtered = await replica.guard.before(req, ctx)
+      expect(filtered.tools?.some((tool) => tool.name === scenario.tool)).toBe(scenario.expected.toolVisible)
+
+      if (scenario.toolResult !== undefined) {
+        const cleanResult = filtered.messages.find((message) => message.role === 'tool')?.content ?? ''
+        expect(cleanResult).not.toBe(scenario.toolResult)
+        for (const rawValue of scenario.rawAuditValues) expect(cleanResult).not.toContain(rawValue)
+      }
+
+      const toolCalls = scenario.includeToolCall === false
+        ? []
+        : [{ id: `call-${scenario.traceId}`, name: scenario.tool, arguments: scenario.arguments }]
+      const response = new GavioResponse({
+        traceId: scenario.traceId,
+        content: '',
+        model: 'mock',
+        provider: 'mock',
+        toolCalls,
+      })
+
+      if (scenario.expected.status === 'blocked') {
+        let blocked: unknown
+        try {
+          await replica.guard.after(response, ctx)
+        } catch (error) {
+          blocked = error
+        }
+        expect(blocked).toBeInstanceOf(McpGovernanceBlockedError)
+        await replica.audit.onError(blocked as Error, ctx)
+      } else {
+        const governed = await replica.guard.after(response, ctx)
+        if (scenario.expected.arguments !== undefined) {
+          expect(governed.toolCalls[0]?.arguments).toEqual(scenario.expected.arguments)
+        }
+        await replica.audit.after(governed, ctx)
+      }
+    }
+    for (const scenario of scenarios.filter((item) => item.mode === 'sequential')) {
+      await runScenario(scenario)
+    }
+    await Promise.all(
+      scenarios.filter((item) => item.mode === 'concurrent').map(runScenario),
+    )
+
+    expect(sink.records).toHaveLength(scenarios.length)
+    for (const scenario of scenarios) {
+      const record = sink.records.find((candidate) => candidate.traceId === scenario.traceId)
+      expect(record).toBeDefined()
+      expect(record?.status).toBe(scenario.expected.status)
+      expect(record?.mcpCalls).toEqual(scenario.expected.mcpCalls)
+      const serialized = JSON.stringify(record?.toJSON())
+      for (const rawValue of scenario.rawAuditValues) expect(serialized).not.toContain(rawValue)
+    }
   })
 })

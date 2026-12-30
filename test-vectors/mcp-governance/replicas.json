@@ -1,0 +1,166 @@
+{
+  "version": "1.0.0",
+  "allowedServers": ["payments"],
+  "scenarios": [
+    {
+      "id": "replica-a-redacts-call-and-result",
+      "mode": "sequential",
+      "replica": "replica-a",
+      "traceId": "mcp-replica-a-sensitive",
+      "server": "payments",
+      "tool": "transfer",
+      "arguments": {
+        "iban": "NL91ABNA0417164300",
+        "credential": "sk-ant-abcdef0123456789ABCDEF0123"
+      },
+      "toolResult": "Processed NL91ABNA0417164300 with credential sk-ant-abcdef0123456789ABCDEF0123",
+      "rawAuditValues": [
+        "NL91ABNA0417164300",
+        "sk-ant-abcdef0123456789ABCDEF0123"
+      ],
+      "expected": {
+        "status": "ok",
+        "toolVisible": true,
+        "arguments": {
+          "iban": "[MCP_REDACTED:IBAN]",
+          "credential": "[MCP_REDACTED:SECRET]"
+        },
+        "mcpCalls": [
+          {
+            "server": "payments",
+            "tool": "transfer",
+            "direction": "result",
+            "action": "redact",
+            "redactedEntityTypes": ["IBAN", "SECRET"]
+          },
+          {
+            "server": "payments",
+            "tool": "transfer",
+            "direction": "call",
+            "action": "redact",
+            "redactedEntityTypes": ["IBAN", "SECRET"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "replica-b-allows-clean-call",
+      "mode": "concurrent",
+      "replica": "replica-b",
+      "traceId": "mcp-replica-b-clean",
+      "server": "payments",
+      "tool": "transfer",
+      "arguments": {"memo": "invoice 82"},
+      "rawAuditValues": [],
+      "expected": {
+        "status": "ok",
+        "toolVisible": true,
+        "arguments": {"memo": "invoice 82"},
+        "mcpCalls": [
+          {
+            "server": "payments",
+            "tool": "transfer",
+            "direction": "call",
+            "action": "allow",
+            "redactedEntityTypes": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "replica-a-denies-unlisted-server",
+      "mode": "sequential",
+      "replica": "replica-a",
+      "traceId": "mcp-replica-a-denied",
+      "server": "unknown",
+      "tool": "transfer",
+      "arguments": {"contact": "ops@example.com"},
+      "rawAuditValues": ["ops@example.com"],
+      "expected": {
+        "status": "blocked",
+        "toolVisible": false,
+        "mcpCalls": [
+          {
+            "server": "unknown",
+            "tool": "transfer",
+            "direction": "call",
+            "action": "deny",
+            "redactedEntityTypes": ["EMAIL"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "replica-b-denies-missing-server",
+      "mode": "concurrent",
+      "replica": "replica-b",
+      "traceId": "mcp-replica-b-missing-server",
+      "server": null,
+      "tool": "lookup",
+      "arguments": {"query": "public status"},
+      "rawAuditValues": [],
+      "expected": {
+        "status": "blocked",
+        "toolVisible": false,
+        "mcpCalls": [
+          {
+            "server": null,
+            "tool": "lookup",
+            "direction": "call",
+            "action": "deny",
+            "redactedEntityTypes": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "replica-a-does-not-inherit-denial-state",
+      "mode": "sequential",
+      "replica": "replica-a",
+      "traceId": "mcp-replica-a-after-denial",
+      "server": "payments",
+      "tool": "transfer",
+      "arguments": {"memo": "invoice 83"},
+      "rawAuditValues": [],
+      "expected": {
+        "status": "ok",
+        "toolVisible": true,
+        "arguments": {"memo": "invoice 83"},
+        "mcpCalls": [
+          {
+            "server": "payments",
+            "tool": "transfer",
+            "direction": "call",
+            "action": "allow",
+            "redactedEntityTypes": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "replica-b-redacts-result-without-tool-call",
+      "mode": "concurrent",
+      "replica": "replica-b",
+      "traceId": "mcp-replica-b-result-only",
+      "server": "payments",
+      "tool": "transfer",
+      "arguments": {},
+      "toolResult": "Reference NL91ABNA0417164300",
+      "includeToolCall": false,
+      "rawAuditValues": ["Reference NL91ABNA0417164300"],
+      "expected": {
+        "status": "ok",
+        "toolVisible": true,
+        "mcpCalls": [
+          {
+            "server": "payments",
+            "tool": "transfer",
+            "direction": "result",
+            "action": "redact",
+            "redactedEntityTypes": ["IBAN"]
+          }
+        ]
+      }
+    }
+  ]
+}

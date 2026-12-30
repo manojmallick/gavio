@@ -45,6 +45,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 45 | **Self-hosted vLLM and TGI** — scripted local call, reported token usage, unknown self-hosted pricing, explicit live-call opt-in, and engine limits | [py](./python/45-self-hosted-vllm-tgi/) | [js](./javascript/45-self-hosted-vllm-tgi/) | [java](./java/45-self-hosted-vllm-tgi/) | no |
 | 46 | **Policy Routing and Fallback** — deterministic weighted selection, capability/region/estimated-cost filtering, transient retry, fallback, circuit status, and Inspector route attempts | [py](./python/46-policy-routing/) | [js](./javascript/46-policy-routing/) | [java](./java/46-policy-routing/) | no |
 | 47 | **PostgreSQL Shared Strict Budget** — optional database-backed reservations, exact settlement, and shared totals across SDKs | [py](./python/47-postgres-strict-budget/) | [js](./javascript/47-postgres-strict-budget/) | [java](./java/47-postgres-strict-budget/) | no |
+| 48 | **MCP Governance Across Replicas** — interleaved allow/deny decisions, request-scoped state, redaction, and metadata-only audit collection | [py](./python/48-mcp-multi-replica/) | [js](./javascript/48-mcp-multi-replica/) | [java](./java/48-mcp-multi-replica/) | no |
 
 Example 02 may use a real provider when `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set and otherwise falls back to the mock provider. Example
@@ -59,6 +60,9 @@ contact a provider.
 Example 47 requires PostgreSQL and the shared `V001` migration. Its folder
 contains one minimal store example per SDK, while the PostgreSQL CI harness
 tests restart, settlement, and concurrent cross-SDK admission.
+Example 48 runs offline with two independent MCP governance configurations.
+Its shared schedule is also exercised by the three SDK unit suites. It does
+not start a network load balancer or MCP server.
 
 ## Feature coverage
 
@@ -80,6 +84,7 @@ smallest runnable project for one feature family.
 | In-memory strict admission, concurrent holds, and exact settlement | `39` | — |
 | Same-host shared file journal, restart recovery, and cross-SDK reservation settlement | `40` | — |
 | Multi-process PostgreSQL shared-cap enforcement, atomic reserve, and exact settlement across SDKs | `47` | — |
+| MCP allow-list decisions and metadata-only audit isolation across independent replicas | `48` | — |
 | Progress-aware repeated-tool-call guard, blocked decision metadata, and recovery after a declared state change | `41` | — |
 | Runtime events, JSONL export, OTel spans, metrics | `05`, `08`, `15` | `22` |
 | Prompt registry, eval reports, CI-style gates, release bundles | `09`, `21`, `23` | `22` |

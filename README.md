@@ -326,14 +326,16 @@ compared side by side.
 | 45 | Self-hosted vLLM and TGI — scripted local call, token tracking, unknown self-hosted pricing, live opt-in, and engine limits | [py](./examples/python/45-self-hosted-vllm-tgi/) | [js](./examples/javascript/45-self-hosted-vllm-tgi/) | [java](./examples/java/45-self-hosted-vllm-tgi/) | no |
 | 46 | Policy Routing and Fallback — deterministic selection, capability/residency/estimate filters, retries, circuit-aware fallback, and Inspector attempts | [py](./examples/python/46-policy-routing/) | [js](./examples/javascript/46-policy-routing/) | [java](./examples/java/46-policy-routing/) | no |
 | 47 | PostgreSQL Shared Strict Budget — optional database-backed reservations, exact settlement, and shared totals across SDKs | [py](./examples/python/47-postgres-strict-budget/) | [js](./examples/javascript/47-postgres-strict-budget/) | [java](./examples/java/47-postgres-strict-budget/) | no |
+| 48 | MCP Governance Across Replicas — interleaved allow/deny decisions, request-scoped state, redaction, and metadata-only audit collection | [py](./examples/python/48-mcp-multi-replica/) | [js](./examples/javascript/48-mcp-multi-replica/) | [java](./examples/java/48-mcp-multi-replica/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. Examples 43 and 44 remain
 offline unless their explicit live-call opt-ins are set. Example 45 uses a
 scripted local server by default and requires `GAVIO_SELF_HOSTED_LIVE=1` before
 it contacts a running vLLM or TGI endpoint. Example 46 uses scripted adapters
-and does not contact a provider. The other examples run without provider
-credentials.
+and does not contact a provider. Example 48 uses two local interceptor
+configurations to demonstrate replica-scoped MCP decisions and metadata-only
+audit collection. The other examples run without provider credentials.
 
 ---
 

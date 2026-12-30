@@ -372,6 +372,14 @@
       "python": { "path": "examples/python/47-postgres-strict-budget", "skipRun": "Requires a PostgreSQL database and the shared V001 migration" },
       "javascript": { "path": "examples/javascript/47-postgres-strict-budget", "skipRun": "Requires a PostgreSQL database and the shared V001 migration" },
       "java": { "path": "examples/java/47-postgres-strict-budget", "skipRun": "Requires a PostgreSQL database and the shared V001 migration" }
+    },
+    {
+      "id": "48",
+      "title": "MCP Governance Across Replicas",
+      "needsKey": "no",
+      "python": { "path": "examples/python/48-mcp-multi-replica" },
+      "javascript": { "path": "examples/javascript/48-mcp-multi-replica" },
+      "java": { "path": "examples/java/48-mcp-multi-replica" }
     }
   ]
 }

@@ -105,3 +105,31 @@ registered.
 
 The shared cross-SDK vectors are in
 [`test-vectors/mcp-governance/cases.json`](../test-vectors/mcp-governance/cases.json).
+
+## Multiple replicas
+
+Every request gets a fresh `InterceptorContext`. MCP tool bindings and
+governance events are stored on that request context, so two independently
+constructed `McpGovernanceInterceptor` instances can process interleaved calls
+without sticky sessions or a shared per-request state store. Configure each
+replica with the same allow-list and policy revision. Gavio does not distribute
+policy updates or detect configuration drift between replicas.
+
+Create the `AuditInterceptor` per replica and send its records to an
+application-owned shared `AuditSink` when centralized collection is needed.
+Records retain MCP server/tool identifiers, the allow/deny/redact action, and
+redaction categories, without raw arguments or tool results. Sink durability,
+retry behavior, deduplication, and ordering belong to the sink implementation.
+Enabling `hashChain` on separate replica-local audit interceptors creates
+separate chains. A shared sink alone does not provide one globally ordered
+hash chain. Use a central serialized chain writer or verify each replica chain
+independently when that property is required.
+
+[`test-vectors/mcp-governance/replicas.json`](../test-vectors/mcp-governance/replicas.json)
+defines an interleaved allow, deny, redaction, and recovery schedule. The
+Python, JavaScript, and Java unit suites run it with two independent
+interceptor configurations and a shared collecting sink. Example 48 runs an
+offline scripted demonstration in each SDK. These checks cover request-state
+isolation and SDK parity in one process. They do not exercise separate OS
+processes, network failures, a real load balancer, or production sink
+durability.
