@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 from gavio import Gateway
@@ -80,6 +81,48 @@ async def test_jsonl_purge_no_match_returns_zero(tmp_path) -> None:
 async def test_purge_missing_file_returns_zero(tmp_path) -> None:
     sink = JsonlSink(tmp_path / "none.jsonl")
     assert await sink.purge("u1") == 0
+
+
+async def test_jsonl_fsync_syncs_each_record_before_returning(tmp_path, monkeypatch) -> None:
+    from gavio.interceptors.audit.sinks import jsonl as jsonl_module
+
+    synced: list[int] = []
+    monkeypatch.setattr(jsonl_module.os, "fsync", lambda fd: synced.append(fd))
+    path = tmp_path / "audit.jsonl"
+    sink = JsonlSink(path, fsync=True)
+
+    await sink.write(_rec("u1", "t1"))
+    await sink.write(_rec("u2", "t2"))
+
+    assert len(synced) == 2
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [line["trace_id"] for line in lines] == ["t1", "t2"]
+
+
+async def test_jsonl_default_does_not_sync_each_record(tmp_path, monkeypatch) -> None:
+    from gavio.interceptors.audit.sinks import jsonl as jsonl_module
+
+    synced: list[int] = []
+    monkeypatch.setattr(jsonl_module.os, "fsync", lambda fd: synced.append(fd))
+    await JsonlSink(tmp_path / "audit.jsonl").write(_rec(None))
+
+    assert synced == []
+
+
+async def test_jsonl_fsync_concurrent_writes_remain_complete(tmp_path) -> None:
+    path = tmp_path / "audit.jsonl"
+    sink = JsonlSink(path, fsync=True)
+
+    def write_one(index: int) -> None:
+        asyncio.run(sink.write(_rec(None, f"t{index}")))
+
+    await asyncio.gather(
+        *(asyncio.to_thread(write_one, i) for i in range(12))
+    )
+
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    assert len(lines) == 12
+    assert {line["trace_id"] for line in lines} == {f"t{i}" for i in range(12)}
 
 
 async def test_stdout_sink_purge_is_noop() -> None:

@@ -12,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -87,5 +89,41 @@ class ErasureTest {
         assertEquals(0, sink.purge("nobody").join()); // file not yet written
         sink.write(rec("u1", "t1")).join();
         assertEquals(0, sink.purge("nobody").join());
+    }
+
+    @Test
+    void fsyncSinkAppendsRecordsThatCanBeReopened(@TempDir Path dir) throws Exception {
+        Path path = dir.resolve("audit.jsonl");
+        JsonlSink sink = new JsonlSink(path, true);
+
+        sink.write(rec("u1", "t1")).join();
+        assertEquals(1, Files.readAllLines(path).size());
+        sink.write(rec("u2", "t2")).join();
+
+        List<String> lines = Files.readAllLines(path);
+        assertEquals(2, lines.size());
+        assertEquals("t1", Json.parseObject(lines.get(0)).get("trace_id"));
+        assertEquals("t2", Json.parseObject(lines.get(1)).get("trace_id"));
+    }
+
+    @Test
+    void fsyncSinkSerializesConcurrentWritesAsCompleteRecords(@TempDir Path dir) throws Exception {
+        Path path = dir.resolve("audit.jsonl");
+        JsonlSink sink = new JsonlSink(path, true);
+        ExecutorService workers = Executors.newFixedThreadPool(4);
+        try {
+            List<CompletableFuture<Void>> writes = new ArrayList<>();
+            for (int i = 0; i < 12; i++) {
+                final int index = i;
+                writes.add(CompletableFuture.runAsync(() -> sink.write(rec("u1", "t" + index)).join(), workers));
+            }
+            CompletableFuture.allOf(writes.toArray(CompletableFuture[]::new)).join();
+        } finally {
+            workers.shutdown();
+        }
+
+        List<String> lines = Files.readAllLines(path);
+        assertEquals(12, lines.size());
+        assertEquals(12, lines.stream().map(line -> Json.parseObject(line).get("trace_id")).distinct().count());
     }
 }
