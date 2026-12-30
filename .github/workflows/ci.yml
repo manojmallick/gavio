@@ -137,6 +137,10 @@ jobs:
           python ../../benchmarks/g5d/process_runner.py \
             --baseline-tree "$RUNNER_TEMP/g5d-baseline-v4.1.0" \
             --candidate-tree "$GITHUB_WORKSPACE" \
+            --variant direct-mock \
+            --variant candidate-metadata-only \
+            --variant candidate-durable-local-audit \
+            --variant candidate-streaming \
             --output "$RUNNER_TEMP/g5d-python-smoke.json"
           python ../../benchmarks/g5d/validate.py "$RUNNER_TEMP/g5d-python-smoke.json"
 
@@ -317,9 +321,15 @@ jobs:
       - name: Install and build JavaScript SDK
         working-directory: packages/gavio-js
         run: npm ci && npm run build
-      - name: Run SDK lifecycle tests and cross-SDK shared-cap race
+      - name: Prepare the tagged G5d baseline worktree
+        working-directory: ${{ github.workspace }}
+        run: |
+          git fetch --no-tags origin refs/tags/v4.1.0:refs/tags/v4.1.0
+          git worktree add --detach "$RUNNER_TEMP/g5d-baseline-v4.1.0" v4.1.0
+      - name: Run SDK lifecycle tests, cross-SDK shared-cap race, and Python G5d smoke
         env:
           GAVIO_TEST_DATABASE_URL: postgresql://gavio@127.0.0.1:5432/gavio
+          GAVIO_G5D_BASELINE_TREE: ${{ runner.temp }}/g5d-baseline-v4.1.0
         run: node scripts/test-postgres-strict-budget.mjs
 
   # F-DX-13: examples must stay in parity across SDKs and must run against the

@@ -42,7 +42,9 @@ def test_python_worker_returns_valid_samples_for_each_supported_variant(
             assert len(result["samples"][metric]) == 2
 
 
-def test_python_process_smoke_does_not_claim_shared_budget_support() -> None:
+def test_python_process_smoke_lists_shared_budget_variant() -> None:
     from process_runner import SMOKE_VARIANTS
+    from python_worker import SUPPORTED_VARIANTS
 
-    assert "candidate-shared-budget" not in SMOKE_VARIANTS
+    assert "candidate-shared-budget" in SMOKE_VARIANTS
+    assert "candidate-shared-budget" in SUPPORTED_VARIANTS
