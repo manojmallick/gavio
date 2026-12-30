@@ -328,6 +328,7 @@ compared side by side.
 | 47 | PostgreSQL Shared Strict Budget — optional database-backed reservations, exact settlement, and shared totals across SDKs | [py](./examples/python/47-postgres-strict-budget/) | [js](./examples/javascript/47-postgres-strict-budget/) | [java](./examples/java/47-postgres-strict-budget/) | no |
 | 48 | MCP Governance Across Replicas — interleaved allow/deny decisions, request-scoped state, redaction, and metadata-only audit collection | [py](./examples/python/48-mcp-multi-replica/) | [js](./examples/javascript/48-mcp-multi-replica/) | [java](./examples/java/48-mcp-multi-replica/) | no |
 | 49 | PDF PII Masking Contract — normalized page regions, fail-closed masking, and sanitized bytes at a PDF-capable adapter | [py](./examples/python/49-pdf-pii-mask/) | [js](./examples/javascript/49-pdf-pii-mask/) | [java](./examples/java/49-pdf-pii-mask/) | no |
+| 50 | Streaming PII Judge — detect an IBAN across chunks, cancel provider generation, and emit only a safe prefix | [py](./examples/python/50-streaming-pii-judge/) | [js](./examples/javascript/50-streaming-pii-judge/) | [java](./examples/java/50-streaming-pii-judge/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. Examples 43 and 44 remain
@@ -340,6 +341,8 @@ audit collection. The other examples run without provider credentials.
 Example 49 uses synthetic scanner and masker doubles. Its opaque byte fixtures
 are not valid PDFs; it demonstrates the request boundary rather than OCR or
 real PDF redaction.
+Example 50 uses a scripted local stream. It verifies cancellation at a split
+IBAN and emits only the safe prefix before reporting a policy error.
 
 ---
 

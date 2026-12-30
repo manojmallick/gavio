@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from typing import Any
 
 from ..context import InterceptorContext
 from ..request import GavioRequest
@@ -43,3 +45,37 @@ class Interceptor(ABC):
     def dry_run_safe(self) -> bool:
         """If True, this interceptor still runs in dry-run mode (logs only)."""
         return True
+
+
+@dataclass(frozen=True)
+class StreamJudgeContext:
+    """Per-call state supplied to an incremental streaming hook."""
+
+    raw_text: str
+    output_text: str
+    chunk_index: int
+    final: bool = False
+    state: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class StreamDecision:
+    """Approved text from one streaming hook invocation."""
+
+    text: str
+    stop: bool = False
+    error: Exception | None = None
+
+
+class StreamingInterceptor(Interceptor, ABC):
+    """Post-interceptor that can inspect provider text one chunk at a time."""
+
+    @abstractmethod
+    async def on_stream_chunk(
+        self,
+        chunk: str,
+        stream: StreamJudgeContext,
+        ctx: InterceptorContext,
+    ) -> StreamDecision:
+        """Return approved text, or stop with an error after a safe prefix."""
+        ...

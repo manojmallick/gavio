@@ -1,0 +1,12 @@
+{
+  "id": "iban-hard-stop-across-provider-chunks",
+  "chunks": [
+    "Safe text before any sensitive data. This sentence is intentionally longer than the 64-character lookbehind buffer so the example can emit safe text before the breach. ",
+    "The account is GB82 WEST 1234 5698",
+    " 7654 32 and this chunk must never be consumed.",
+    "A provider tail after the breach must never arrive."
+  ],
+  "expectedSafePrefix": "Safe text before any sensitive data. This sentence is intentionally longer than the 64-character lookbehind buffer so the example can emit safe text before the breach. The account is ",
+  "consumedChunks": 3,
+  "blockedEntityType": "IBAN"
+}

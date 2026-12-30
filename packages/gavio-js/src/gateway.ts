@@ -6,7 +6,13 @@ import { ConfigurationError, ProviderCancelledError, ProviderError } from './err
 import type { GavioRuntimeExporter } from './exporters/index.js'
 import { auditInterceptor, isAuditInterceptor } from './interceptors/audit/index.js'
 import { isExecutorPolicy } from './interceptors/base.js'
-import type { Executor, ExecutorPolicy, Interceptor } from './interceptors/base.js'
+import type {
+  Executor,
+  ExecutorPolicy,
+  Interceptor,
+  StreamJudgeContext,
+  StreamingInterceptor,
+} from './interceptors/base.js'
 import { InterceptorChain } from './interceptors/chain.js'
 import { envInspectEnabled, resolveInspectorConfig } from './inspector/config.js'
 import type { InspectorConfig } from './inspector/config.js'
@@ -313,13 +319,9 @@ export class Gateway {
   }
 
   /**
-   * Stream a completion, buffering the provider stream (F-REL-06).
-   *
-   * The provider stream is buffered in full so the post-interceptor pipeline
-   * (guardrails, PII restore, audit) runs on the complete response before any
-   * chunk reaches the caller. Only strict reservation policies wrap the stream.
-   * Other executor policies are excluded because retrying a partially consumed
-   * stream needs an explicit provider-specific replay contract.
+   * Stream a completion, buffering approved output for the full post pipeline.
+   * Streaming interceptors inspect provider chunks as they arrive and can stop
+   * generation before a hard policy breach reaches the caller (F-REL-10).
    */
   async *stream(opts: CompleteOptions): AsyncGenerator<string> {
     const adapter = this.resolveAdapter()
@@ -349,19 +351,114 @@ export class Gateway {
       metadata: { ...(opts.metadata ?? {}), call_type: 'stream' },
     })
     const ctx = this.contextForRequest(request)
+    ctx.state['gavio:streaming'] = true
 
     const startedAt = performance.now()
     const buffer = new StreamBuffer()
+    let streamingInterceptors: StreamingInterceptor[] = []
+    const streamStop: { value: { error: Error; interceptorName: string } | null } = { value: null }
+    let rawText = ''
+    let outputText = ''
+    let chunkIndex = 0
+    const judgeState: Record<string, unknown> = {}
+
+    const applyInterceptors = async (
+      input: string,
+      startIndex: number,
+      final: boolean,
+    ): Promise<{ text: string; stop: { error: Error; interceptorName: string } | null }> => {
+      let text = input
+      for (let i = startIndex; i < streamingInterceptors.length; i++) {
+        const interceptor = streamingInterceptors[i]!
+        const streamState: StreamJudgeContext = {
+          rawText,
+          outputText,
+          chunkIndex,
+          state: judgeState,
+          final,
+        }
+        const decision = await interceptor.onStreamChunk(text, streamState, ctx)
+        if (typeof decision.text !== 'string') {
+          throw new ConfigurationError(`Stream interceptor ${interceptor.name} returned non-text output`)
+        }
+        text = decision.text
+        if (decision.stop) {
+          if (decision.error === undefined) {
+            throw new ConfigurationError(`Stream interceptor ${interceptor.name} stopped without an error`)
+          }
+          return { text, stop: { error: decision.error, interceptorName: interceptor.name } }
+        }
+      }
+      return { text, stop: null }
+    }
+
     const bufferingExecutor: Executor = async (req) => {
-      for await (const chunk of adapter.stream!(req)) buffer.append(chunk)
+      const iterator = adapter.stream!(req)[Symbol.asyncIterator]()
+      while (true) {
+        const next = await iterator.next()
+        if (next.done) break
+        const chunk = next.value
+        rawText += chunk
+        const result = await applyInterceptors(chunk, 0, false)
+        buffer.append(result.text)
+        outputText += result.text
+        chunkIndex++
+        if (result.stop !== null) {
+          streamStop.value = result.stop
+          try {
+            await iterator.return?.()
+          } catch {
+            // Preserve the policy decision if provider cleanup also fails.
+          }
+          break
+        }
+      }
+
+      if (streamStop.value === null) {
+        // Flush each judge's held suffix through downstream judges before the
+        // ordinary post-interceptor pipeline sees the completed response.
+        for (let i = 0; i < streamingInterceptors.length; i++) {
+          const interceptor = streamingInterceptors[i]!
+          const decision = await interceptor.onStreamChunk(
+            '',
+            { rawText, outputText, chunkIndex, state: judgeState, final: true },
+            ctx,
+          )
+          if (typeof decision.text !== 'string') {
+            throw new ConfigurationError(`Stream interceptor ${interceptor.name} returned non-text output`)
+          }
+          let text = decision.text
+          let stopped: { error: Error; interceptorName: string } | null = null
+          if (decision.stop) {
+            if (decision.error === undefined) {
+              throw new ConfigurationError(`Stream interceptor ${interceptor.name} stopped without an error`)
+            }
+            stopped = { error: decision.error, interceptorName: interceptor.name }
+          } else if (i + 1 < streamingInterceptors.length) {
+            const result = await applyInterceptors(text, i + 1, false)
+            text = result.text
+            stopped = result.stop
+          }
+          buffer.append(text)
+          outputText += text
+          if (stopped !== null) {
+            streamStop.value = stopped
+            break
+          }
+        }
+      }
       return adapter.buildStreamResponse!(req, buffer.text(), startedAt)
     }
 
     if (this.inspectorInstance === null) {
       const { chain, executor } = this.buildPipeline(adapter, ctx, bufferingExecutor, undefined, true)
+      streamingInterceptors = chain.streamInterceptors().filter(
+        (interceptor) => !ctx.dryRun || interceptor.dryRunSafe !== false,
+      )
       const response = await chain.execute(request, ctx, executor)
       // Post-interceptors have run on the fully buffered response; emit it now.
       yield response.content
+      if (streamStop.value !== null) throw streamStop.value.error
       return
     }
 
@@ -369,16 +466,25 @@ export class Gateway {
     // shape as complete(): trace.start → provider.call.* → trace.end.
     const emitter = this.inspectorInstance.beginTrace(request)
     const { chain, executor } = this.buildPipeline(adapter, ctx, bufferingExecutor, emitter, true)
+    streamingInterceptors = chain.streamInterceptors().filter(
+      (interceptor) => !ctx.dryRun || interceptor.dryRunSafe !== false,
+    )
     emitter.traceStart(request, ctx)
     let response: GavioResponse
     try {
       response = await chain.execute(request, ctx, executor, emitter)
-      emitter.traceEndOk(response, ctx, Math.round(performance.now() - startedAt))
+      if (streamStop.value === null) {
+        emitter.traceEndOk(response, ctx, Math.round(performance.now() - startedAt))
+      } else {
+        emitter.traceError('interceptor', streamStop.value.error, streamStop.value.interceptorName)
+        emitter.traceEndError(ctx, Math.round(performance.now() - startedAt))
+      }
     } catch (error) {
       emitter.traceEndError(ctx, Math.round(performance.now() - startedAt))
       throw error
     }
     yield response.content
+    if (streamStop.value !== null) throw streamStop.value.error
   }
 
   async healthCheck(): Promise<boolean> {

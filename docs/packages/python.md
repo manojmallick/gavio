@@ -70,6 +70,11 @@ configured PDF scanner and an adapter that declares `supports_pdfs=True`.
 Region masking and its implementation boundary are documented in the
 [F-SEC-11 interceptor guide](../interceptors.md#pdf-pii-regions-and-masking-f-sec-11).
 
+For streamed output, `.use(PiiStreamJudge())` adds an incremental IBAN judge.
+It can cancel provider generation at a split match and reports the policy error
+after any approved prefix. See the
+[F-REL-10 streaming judge guide](../interceptors.md#incremental-streaming-judges-f-rel-10).
+
 **Builder options:** `.provider()`, `.model()`, `.adapter(custom)`, `.use(...)`,
 `.dev_mode(True)`, `.dry_run(True)`, `.pricing(PricingProvider)`,
 `.exporter(JsonlRuntimeExporter(...))`, `.exporter(OtelSpanExporter(...))`.

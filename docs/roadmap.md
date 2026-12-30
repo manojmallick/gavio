@@ -272,6 +272,14 @@ provider-specific PDF wire mapping remain application-supplied integrations.
 **Exit gate:** load tests publish latency and rate-limit results. SBOMs and
 artifact signatures verify in CI for all three SDKs.
 
+F-REL-10 adds incremental streaming-interceptor hooks across JavaScript,
+Python, and Java. The shared IBAN case splits a valid value across provider
+chunks, verifies that the provider is cancelled before later chunks are
+consumed, and confirms that no matched characters reach the stream consumer.
+Approved output remains buffered through the ordinary post-interceptor chain,
+then the streaming judge checks the final response for any later rewrite that
+reintroduced the value.
+
 ## Score gates for a 4/5 minimum
 
 The score target is for the Gavio v4.2 release after its evidence gates pass.

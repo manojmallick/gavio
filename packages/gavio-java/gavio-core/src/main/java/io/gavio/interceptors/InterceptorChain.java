@@ -31,6 +31,17 @@ public final class InterceptorChain {
         return List.copyOf(interceptors);
     }
 
+    /** Return incremental post-interceptors in reverse registration order. */
+    public List<StreamingInterceptor> streamingInterceptors() {
+        List<StreamingInterceptor> out = new ArrayList<>();
+        for (int i = interceptors.size() - 1; i >= 0; i--) {
+            if (interceptors.get(i) instanceof StreamingInterceptor streaming) {
+                out.add(streaming);
+            }
+        }
+        return List.copyOf(out);
+    }
+
     public CompletableFuture<GavioResponse> execute(
             GavioRequest request, InterceptorContext ctx, Executor executor) {
         return execute(request, ctx, executor, null);
@@ -83,8 +94,12 @@ public final class InterceptorChain {
                     throw providerError;
                 }
 
+                boolean streamingCall = Boolean.TRUE.equals(ctx.state().get("gavio:streaming"));
                 for (int i = interceptors.size() - 1; i >= 0; i--) {
                     Interceptor interceptor = interceptors.get(i);
+                    if (streamingCall && interceptor instanceof StreamingInterceptor) {
+                        continue;
+                    }
                     if (ctx.dryRun() && !interceptor.dryRunSafe()) {
                         continue;
                     }
@@ -104,10 +119,48 @@ public final class InterceptorChain {
                     }
                 }
 
+                if (streamingCall) {
+                    // Final streaming post-interceptors validate the result
+                    // after ordinary hooks have had a chance to rewrite it.
+                    for (int i = interceptors.size() - 1; i >= 0; i--) {
+                        Interceptor interceptor = interceptors.get(i);
+                        if (!(interceptor instanceof StreamingInterceptor)) {
+                            continue;
+                        }
+                        if (ctx.dryRun() && !interceptor.dryRunSafe()) {
+                            continue;
+                        }
+                        if (emitter != null) {
+                            emitter.interceptorAfterStart(interceptor.name());
+                        }
+                        long hookStart = System.nanoTime();
+                        origin = "interceptor";
+                        failedInterceptor = interceptor.name();
+                        GavioResponse beforeResp = response;
+                        response = interceptor.after(response, ctx).join();
+                        origin = "chain";
+                        failedInterceptor = null;
+                        if (emitter != null) {
+                            emitter.interceptorAfterEnd(
+                                    interceptor.name(), System.nanoTime() - hookStart, beforeResp, response, ctx);
+                        }
+                    }
+                }
+
                 GavioResponse finalResponse =
                         response.withInterceptorsFired(new ArrayList<>(ctx.interceptorsFired()));
                 if (emitter != null) {
-                    emitter.traceEnd(finalResponse, ctx);
+                    Object streamStop = ctx.state().get("gavio:stream-stop");
+                    if (streamStop instanceof java.util.Map<?, ?> stopped
+                            && stopped.get("error") instanceof Throwable streamError) {
+                        String interceptorName = stopped.get("interceptorName") instanceof String name
+                                ? name : "stream";
+                        emitter.emitGovernance(ctx);
+                        emitter.traceError("interceptor", interceptorName, streamError);
+                        emitter.traceEndError(ctx);
+                    } else {
+                        emitter.traceEnd(finalResponse, ctx);
+                    }
                 }
                 return finalResponse;
             } catch (Throwable error) {

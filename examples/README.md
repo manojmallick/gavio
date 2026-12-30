@@ -47,6 +47,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 47 | **PostgreSQL Shared Strict Budget** — optional database-backed reservations, exact settlement, and shared totals across SDKs | [py](./python/47-postgres-strict-budget/) | [js](./javascript/47-postgres-strict-budget/) | [java](./java/47-postgres-strict-budget/) | no |
 | 48 | **MCP Governance Across Replicas** — interleaved allow/deny decisions, request-scoped state, redaction, and metadata-only audit collection | [py](./python/48-mcp-multi-replica/) | [js](./javascript/48-mcp-multi-replica/) | [java](./java/48-mcp-multi-replica/) | no |
 | 49 | **PDF PII Masking Contract** — normalized page regions, fail-closed masking, and sanitized bytes at a PDF-capable adapter | [py](./python/49-pdf-pii-mask/) | [js](./javascript/49-pdf-pii-mask/) | [java](./java/49-pdf-pii-mask/) | no |
+| 50 | **Streaming PII Judge** — detect an IBAN across chunks, cancel provider generation, and emit only a safe prefix | [py](./python/50-streaming-pii-judge/) | [js](./javascript/50-streaming-pii-judge/) | [java](./java/50-streaming-pii-judge/) | no |
 
 Example 02 may use a real provider when `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set and otherwise falls back to the mock provider. Example
@@ -67,6 +68,8 @@ not start a network load balancer or MCP server.
 Example 49 runs offline with synthetic scanner and masker doubles. Its opaque
 byte fixtures are not valid PDFs, so it demonstrates the request and adapter
 contract rather than OCR or real PDF redaction.
+Example 50 runs offline with scripted provider chunks. It verifies cancellation
+at a split IBAN and emits only the safe prefix before reporting a policy error.
 
 ## Feature coverage
 
@@ -101,6 +104,7 @@ smallest runnable project for one feature family.
 | Mistral native chat mapping, tool support, streamed text, token accounting, and official EU/US inference endpoint declarations | `44` | — |
 | Policy routing, residency and estimate filters, retry/fallback Inspector evidence | `46` | — |
 | PDF PII regions and fail-closed masking before a PDF-capable adapter | `49` | — |
+| Incremental stream judges, provider cancellation, and safe-prefix delivery | `50` | — |
 
 ## Run them
 
@@ -136,6 +140,10 @@ examples run from this repository branch and the corresponding SDK builds.
 Example 49 uses the unreleased F-SEC-11 request API and requires the current
 source checkout in each language; it demonstrates synthetic scanning and
 masking doubles, not a real PDF engine.
+Example 50 uses the unreleased F-REL-10 streaming interceptor API and requires
+the current source checkout in each language. Its provider emits scripted text
+locally. `stream()` still returns the approved buffer after ordinary post
+interceptors complete.
 Example 47 also runs from this repository branch after applying its migration
 to a PostgreSQL schema. The offline example runner skips it when no database
 is configured.

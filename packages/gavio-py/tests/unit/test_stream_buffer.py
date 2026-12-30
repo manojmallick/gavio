@@ -3,12 +3,22 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import time
+from pathlib import Path
 
 from gavio import Gateway
 from gavio.context import InterceptorContext
+from gavio.exceptions import PiiBlockedError
+from gavio.inspector import InspectorConfig
 from gavio.interceptors.audit import AuditInterceptor, AuditRecord
 from gavio.interceptors.audit.sink import AuditSink
-from gavio.interceptors.base import Interceptor
+from gavio.interceptors.base import (
+    Interceptor,
+    StreamDecision,
+    StreamingInterceptor,
+    StreamJudgeContext,
+)
 from gavio.interceptors.executor import ExecutorPolicy
 from gavio.interceptors.governance import (
     InMemoryStrictBudgetStore,
@@ -16,7 +26,10 @@ from gavio.interceptors.governance import (
     StrictBudgetLimit,
     StrictBudgetPolicy,
 )
+from gavio.interceptors.pii import PiiStreamJudge
 from gavio.interceptors.reliability import StreamBuffer
+from gavio.providers.base import ProviderAdapter
+from gavio.request import GavioRequest
 from gavio.response import GavioResponse
 
 
@@ -40,6 +53,16 @@ class ShoutInterceptor(Interceptor):
         return response
 
 
+class InjectIbanInterceptor(Interceptor):
+    @property
+    def name(self) -> str:
+        return "inject-iban"
+
+    async def after(self, response: GavioResponse, ctx: InterceptorContext) -> GavioResponse:
+        response.content += " GB82 WEST 1234 5698 7654 32"
+        return response
+
+
 class CountingExecutorPolicy(ExecutorPolicy):
     def __init__(self) -> None:
         self.calls = 0
@@ -51,6 +74,28 @@ class CountingExecutorPolicy(ExecutorPolicy):
     async def around(self, request, ctx, call_next):
         self.calls += 1
         return await call_next(request)
+
+
+class ScriptedAdapter(ProviderAdapter):
+    def __init__(self, chunks: list[str]) -> None:
+        super().__init__()
+        self.chunks = chunks
+        self.consumed_chunks = 0
+
+    @property
+    def provider_name(self) -> str:
+        return "mock"
+
+    async def complete(self, request: GavioRequest) -> GavioResponse:
+        return self.build_stream_response(request, "".join(self.chunks), time.monotonic())
+
+    async def stream(self, request: GavioRequest):
+        for chunk in self.chunks:
+            self.consumed_chunks += 1
+            yield chunk
+
+    async def health_check(self) -> bool:
+        return True
 
 
 def test_stream_buffer_accumulates():
@@ -110,3 +155,139 @@ async def test_post_interceptor_can_rewrite_before_emit():
     full = "".join([c async for c in gw.stream(messages=[{"role": "user", "content": "quiet"}])])
     assert full == full.upper()
     assert "[MOCK REPLY] QUIET" in full
+
+
+async def test_stream_judge_stops_on_iban_split_across_chunks_and_emits_safe_prefix():
+    vector_path = (
+        Path(__file__).parents[4] / "test-vectors" / "stream-judge" / "iban-hard-stop.json"
+    )
+    vector = json.loads(vector_path.read_text(encoding="utf-8"))
+    adapter = ScriptedAdapter(vector["chunks"])
+    gw = (
+        Gateway.builder()
+        .adapter(adapter)
+        .inspect(InspectorConfig(start_server=False))
+        .use(PiiStreamJudge())
+        .build()
+    )
+    output: list[str] = []
+    caught: PiiBlockedError | None = None
+
+    try:
+        async for chunk in gw.stream(messages=[{"role": "user", "content": "check output"}]):
+            output.append(chunk)
+    except PiiBlockedError as error:
+        caught = error
+
+    assert "".join(output) == vector["expectedSafePrefix"]
+    assert "GB82" not in "".join(output)
+    assert adapter.consumed_chunks == vector["consumedChunks"]
+    assert caught is not None
+    assert vector["blockedEntityType"] in caught.entity_types
+    assert gw.inspector is not None
+    summary = gw.inspector.buffer.summaries()[-1]
+    assert summary["status"] == "blocked"
+    trace = gw.inspector.buffer.get(summary["traceId"])
+    assert trace is not None
+    judge_event = next(
+        event
+        for event in trace["events"]
+        if event["type"] == "interceptor.after.end"
+        and event["data"].get("name") == "pii_stream_judge"
+    )
+    assert judge_event["data"]["decision"]["pii_stream_judge"]["stream"]["entityTypes"] == ["IBAN"]
+
+
+async def test_stream_judge_rechecks_final_post_interceptor_output_before_emit():
+    adapter = ScriptedAdapter(["safe provider output"])
+    gw = (
+        Gateway.builder()
+        .adapter(adapter)
+        .use(PiiStreamJudge())
+        .use(InjectIbanInterceptor())
+        .build()
+    )
+    output: list[str] = []
+    caught: PiiBlockedError | None = None
+
+    try:
+        async for chunk in gw.stream(messages=[{"role": "user", "content": "check output"}]):
+            output.append(chunk)
+    except PiiBlockedError as error:
+        caught = error
+
+    assert output == []
+    assert caught is not None
+
+
+async def test_stream_judge_dry_run_records_split_match_once_and_defers_inspector_decision():
+    judge = PiiStreamJudge()
+    ctx = InterceptorContext(trace_id="stream-dry-run", dry_run=True)
+    ctx.state["gavio:streaming"] = True
+    state: dict[str, object] = {}
+    chunks = ["Account GB82 WEST 1234 ", "5698 7654 32. ", "More safe text."]
+    output = ""
+    raw_text = ""
+    for chunk_index, chunk in enumerate(chunks):
+        raw_text += chunk
+        decision = await judge.on_stream_chunk(
+            chunk,
+            StreamJudgeContext(
+                raw_text=raw_text,
+                output_text=output,
+                chunk_index=chunk_index,
+                state=state,
+            ),
+            ctx,
+        )
+        output += decision.text
+    final = await judge.on_stream_chunk(
+        "",
+        StreamJudgeContext(
+            raw_text=raw_text,
+            output_text=output,
+            chunk_index=len(chunks),
+            final=True,
+            state=state,
+        ),
+        ctx,
+    )
+    output += final.text
+    assert "GB82 WEST 1234 5698 7654 32" in output
+    assert ctx.pii_entity_counts["IBAN"] == 1
+    assert ctx.drain_inspect() == {}
+    response = GavioResponse(
+        trace_id="stream-dry-run", content=raw_text, model="mock", provider="mock"
+    )
+    await judge.after(response, ctx)
+    assert ctx.pii_entity_counts["IBAN"] == 1
+    decision = ctx.drain_inspect()["pii_stream_judge"]
+    assert decision["stream"]["action"] == "would_block"
+    assert decision["stream"]["entityTypes"] == ["IBAN"]
+
+
+async def test_stream_skips_interceptors_marked_unsafe_for_dry_run():
+    class UnsafeStreamingInterceptor(StreamingInterceptor):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        @property
+        def name(self) -> str:
+            return "unsafe-stream-hook"
+
+        @property
+        def dry_run_safe(self) -> bool:
+            return False
+
+        async def on_stream_chunk(self, chunk, stream, ctx):
+            self.calls += 1
+            return StreamDecision(chunk)
+
+    adapter = ScriptedAdapter(["safe text"])
+    unsafe = UnsafeStreamingInterceptor()
+    gateway = Gateway.builder().adapter(adapter).dry_run().use(unsafe).build()
+    output = "".join(
+        [chunk async for chunk in gateway.stream(messages=[{"role": "user", "content": "check"}])]
+    )
+    assert output == "safe text"
+    assert unsafe.calls == 0

@@ -186,6 +186,34 @@ sanitized `pdfs` bytes and implement its provider's PDF wire format. Example 49
 uses deterministic scanner and masker doubles to demonstrate this boundary; it
 does not parse or redact a real PDF.
 
+### Incremental streaming judges (`F-REL-10`)
+
+`StreamingInterceptor` hooks inspect provider output one chunk at a time. Each
+hook receives the raw text observed so far, the approved output so far, a chunk
+index, per-stream state, and a final-flush flag. It returns approved text or a
+stop decision with an error. Hooks run in reverse registration order, matching
+the post-interceptor pipeline.
+
+The gateway keeps approved text buffered until ordinary post-interceptors have
+finished. This preserves existing response rewrites, audit, and guardrail
+behavior, so the public `stream()` API still yields its approved final buffer as
+one item. A hard-stop decision cancels the provider iterator or subscription,
+keeps any safe prefix, and then raises the supplied error to the stream
+consumer. Streaming judges also run their final response check after ordinary
+post-interceptors so a later rewrite cannot reintroduce a blocked value.
+
+`PiiStreamJudge` defaults to checksum-valid IBAN detection and retains a
+64-character suffix so an IBAN split across provider chunks is checked as one
+candidate. Custom scanners must specify a `maxCandidateLength` or
+`max_candidate_length` large enough for their longest accepted candidate.
+`rawText` can contain sensitive generated content, so judges should inspect it
+without logging or persisting it. Dry-run records a would-block decision and
+continues generation.
+
+Example 50 runs with a scripted local adapter. It demonstrates that the
+provider stream is cancelled at a split IBAN and that the emitted prefix
+contains no part of the match.
+
 ### Domain policy packs (`F-PACK-01/02/05`)
 
 Generic PII detection misses domain-specific identifiers. **Policy packs** now

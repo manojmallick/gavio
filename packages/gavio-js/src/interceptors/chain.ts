@@ -4,7 +4,8 @@ import type { InterceptorContext } from '../context.js'
 import type { TraceEmitter } from '../inspector/emitter.js'
 import type { GavioRequest } from '../request.js'
 import type { GavioResponse } from '../response.js'
-import type { Executor, Interceptor } from './base.js'
+import { isStreamingInterceptor } from './base.js'
+import type { Executor, Interceptor, StreamingInterceptor } from './base.js'
 
 const dryRunSafe = (i: Interceptor): boolean => i.dryRunSafe !== false
 
@@ -28,6 +29,11 @@ export class InterceptorChain {
 
   constructor(interceptors: Interceptor[]) {
     this.interceptors = [...interceptors]
+  }
+
+  /** Stream post-interceptors in reverse registration order, matching `after`. */
+  streamInterceptors(): StreamingInterceptor[] {
+    return this.interceptors.filter(isStreamingInterceptor).reverse()
   }
 
   async execute(
@@ -69,8 +75,10 @@ export class InterceptorChain {
       }
       phase = { kind: 'chain' }
 
+      const streamingCall = ctx.state['gavio:streaming'] === true
       for (let i = this.interceptors.length - 1; i >= 0; i--) {
         const interceptor = this.interceptors[i]!
+        if (streamingCall && isStreamingInterceptor(interceptor)) continue
         if (ctx.dryRun && !dryRunSafe(interceptor)) continue
         if (interceptor.after) {
           phase = { kind: 'interceptor', name: interceptor.name }
@@ -87,6 +95,32 @@ export class InterceptorChain {
           )
           emitGovernanceEvents(ctx, emitter)
           phase = { kind: 'chain' }
+        }
+      }
+
+      // Final streaming post-interceptors run after ordinary post-interceptors
+      // so they can validate any content that another hook may have rewritten.
+      if (streamingCall) {
+        for (let i = this.interceptors.length - 1; i >= 0; i--) {
+          const interceptor = this.interceptors[i]!
+          if (!isStreamingInterceptor(interceptor)) continue
+          if (ctx.dryRun && !dryRunSafe(interceptor)) continue
+          if (interceptor.after) {
+            phase = { kind: 'interceptor', name: interceptor.name }
+            emitter?.interceptorStart('after', interceptor.name)
+            const startedAt = emitter?.now()
+            const entering = response
+            response = await interceptor.after(response, ctx)
+            emitter?.interceptorAfterEnd(
+              interceptor.name,
+              startedAt!,
+              entering,
+              response,
+              decisionFor(ctx, interceptor.name, emitter),
+            )
+            emitGovernanceEvents(ctx, emitter)
+            phase = { kind: 'chain' }
+          }
         }
       }
 

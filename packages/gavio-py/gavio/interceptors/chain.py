@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from ..context import InterceptorContext
 from ..request import GavioRequest
 from ..response import GavioResponse
-from .base import Interceptor
+from .base import Interceptor, StreamingInterceptor
 
 if TYPE_CHECKING:
     from ..inspector.emitter import TraceEmitter
@@ -36,6 +36,14 @@ class InterceptorChain:
     def interceptors(self) -> list[Interceptor]:
         return list(self._interceptors)
 
+    def streaming_interceptors(self) -> list[StreamingInterceptor]:
+        """Return incremental post-interceptors in reverse registration order."""
+        return [
+            interceptor
+            for interceptor in reversed(self._interceptors)
+            if isinstance(interceptor, StreamingInterceptor)
+        ]
+
     async def execute(
         self,
         request: GavioRequest,
@@ -56,13 +64,29 @@ class InterceptorChain:
 
             response = await executor(request)
 
+            streaming_call = ctx.state.get("gavio:streaming") is True
             for interceptor in reversed(self._interceptors):
+                if streaming_call and isinstance(interceptor, StreamingInterceptor):
+                    continue
                 if ctx.dry_run and not interceptor.dry_run_safe:
                     continue
                 if emitter is None:
                     response = await interceptor.after(response, ctx)
                 else:
                     response = await self._observed_after(interceptor, response, ctx, emitter)
+
+            if streaming_call:
+                # Final streaming post-interceptors run after ordinary hooks so
+                # they can validate content that another hook may have rewritten.
+                for interceptor in reversed(self._interceptors):
+                    if not isinstance(interceptor, StreamingInterceptor):
+                        continue
+                    if ctx.dry_run and not interceptor.dry_run_safe:
+                        continue
+                    if emitter is None:
+                        response = await interceptor.after(response, ctx)
+                    else:
+                        response = await self._observed_after(interceptor, response, ctx, emitter)
 
             response.interceptors_fired = list(ctx.interceptors_fired)
             return response
