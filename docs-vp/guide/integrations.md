@@ -66,6 +66,29 @@ The optional Java bridge is documented in the repository's
 Its sample uses a local mock model and enables PII, audit, and EU residency so
 the governed request can be run without provider credentials.
 
+## LangChain and LangGraph runtime bridge
+
+Since: `v4.2.0` planned
+
+The v4.2 development line adds optional Python and JavaScript `GavioChatModel`
+adapters. Framework model calls run through the configured Gavio Gateway, so
+registered interceptors, residency checks, provider routing, and runtime event
+exporters remain active. LangGraph model nodes reuse the same adapter.
+
+The first bridge supports text messages and normalized tool calls. Multimodal
+content blocks are explicitly unsupported, and Gavio's post-interceptor safety
+contract means responses are buffered before returning to the framework.
+Python's framework dependencies are optional extras. JavaScript uses an
+optional `@langchain/core` peer dependency.
+
+| Framework | Python | JavaScript |
+|---|---|---|
+| LangChain core | `langchain-core` 1.x | `@langchain/core` 1.x |
+| LangGraph | `langgraph` 1.x | `@langchain/langgraph` 1.x |
+
+CI tests the supported minimums and the current 1.x versions. See the
+[framework compatibility section](./integrations.md#langchain-and-langgraph-runtime-bridge).
+
 ## Ecosystem trust package
 
 Since: `2.7.0`

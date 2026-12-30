@@ -179,7 +179,7 @@ function toGavioTools(params: LanguageModelV4CallOptions): ToolDefinition[] | nu
     return {
       name: tool.name,
       ...(tool.description ? { description: tool.description } : {}),
-      inputSchema: tool.inputSchema,
+      inputSchema: tool.inputSchema as unknown as Record<string, unknown>,
     }
   })
 }

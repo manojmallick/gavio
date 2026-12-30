@@ -98,6 +98,7 @@ public final class IntegrationCatalog {
                     "framework",
                     List.of("chains", "agents", "tool orchestration", "memory abstractions"),
                     List.of(
+                            "LangChain ChatModel calls routed through the Gavio Gateway",
                             "request runtime governance around model calls",
                             "callback-exportable runtime metadata",
                             "tool result validation before model re-entry"),
@@ -110,6 +111,7 @@ public final class IntegrationCatalog {
                     "framework",
                     List.of("graph state", "node execution", "checkpointing", "agent orchestration"),
                     List.of(
+                            "LangGraph model nodes routed through the Gavio Gateway",
                             "per-node runtime labels",
                             "policy and audit context for model/tool nodes",
                             "metadata-safe replay evidence"),

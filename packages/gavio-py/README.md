@@ -238,6 +238,12 @@ framework event facts and does not mediate provider dispatch. Framework
 versions and stability notes are listed in the
 [compatibility matrix](../../docs/integrations/framework-compatibility.md).
 
+The v4.2 development line adds the optional `GavioChatModel` bridge for
+LangChain and LangGraph model calls. Install `gavio[langchain]` and, for graph
+applications, `gavio[langgraph]`. See the
+[LangChain integration guide](../../docs/integrations/langchain.md) for the
+current development examples and compatibility range.
+
 ## Platform Runtime Profile
 
 ```python
