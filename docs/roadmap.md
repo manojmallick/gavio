@@ -1,6 +1,6 @@
 # Gavio roadmap: v3.2 → v5.0
 
-Status — updated 2026-12-30 · v4.0.0 and v4.1.0 released · v4.2 feature implementation merged; adoption study and full G5d evidence remain open · v4.3 feature implementation merged in PRs #213–#219; release-evidence verification is tracked in issue #220 and PyPI publisher setup remains external · nine inference paths in main · vLLM/TGI evidence remains limited to pinned CPU/model pairs · external Bedrock/Mistral live and billing evidence remains open · issue #119 schema/persistence decision remains open
+Status — updated 2026-12-30 · v4.0.0 and v4.1.0 released · v4.2 feature implementation merged; adoption study and full G5d evidence remain open · v4.3 implementation and tag-workflow verification merged in PRs #213–#221; a v4.3 tag run and PyPI Trusted Publisher setup remain open · nine inference paths in main · vLLM/TGI evidence remains limited to pinned CPU/model pairs · external Bedrock/Mistral live and billing evidence remains open · issue #119 schema/persistence decision remains open
 
 This roadmap tracks Gavio from the released v3.3.0 line through the planned v5.0
 platform. The release dates below are historical targets. Current release and
@@ -22,7 +22,7 @@ extension path.
 | `4.0.1` | Cost attribution diagnostics | PR #181 and Checkpoint A in PR #182 are merged; release remains on hold pending support-policy dates and the AuditRecord compatibility decision | Report incomplete audit group dimensions without changing persisted audit records |
 | `4.1` | Provider coverage and routing | Released as `4.1.0` on 2026-12-28 under a scoped owner exception. PR #197 and PR #199 are merged, and exception PR #200 merged at `0471ace`. Tag-release and GitHub Packages workflows passed. Issue #119 remains open for its schema/persistence question | Nine inference paths are implemented. Pinned vLLM ARM64 and TGI x86_64 CPU smokes passed. PyPI, npmjs.com, and Maven Central versions are visible. PyPI/npm fresh installs and Maven dependency resolution passed. External Bedrock/Mistral live and billing evidence remains open. See the [release plan](./release-v4.1.md) |
 | `4.2` | Ecosystem and shared governance | All five feature implementations are merged; timed adoption study and full G5d evidence remain open | Supported framework integrations, shared budget storage, and resilient MCP |
-| `4.3` | Assurance and hardening | Feature implementation is merged; final release-evidence verification and one-time PyPI publisher setup remain open | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
+| `4.3` | Assurance and hardening | Feature implementation and tag-workflow verification are merged; a v4.3 tag run and one-time PyPI Trusted Publisher setup remain open | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
 | `5.0` | Platform and community | Planned | Plugin SDK, outside maintainers, API freeze |
 
 Feature IDs follow the `F-*` convention used in [`CHANGELOG.md`](../CHANGELOG.md). An ID is recorded there when its feature ships.
@@ -285,14 +285,14 @@ then the streaming judge checks the final response for any later rewrite that
 reintroduced the value.
 
 The v4.3 feature implementations are merged in PRs #213, #214, #215, #217,
-and #219. The F-GOV-09 results are recorded in
+and #219. PR #221 adds tag-workflow verification for GitHub provenance and
+SPDX attestations, PyPI attestations, npm signatures and provenance, and Maven
+GPG signatures. The F-GOV-09 results are recorded in
 [`benchmarks/provider-rate-limit-feedback/RESULTS.md`](../benchmarks/provider-rate-limit-feedback/RESULTS.md).
-PR #219 adds tag-time SBOM generation and GitHub attestations. The remaining
-release-evidence verification wiring is tracked in
-[issue #220](https://github.com/manojmallick/gavio/issues/220). No v4.3 tag
-release has run, and the PyPI Trusted Publisher configuration is an external
-prerequisite. The exit gate stays open until a release run verifies the exact
-published files.
+PR #219 adds tag-time SBOM generation and GitHub attestations. No v4.3 tag
+release has run to exercise the verification against published artifacts, and
+the PyPI Trusted Publisher configuration is an external prerequisite. The
+exit gate stays open until a release run verifies the exact published files.
 
 ## Score gates for a 4/5 minimum
 

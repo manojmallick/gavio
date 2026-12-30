@@ -132,6 +132,11 @@ def test_stable_release_gate_requires_tag_evidence_verification(tmp_path: Path):
         ),
         encoding="utf-8",
     )
+    for path in (roadmap_path, site_roadmap_path):
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("PR #221", "PR"),
+            encoding="utf-8",
+        )
 
     result = gate.run_gate(tmp_path, expected_version="4.1.0")
 
@@ -142,3 +147,4 @@ def test_stable_release_gate_requires_tag_evidence_verification(tmp_path: Path):
         "deterministic provider-rate-limit benchmark" in failure
         for failure in result.failures
     )
+    assert any("PR #221" in failure for failure in result.failures)
