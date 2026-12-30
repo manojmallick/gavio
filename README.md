@@ -327,6 +327,7 @@ compared side by side.
 | 46 | Policy Routing and Fallback — deterministic selection, capability/residency/estimate filters, retries, circuit-aware fallback, and Inspector attempts | [py](./examples/python/46-policy-routing/) | [js](./examples/javascript/46-policy-routing/) | [java](./examples/java/46-policy-routing/) | no |
 | 47 | PostgreSQL Shared Strict Budget — optional database-backed reservations, exact settlement, and shared totals across SDKs | [py](./examples/python/47-postgres-strict-budget/) | [js](./examples/javascript/47-postgres-strict-budget/) | [java](./examples/java/47-postgres-strict-budget/) | no |
 | 48 | MCP Governance Across Replicas — interleaved allow/deny decisions, request-scoped state, redaction, and metadata-only audit collection | [py](./examples/python/48-mcp-multi-replica/) | [js](./examples/javascript/48-mcp-multi-replica/) | [java](./examples/java/48-mcp-multi-replica/) | no |
+| 49 | PDF PII Masking Contract — normalized page regions, fail-closed masking, and sanitized bytes at a PDF-capable adapter | [py](./examples/python/49-pdf-pii-mask/) | [js](./examples/javascript/49-pdf-pii-mask/) | [java](./examples/java/49-pdf-pii-mask/) | no |
 
 Example 02 uses a real provider if `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
 set; otherwise it falls back to the mock provider. Examples 43 and 44 remain
@@ -336,6 +337,9 @@ it contacts a running vLLM or TGI endpoint. Example 46 uses scripted adapters
 and does not contact a provider. Example 48 uses two local interceptor
 configurations to demonstrate replica-scoped MCP decisions and metadata-only
 audit collection. The other examples run without provider credentials.
+Example 49 uses synthetic scanner and masker doubles. Its opaque byte fixtures
+are not valid PDFs; it demonstrates the request boundary rather than OCR or
+real PDF redaction.
 
 ---
 

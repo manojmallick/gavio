@@ -18,9 +18,10 @@ import { StreamBuffer } from './interceptors/reliability/stream-buffer.js'
 import { ACTIVE_ADAPTER_KEY, ROUTING_DECISION_KEY } from './interceptors/reliability/router.js'
 import { PricingProvider } from './pricing.js'
 import { buildAdapter } from './providers/index.js'
-import type { ProviderAdapter } from './providers/base.js'
+import { assertPdfSupport, type ProviderAdapter } from './providers/base.js'
 import { mockProvider } from './providers/mock.js'
 import { GavioRequest } from './request.js'
+import type { PdfInput } from './request.js'
 import { RootRunResolver } from './root-run.js'
 import type { GavioResponse } from './response.js'
 import { Provider, coerceProvider } from './types.js'
@@ -67,6 +68,8 @@ export interface CompleteOptions {
   metadata?: Record<string, unknown>
   /** Binary image inputs, scanned for PII before the provider call (F-SEC-09). */
   images?: Uint8Array[]
+  /** PDF inputs for provider adapters that support them (F-SEC-11). */
+  pdfs?: PdfInput[]
   /** Provider sampling options (temperature, maxTokens, etc.). */
   options?: Record<string, unknown>
   /** Prompt provenance (F-OBS-04): template, variables, and RAG chunk sources. */
@@ -239,6 +242,7 @@ export class Gateway {
       options: opts.options ?? {},
       metadata: opts.metadata ?? {},
       images: opts.images ?? [],
+      pdfs: opts.pdfs ?? [],
       lineage: opts.lineage ?? null,
       tools: opts.tools ?? null,
       toolChoice: opts.toolChoice ?? null,
@@ -319,6 +323,9 @@ export class Gateway {
    */
   async *stream(opts: CompleteOptions): AsyncGenerator<string> {
     const adapter = this.resolveAdapter()
+    if ((opts.pdfs?.length ?? 0) > 0) {
+      throw new ConfigurationError('stream() does not support PDF inputs yet; use complete()')
+    }
     if (adapter.stream === undefined || adapter.buildStreamResponse === undefined) {
       throw new ConfigurationError(`${adapter.providerName} does not support streaming`)
     }
@@ -410,6 +417,7 @@ export class Gateway {
 
     let executor: Executor = async (request) => {
       const activeAdapter = (ctx.state[ACTIVE_ADAPTER_KEY] as ProviderAdapter | undefined) ?? adapter
+      assertPdfSupport(activeAdapter, request)
       enforceResidency(
         request.residency,
         activeAdapter.endpointRegionsFor?.(request) ?? activeAdapter.endpointRegions ?? [],

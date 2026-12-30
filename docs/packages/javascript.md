@@ -59,6 +59,11 @@ r.interceptorsFired  // string[]
 r.audit              // AuditRecord
 ```
 
+`complete({ ..., pdfs: [{ content: Uint8Array }] })` attaches opaque PDF bytes
+for a configured PDF scanner and an adapter with `supportsPdfs: true`. See the
+[F-SEC-11 interceptor guide](../interceptors.md#pdf-pii-regions-and-masking-f-sec-11)
+for normalized regions and fail-closed masking behavior.
+
 **Constructor options:** `{ provider, model, devMode, dryRun, exporters }`.
 **Chain methods:** `.use(interceptor)`, `.withAdapter(adapter)`.
 
@@ -482,7 +487,7 @@ function resolveAdmission(request: GavioRequest): StrictBudgetAdmission {
   const fixedPrompt = request.messages.length === 1
     && request.messages[0]?.role === 'user'
     && request.messages[0]?.content === 'bounded offline request'
-  if (request.model !== 'bounded-chat' || !fixedPrompt || request.images.length > 0
+  if (request.model !== 'bounded-chat' || !fixedPrompt || request.images.length > 0 || request.pdfs.length > 0
     || request.maxTokens > 1024 || (request.tools?.length ?? 0) > 0) {
     throw new Error('request falls outside the bounded demo')
   }

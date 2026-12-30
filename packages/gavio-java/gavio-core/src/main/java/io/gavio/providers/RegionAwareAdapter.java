@@ -41,6 +41,11 @@ public final class RegionAwareAdapter implements ProviderAdapter {
     }
 
     @Override
+    public boolean supportsPdfs() {
+        return delegate.supportsPdfs();
+    }
+
+    @Override
     public CompletableFuture<GavioResponse> complete(GavioRequest request) {
         return delegate.complete(request);
     }

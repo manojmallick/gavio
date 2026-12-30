@@ -18,6 +18,7 @@ export function withEndpointRegions(
   }
   const wrapped: ProviderAdapter = {
     providerName: adapter.providerName,
+    supportsPdfs: adapter.supportsPdfs,
     endpointRegions: regions,
     reportedModelVersion: adapter.reportedModelVersion,
     complete: (request: GavioRequest): Promise<GavioResponse> => adapter.complete(request),

@@ -81,7 +81,7 @@ change.
 
 Bedrock needs an explicit model ID and uses `AWS_BEARER_TOKEN_BEDROCK` plus
 `AWS_REGION` by default. This adapter uses bearer API keys, has no IAM
-credential-chain or SigV4 support, and rejects streaming, images, and Prompt
+credential-chain or SigV4 support, and rejects streaming, images, PDFs, and Prompt
 Management ARNs.
 
 The Mistral adapter released in v4.1.0 uses the native Chat Completions endpoint and reads

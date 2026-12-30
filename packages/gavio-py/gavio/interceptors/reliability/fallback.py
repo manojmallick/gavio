@@ -7,6 +7,7 @@ import logging
 from ...context import InterceptorContext
 from ...exceptions import ProviderError, ResidencyPolicyBlockedError
 from ...interceptors.chain import Executor
+from ...providers.base import assert_pdf_support
 from ...request import GavioRequest
 from ...residency import evaluate_residency, record_residency_decision
 from ...response import GavioResponse
@@ -71,6 +72,7 @@ class FallbackChain(ExecutorPolicy):
 
             for adapter, decision in eligible:
                 try:
+                    assert_pdf_support(adapter, request)
                     if decision is not None:
                         record_residency_decision(ctx, decision, allowed=True)
                     rerouted = request.copy_with_messages(request.messages)

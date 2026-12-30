@@ -35,6 +35,10 @@ class RegionAwareAdapter(ProviderAdapter):
     def endpoint_regions(self) -> tuple[EndpointRegion, ...]:
         return self._endpoint_regions
 
+    @property
+    def supports_pdfs(self) -> bool:
+        return self._adapter.supports_pdfs
+
     def endpoint_regions_for(self, request: GavioRequest) -> tuple[EndpointRegion, ...]:
         # A provider with request-dependent routing must retain its own policy.
         if type(self._adapter).endpoint_regions_for is not ProviderAdapter.endpoint_regions_for:

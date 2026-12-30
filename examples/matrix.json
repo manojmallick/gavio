@@ -380,6 +380,14 @@
       "python": { "path": "examples/python/48-mcp-multi-replica" },
       "javascript": { "path": "examples/javascript/48-mcp-multi-replica" },
       "java": { "path": "examples/java/48-mcp-multi-replica" }
+    },
+    {
+      "id": "49",
+      "title": "PDF PII Masking Contract",
+      "needsKey": "no",
+      "python": { "path": "examples/python/49-pdf-pii-mask" },
+      "javascript": { "path": "examples/javascript/49-pdf-pii-mask" },
+      "java": { "path": "examples/java/49-pdf-pii-mask" }
     }
   ]
 }

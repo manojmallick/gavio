@@ -133,6 +133,55 @@ await gateway.complete(messages=[...], images=[png_bytes])
 face-detection backend. `on_detect="block"` raises `PiiBlockedError` on any
 detection; the default `"tag"` records detections without blocking.
 
+### PDF PII regions and masking (`F-SEC-11`)
+
+Requests can also carry typed PDF byte inputs. A configured
+`PdfModalityScanner` returns OCR text and normalized page-relative regions.
+Regions use zero-based `pageIndex`, coordinates in `[0, 1]`, and optional
+half-open `textStart`/`textEnd` offsets into the scanner's OCR text. Gavio's
+configured text scanners map those offsets back to the PII boxes. A direct
+detection must include its `entityType` on at least one region to be maskable.
+
+```python
+from gavio import PdfInput
+from gavio.interceptors.pii import ModalityGuard, PdfMasker, PdfModalityScanner
+
+guard = ModalityGuard(
+    scanners=[],
+    pdf_scanners=[my_pdf_scanner],
+    pdf_masker=my_pdf_masker,  # implements mask(pdf, regions) -> bytes
+    on_detect="mask",
+)
+await gateway.complete(messages=[...], pdfs=[PdfInput(content=pdf_bytes)])
+```
+
+JavaScript uses `pdfs: [{ content: pdfBytes }]` and
+`modalityGuard({ pdfScanners, pdfMasker, onDetect: 'mask' })`. Java uses
+`new PdfInput(pdfBytes)` with `.pdf(...)` on `GavioRequest.builder()` and the
+five-argument `ModalityGuard` constructor. The request keeps the `pdfs` field
+when other interceptors copy or reroute it.
+
+PDF parsing, OCR, rendering, and actual redaction remain supplied by the
+application through these interfaces; core SDKs add no PDF library. Gavio
+fails before dispatch when a PDF has no configured scanner. Mask mode also
+fails closed when the masker is absent, any normalized box is invalid, a PII
+type has no matching box, the masker fails, or the masker returns unchanged
+bytes. Image PII detected in mask mode also fails closed because this slice has
+no image masker. Tag and block behavior remains available for images and PDFs.
+
+Gavio validates normalized coordinates and OCR text offsets, but it does not
+parse the PDF to confirm that a page index exists or independently inspect the
+masker's output for removed text. A changed byte sequence is only a basic
+sanity check. Validate the chosen scanner and masker against real documents,
+including multi-page files, OCR misses, and text layers that remain selectable
+after rendering.
+
+`PdfInput` is opaque to Gavio. Built-in provider adapters do not map PDFs to a
+provider request. A custom adapter must explicitly consume the request's
+sanitized `pdfs` bytes and implement its provider's PDF wire format. Example 49
+uses deterministic scanner and masker doubles to demonstrate this boundary; it
+does not parse or redact a real PDF.
+
 ### Domain policy packs (`F-PACK-01/02/05`)
 
 Generic PII detection misses domain-specific identifiers. **Policy packs** now

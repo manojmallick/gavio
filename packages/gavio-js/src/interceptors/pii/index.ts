@@ -60,6 +60,7 @@ export type { PiiScanner } from './scanner.js'
 export { makeMatch, matchLength } from './match.js'
 export type { PiiMatch } from './match.js'
 export { modalityGuard, ocrModalityScanner } from './modality.js'
+export type { PdfMasker, PdfModalityScanner, ModalityRegion } from './modality.js'
 export type {
   ModalityScanner,
   ModalityScanResult,

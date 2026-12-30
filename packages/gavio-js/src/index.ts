@@ -34,7 +34,7 @@ export type { InspectorEvent } from './inspector/events.js'
 export type { TraceRecord, TraceSummary } from './inspector/buffer.js'
 
 export { GavioRequest } from './request.js'
-export type { GavioRequestInit } from './request.js'
+export type { GavioRequestInit, PdfInput } from './request.js'
 export { GavioResponse } from './response.js'
 export type { GavioResponseInit } from './response.js'
 export { InterceptorContext } from './context.js'
@@ -295,6 +295,7 @@ export {
   ServerError,
   TimeoutError,
   PiiBlockedError,
+  ModalitySecurityError,
   ResidencyPolicyBlockedError,
   McpGovernanceBlockedError,
   BudgetExceededError,

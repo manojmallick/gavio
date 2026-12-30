@@ -25,8 +25,9 @@ from .interceptors.reliability.routing import ACTIVE_ADAPTER_KEY
 from .interceptors.reliability.stream_buffer import StreamBuffer
 from .pricing import PricingProvider
 from .providers import ProviderAdapter, build_adapter
+from .providers.base import assert_pdf_support
 from .providers.mock import MockProvider
-from .request import GavioRequest
+from .request import GavioRequest, PdfInput
 from .residency import enforce_residency
 from .response import GavioResponse
 from .root_run import RootRunResolver
@@ -121,6 +122,7 @@ class Gateway:
         cancellation_token: CancellationToken | None = None,
         metadata: dict[str, Any] | None = None,
         images: list[bytes] | None = None,
+        pdfs: list[PdfInput] | None = None,
         lineage: PromptLineage | None = None,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | dict[str, Any] | None = None,
@@ -138,6 +140,7 @@ class Gateway:
             options=options,
             metadata=metadata or {},
             images=images or [],
+            pdfs=pdfs or [],
             lineage=lineage,
             tools=tools,
             tool_choice=tool_choice,
@@ -159,6 +162,7 @@ class Gateway:
         session_id: str | None = None,
         residency: str | list[str] | None = None,
         metadata: dict[str, Any] | None = None,
+        pdfs: list[PdfInput] | None = None,
         **options: Any,
     ) -> AsyncIterator[str]:
         """Stream a completion, buffering the provider stream (F-REL-06).
@@ -170,6 +174,8 @@ class Gateway:
         (retry, circuit breaker, cache, routing) are not applied to the streaming
         path.
         """
+        if pdfs:
+            raise ConfigurationError("stream() does not support PDF inputs yet; use complete()")
         request = GavioRequest(
             messages=messages,
             model=model or self._model,
@@ -279,6 +285,7 @@ class Gateway:
     ) -> Executor:
         async def base(request: GavioRequest) -> GavioResponse:
             active_adapter = ctx.state.get(ACTIVE_ADAPTER_KEY, self._adapter)
+            assert_pdf_support(active_adapter, request)
             enforce_residency(request.residency, active_adapter.endpoint_regions_for(request), ctx)
             if request.cancellation_token is not None and request.cancellation_token.cancelled:
                 dispatched = int(ctx.state.get("gavio:provider-dispatch-count", 0)) > 0

@@ -14,6 +14,11 @@ import type {
 } from './types.js'
 import type { ResidencyRequirement } from './residency.js'
 
+/** Opaque PDF bytes attached to a request for a custom provider adapter. */
+export interface PdfInput {
+  content: Uint8Array
+}
+
 export interface GavioRequestInit {
   messages: Message[]
   model: string
@@ -26,6 +31,8 @@ export interface GavioRequestInit {
   metadata?: Record<string, unknown>
   /** Binary image inputs, scanned for PII before a provider call (F-SEC-09). */
   images?: Uint8Array[]
+  /** PDF inputs, scanned and optionally masked before a provider call (F-SEC-11). */
+  pdfs?: PdfInput[]
   lineage?: PromptLineage | PromptLineageInit | null
   /** Tools the model may call — `ToolDefinition` objects (F-ADP-03). */
   tools?: ToolDefinition[] | null
@@ -53,6 +60,7 @@ export class GavioRequest {
   options: Record<string, unknown>
   metadata: Record<string, unknown>
   images: Uint8Array[]
+  pdfs: PdfInput[]
   lineage: PromptLineage | null
   tools: ToolDefinition[] | null
   toolChoice: ToolChoice | null
@@ -70,6 +78,7 @@ export class GavioRequest {
     this.options = init.options ?? {}
     this.metadata = init.metadata ?? {}
     this.images = init.images ?? []
+    this.pdfs = (init.pdfs ?? []).map((pdf) => ({ content: pdf.content.slice() }))
     this.lineage = init.lineage != null ? PromptLineage.from(init.lineage) : null
     this.tools = init.tools ?? null
     this.toolChoice = init.toolChoice ?? null
@@ -118,6 +127,7 @@ export class GavioRequest {
       options: { ...this.options },
       metadata: { ...this.metadata },
       images: this.images,
+      pdfs: this.pdfs,
       lineage: this.lineage,
       tools: this.tools !== null ? [...this.tools] : null,
       toolChoice:
@@ -127,5 +137,12 @@ export class GavioRequest {
       residency: this.residency,
       signal: this.signal,
     })
+  }
+
+  /** Return a shallow copy with replaced PDF inputs. */
+  copyWithPdfs(pdfs: PdfInput[]): GavioRequest {
+    const copied = this.copyWithMessages(this.messages)
+    copied.pdfs = pdfs.map((pdf) => ({ content: pdf.content.slice() }))
+    return copied
   }
 }

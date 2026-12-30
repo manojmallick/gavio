@@ -97,6 +97,10 @@ class PiiBlockedError(GavioError):
         )
 
 
+class ModalitySecurityError(GavioError):
+    """A multimodal request could not be scanned or safely masked before dispatch."""
+
+
 class ResidencyPolicyBlockedError(GavioError):
     """A request's residency selector does not match the provider endpoint."""
 

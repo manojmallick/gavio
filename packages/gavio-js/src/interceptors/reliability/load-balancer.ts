@@ -1,7 +1,7 @@
 /** loadBalancer (F-REL-04) — weighted round-robin across provider adapters. */
 
 import type { InterceptorContext } from '../../context.js'
-import type { ProviderAdapter } from '../../providers/base.js'
+import { assertPdfSupport, type ProviderAdapter } from '../../providers/base.js'
 import type { GavioRequest } from '../../request.js'
 import type { GavioResponse } from '../../response.js'
 import { coerceProvider } from '../../types.js'
@@ -41,6 +41,7 @@ class LoadBalancer implements ExecutorPolicy {
     ctx.markFired(this.name)
     const adapter = this.pool[this.index % this.pool.length]!
     this.index += 1
+    assertPdfSupport(adapter, request)
     const rerouted = request.copyWithMessages(request.messages)
     rerouted.provider = coerceProvider(adapter.providerName)
     return adapter.complete(rerouted)

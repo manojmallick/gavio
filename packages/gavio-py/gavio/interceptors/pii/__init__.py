@@ -37,9 +37,12 @@ from .match import PiiMatch
 from .mcp_governance import McpGovernanceInterceptor, evaluate_mcp_call
 from .modality import (
     ModalityGuard,
+    ModalityRegion,
     ModalityScanner,
     ModalityScanResult,
     OcrModalityScanner,
+    PdfMasker,
+    PdfModalityScanner,
 )
 from .policy_pack import (
     PolicyAction,
@@ -132,7 +135,10 @@ __all__ = [
     "default_scanners",
     "fintech_scanners",
     "ModalityGuard",
+    "ModalityRegion",
     "ModalityScanner",
     "ModalityScanResult",
     "OcrModalityScanner",
+    "PdfMasker",
+    "PdfModalityScanner",
 ]
