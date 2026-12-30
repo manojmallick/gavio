@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "feature": "F-SEC-11",
+  "notice": "Synthetic scan results with deliberately incomplete region coverage.",
+  "cases": [
+    {
+      "id": "second-email-has-no-region",
+      "inputBytesHex": "255044462d434f5645524147452d303031",
+      "ocrText": "alice@example.test and bob@example.test",
+      "entityTypes": [],
+      "regions": [
+        { "pageIndex": 0, "x": 0.1, "y": 0.2, "width": 0.3, "height": 0.04, "textStart": 0, "textEnd": 18 }
+      ]
+    },
+    {
+      "id": "second-direct-detection-has-no-region",
+      "inputBytesHex": "255044462d434f5645524147452d303032",
+      "ocrText": "",
+      "entityTypes": ["FACE", "FACE"],
+      "regions": [
+        { "pageIndex": 0, "x": 0.1, "y": 0.2, "width": 0.2, "height": 0.2, "entityType": "FACE" }
+      ]
+    }
+  ]
+}

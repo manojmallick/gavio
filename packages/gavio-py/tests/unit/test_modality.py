@@ -165,6 +165,12 @@ def _load_pdf_vectors() -> list[dict]:
     return json.loads((_VECTORS / "pii" / "pdf-region-masking.json").read_text())["cases"]
 
 
+def _load_incomplete_pdf_vectors() -> list[dict]:
+    return json.loads(
+        (_VECTORS / "pii" / "pdf-incomplete-region-coverage.json").read_text()
+    )["cases"]
+
+
 @pytest.mark.parametrize("case", _load_pdf_vectors(), ids=lambda c: c["id"])
 async def test_pdf_masking_vectors_reach_adapter_with_expected_bytes(case: dict) -> None:
     source = bytes.fromhex(case["inputBytesHex"])
@@ -207,6 +213,33 @@ async def test_pdf_masking_vectors_reach_adapter_with_expected_bytes(case: dict)
         for r in masker.regions
     ] == case["expectedRegions"]
     assert len(expected_regions) == len(case["expectedRegions"])
+
+
+@pytest.mark.parametrize("case", _load_incomplete_pdf_vectors(), ids=lambda c: c["id"])
+async def test_pdf_masking_fails_when_any_detection_lacks_a_region(case: dict) -> None:
+    class CountingMasker(PdfMasker):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def mask(self, pdf: PdfInput, regions: list[ModalityRegion]) -> bytes:
+            self.calls += 1
+            return b"sanitized"
+
+    provider = _CapturingProvider()
+    masker = CountingMasker()
+    gateway = (
+        Gateway.builder().adapter(provider).model("mock")
+        .use(ModalityGuard(
+            [], on_detect="mask", pdf_scanners=[_VectorPdfScanner(case)], pdf_masker=masker,
+        )).build()
+    )
+    with pytest.raises(ModalitySecurityError):
+        await gateway.complete(
+            messages=[{"role": "user", "content": "q"}],
+            pdfs=[PdfInput(bytes.fromhex(case["inputBytesHex"]))],
+        )
+    assert masker.calls == 0
+    assert provider.received == []
 
 
 async def test_pdf_masking_fails_closed_before_adapter_dispatch() -> None:
