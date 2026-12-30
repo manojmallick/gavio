@@ -286,6 +286,7 @@ function copyWithModel(request: GavioRequest, model: string): GavioRequest {
     options: { ...request.options },
     metadata: { ...request.metadata },
     images: request.images,
+    pdfs: request.pdfs,
     lineage: request.lineage,
   })
 }

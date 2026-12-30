@@ -39,6 +39,7 @@ public final class LoadBalancer implements ExecutorPolicy {
             GavioRequest request, InterceptorContext ctx, Executor callNext) {
         ctx.markFired(name());
         ProviderAdapter adapter = pool.get(Math.floorMod(index.getAndIncrement(), pool.size()));
+        adapter.requirePdfSupport(request);
         GavioRequest rerouted = request.withProvider(Provider.coerce(adapter.providerName()));
         return adapter.complete(rerouted);
     }

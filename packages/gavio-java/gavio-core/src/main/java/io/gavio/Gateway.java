@@ -318,6 +318,7 @@ public final class Gateway {
         Executor executor = request -> {
             Object selectedValue = ctx.state().get(ACTIVE_ADAPTER_KEY);
             ProviderAdapter activeAdapter = selectedValue instanceof ProviderAdapter selected ? selected : adapter;
+            activeAdapter.requirePdfSupport(request);
             ResidencyPolicy.enforce(
                     request,
                     activeAdapter.requestEndpointRegions(request).orElseGet(activeAdapter::endpointRegions),

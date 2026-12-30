@@ -14,6 +14,19 @@ public interface ProviderAdapter {
 
     String providerName();
 
+    /** Whether this adapter maps sanitized request PDFs to its provider wire format. */
+    default boolean supportsPdfs() {
+        return false;
+    }
+
+    /** Fail before dispatch when this adapter has not declared PDF wire support. */
+    default void requirePdfSupport(GavioRequest request) {
+        if (!request.pdfs().isEmpty() && !supportsPdfs()) {
+            throw new GavioException.ConfigurationException(
+                    providerName() + " does not declare PDF support; override supportsPdfs() to true");
+        }
+    }
+
     CompletableFuture<GavioResponse> complete(GavioRequest request);
 
     /** Embed the request's message contents (F-SEC-10). Optional per adapter. */

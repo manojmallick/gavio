@@ -65,6 +65,11 @@ resp.interceptors_fired # list[str]
 resp.audit              # AuditRecord
 ```
 
+`complete(..., pdfs=[PdfInput(content=...)])` attaches opaque PDF bytes for a
+configured PDF scanner and an adapter that declares `supports_pdfs=True`.
+Region masking and its implementation boundary are documented in the
+[F-SEC-11 interceptor guide](../interceptors.md#pdf-pii-regions-and-masking-f-sec-11).
+
 **Builder options:** `.provider()`, `.model()`, `.adapter(custom)`, `.use(...)`,
 `.dev_mode(True)`, `.dry_run(True)`, `.pricing(PricingProvider)`,
 `.exporter(JsonlRuntimeExporter(...))`, `.exporter(OtelSpanExporter(...))`.
@@ -450,6 +455,7 @@ def resolve_admission(request, context):
         request.model != "bounded-chat"
         or not fixed_prompt
         or request.images
+        or request.pdfs
         or request.max_tokens > 1024
         or request.tools
     ):

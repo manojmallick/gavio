@@ -6,7 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 
-from ..exceptions import ProviderError
+from ..exceptions import ConfigurationError, ProviderError
 from ..pricing import PricingProvider, UsageBreakdown, estimate_tokens
 from ..request import GavioRequest
 from ..residency import EndpointRegion
@@ -44,6 +44,11 @@ class ProviderAdapter(ABC):
     @property
     def reported_model_version(self) -> str | None:
         return None
+
+    @property
+    def supports_pdfs(self) -> bool:
+        """Whether this adapter maps sanitized request PDFs to its provider wire format."""
+        return False
 
     @property
     def endpoint_regions(self) -> tuple[EndpointRegion, ...]:
@@ -184,4 +189,13 @@ class ProviderAdapter(ABC):
             cost_usd=cost_usd,
             latency_ms=latency_ms,
             metadata=metadata,
+        )
+
+
+def assert_pdf_support(adapter: ProviderAdapter, request: GavioRequest) -> None:
+    """Fail before dispatch when an adapter has not declared PDF wire support."""
+    if request.pdfs and not adapter.supports_pdfs:
+        raise ConfigurationError(
+            f"{adapter.provider_name} does not declare PDF support; "
+            "provide an adapter with supports_pdfs=True"
         )

@@ -1,0 +1,12 @@
+{
+  "name": "gavio-example-pdf-pii-mask",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node pdf-pii-mask.mjs"
+  },
+  "dependencies": {
+    "gavio": "file:../../../packages/gavio-js"
+  }
+}

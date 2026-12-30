@@ -12,6 +12,13 @@ from .tool_calling import message_text, message_tool_calls
 from .types import Message, PromptLineage, Provider, canonical_json
 
 
+@dataclass(frozen=True, slots=True)
+class PdfInput:
+    """Opaque PDF bytes attached to a request for a custom provider adapter."""
+
+    content: bytes
+
+
 @dataclass
 class GavioRequest:
     """A single gateway call.
@@ -35,6 +42,8 @@ class GavioRequest:
     metadata: dict[str, Any] = field(default_factory=dict)
     # Binary image inputs, scanned for PII before a provider call (F-SEC-09).
     images: list[bytes] = field(default_factory=list)
+    # PDF inputs, scanned and optionally masked before a provider call (F-SEC-11).
+    pdfs: list[PdfInput] = field(default_factory=list)
     lineage: PromptLineage | None = None
     tools: list[dict[str, Any]] | None = None
     tool_choice: str | dict[str, Any] | None = None
@@ -78,6 +87,21 @@ class GavioRequest:
         return replace(
             self,
             messages=messages,
+            options=dict(self.options),
+            metadata=dict(self.metadata),
+            tools=list(self.tools) if self.tools is not None else None,
+            tool_choice=(
+                dict(self.tool_choice)
+                if isinstance(self.tool_choice, dict)
+                else self.tool_choice
+            ),
+        )
+
+    def copy_with_pdfs(self, pdfs: list[PdfInput]) -> GavioRequest:
+        """Return a shallow copy with replaced PDF inputs."""
+        return replace(
+            self,
+            pdfs=list(pdfs),
             options=dict(self.options),
             metadata=dict(self.metadata),
             tools=list(self.tools) if self.tools is not None else None,

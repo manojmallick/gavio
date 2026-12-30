@@ -1,7 +1,7 @@
 /** ProviderAdapter interface and shared response-building helpers. */
 
 import { PricingProvider, estimateTokens } from '../pricing.js'
-import { ProviderError } from '../errors.js'
+import { ConfigurationError, ProviderError } from '../errors.js'
 import type { UsageBreakdown } from '../pricing.js'
 import { GavioRequest } from '../request.js'
 import { GavioResponse } from '../response.js'
@@ -12,6 +12,8 @@ import type { EndpointRegion } from '../residency.js'
 /** Adapter to one LLM provider. */
 export interface ProviderAdapter {
   readonly providerName: string
+  /** Must be true before Gavio passes opaque request PDFs to this adapter. */
+  readonly supportsPdfs?: boolean
   /** Regions this adapter's endpoint may process in; absent means unknown. */
   readonly endpointRegions?: readonly EndpointRegion[]
   /** Request-specific routing regions for adapters with model-dependent routing. */
@@ -29,6 +31,7 @@ export interface ProviderAdapter {
 /** Base class with a shared pricing provider and response builder. */
 export abstract class BaseProviderAdapter implements ProviderAdapter {
   protected readonly pricing: PricingProvider
+  readonly supportsPdfs: boolean = false
   readonly endpointRegions: readonly EndpointRegion[] = []
 
   constructor(pricing?: PricingProvider) {
@@ -152,5 +155,14 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
       latencyMs,
       metadata: { gavioCostAssessment: costAssessment, usageBasis },
     })
+  }
+}
+
+/** Fail before dispatch when an adapter has not declared PDF wire support. */
+export function assertPdfSupport(adapter: ProviderAdapter, request: GavioRequest): void {
+  if (request.pdfs.length > 0 && adapter.supportsPdfs !== true) {
+    throw new ConfigurationError(
+      `${adapter.providerName} does not declare PDF support; provide an adapter with supportsPdfs=true`,
+    )
   }
 }

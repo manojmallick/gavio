@@ -18,7 +18,7 @@ The merged B2 baseline has **six inference paths**, plus the Discovery Engine re
 | OpenRouter | OpenRouter | Dedicated hosted aggregation adapter using the Chat Completions wire shape | Yes / Yes / Yes | Offline B2 cases present | Yes | Dedicated URL/header/response tests; shared wire format does not make it a generic endpoint alias; no live evidence recorded |
 | Ollama `/api/chat` | Ollama | Dedicated local inference runtime adapter | Yes / Yes / Yes | Offline B2 cases present | Yes | Shared tool-call vectors and local shape tests; no live Ollama-server run is evidenced |
 | Google Discovery Engine / Vertex AI Search | Google Cloud | Specialized answer/search and grounding adapter | Yes / Yes / Yes | Tested offline | No; tracked separately | Shared three-SDK `discovery-engine.json` vectors; usage is estimated from text, cloud charges are not captured, and tool input is rejected explicitly |
-| AWS Bedrock (`F-ADP-04`) | AWS | Dedicated Converse inference adapter | Yes / Yes / Yes | Merged PR #186; local F-ADP-04 fixture tests pass | Yes | Bearer API keys only; streaming, images, IAM credential-chain and SigV4 are out of scope; no live evidence |
+| AWS Bedrock (`F-ADP-04`) | AWS | Dedicated Converse inference adapter | Yes / Yes / Yes | Merged PR #186; local F-ADP-04 fixture tests pass | Yes | Bearer API keys only; streaming, images, PDFs, IAM credential-chain and SigV4 are out of scope; no live evidence |
 | Mistral La Plateforme (`F-ADP-06`) | Mistral AI | Dedicated native Chat Completions adapter | Yes / Yes / Yes | Merged in PR #188; shared vectors and scripted transports pass | Yes | Text streaming, function calls on complete, official EU/US endpoint declarations; no live evidence or bundled rate card |
 | vLLM / TGI (`F-ADP-07`) | vLLM project / Hugging Face | One self-hosted compatibility path, with vLLM and TGI reported separately | Yes / Yes / Yes | Merged PR #197; hosted checks pass; scripted shared vectors and local tests; narrow live smokes for both engines | Yes, one path | vLLM smoke passed with `vllm/vllm-openai-cpu:v0.36.0-arm64` and Qwen2.5-0.5B-Instruct on ARM64. TGI v3.3.7 llama.cpp CPU smoke passed on x86_64 with model revision `7ae557604adf67be50417f59c2c2f167def9a775`. These do not establish broad model compatibility, billing, or geography |
 | Cohere | Cohere | Enum-only value | Enum value only; no default adapter | Unsupported in this snapshot | No | No maintained adapter is registered in any SDK |
@@ -27,6 +27,10 @@ The merged B2 baseline has **six inference paths**, plus the Discovery Engine re
 The six-path B2 baseline, Bedrock, Mistral, and vLLM/TGI are implemented in each SDK, along with the separate Discovery Engine retrieval adapter. PR #197 merged the vLLM/TGI implementation into `main`. “Tested offline” means local mapper or adapter paths have fixture evidence. Exact vLLM and TGI image/model smokes are recorded in the release plan. They do not establish broad engine compatibility, service behavior beyond the tested calls, billing, or geography.
 
 ## Current adapter contract detail
+
+F-SEC-11 adds opaque `PdfInput` request data, but no built-in provider adapter
+maps PDFs to a provider wire format. A custom adapter must declare PDF support
+and consume the sanitized bytes after the PII interceptor runs.
 
 | Path | Request form in Gavio | Terminal usage mapping | Tool behavior | Built-in endpoint region |
 |---|---|---|---|---|

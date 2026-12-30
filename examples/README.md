@@ -46,6 +46,7 @@ implemented per SDK, so you can compare the APIs side by side.
 | 46 | **Policy Routing and Fallback** — deterministic weighted selection, capability/region/estimated-cost filtering, transient retry, fallback, circuit status, and Inspector route attempts | [py](./python/46-policy-routing/) | [js](./javascript/46-policy-routing/) | [java](./java/46-policy-routing/) | no |
 | 47 | **PostgreSQL Shared Strict Budget** — optional database-backed reservations, exact settlement, and shared totals across SDKs | [py](./python/47-postgres-strict-budget/) | [js](./javascript/47-postgres-strict-budget/) | [java](./java/47-postgres-strict-budget/) | no |
 | 48 | **MCP Governance Across Replicas** — interleaved allow/deny decisions, request-scoped state, redaction, and metadata-only audit collection | [py](./python/48-mcp-multi-replica/) | [js](./javascript/48-mcp-multi-replica/) | [java](./java/48-mcp-multi-replica/) | no |
+| 49 | **PDF PII Masking Contract** — normalized page regions, fail-closed masking, and sanitized bytes at a PDF-capable adapter | [py](./python/49-pdf-pii-mask/) | [js](./javascript/49-pdf-pii-mask/) | [java](./java/49-pdf-pii-mask/) | no |
 
 Example 02 may use a real provider when `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is set and otherwise falls back to the mock provider. Example
@@ -63,6 +64,9 @@ tests restart, settlement, and concurrent cross-SDK admission.
 Example 48 runs offline with two independent MCP governance configurations.
 Its shared schedule is also exercised by the three SDK unit suites. It does
 not start a network load balancer or MCP server.
+Example 49 runs offline with synthetic scanner and masker doubles. Its opaque
+byte fixtures are not valid PDFs, so it demonstrates the request and adapter
+contract rather than OCR or real PDF redaction.
 
 ## Feature coverage
 
@@ -96,6 +100,7 @@ smallest runnable project for one feature family.
 | AWS Bedrock Converse request mapping, token accounting and model-profile residency | `43` | — |
 | Mistral native chat mapping, tool support, streamed text, token accounting, and official EU/US inference endpoint declarations | `44` | — |
 | Policy routing, residency and estimate filters, retry/fallback Inspector evidence | `46` | — |
+| PDF PII regions and fail-closed masking before a PDF-capable adapter | `49` | — |
 
 ## Run them
 
@@ -128,6 +133,9 @@ routing example (`46`) use v4.1.0 APIs and run from a source checkout with
 the SDKs built. Mistral and self-hosted streaming report estimated usage
 because the shared stream API returns text only. The integration trust
 examples run from this repository branch and the corresponding SDK builds.
+Example 49 uses the unreleased F-SEC-11 request API and requires the current
+source checkout in each language; it demonstrates synthetic scanning and
+masking doubles, not a real PDF engine.
 Example 47 also runs from this repository branch after applying its migration
 to a PostgreSQL schema. The offline example runner skips it when no database
 is configured.

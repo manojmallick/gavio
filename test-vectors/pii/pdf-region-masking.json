@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0.0",
+  "feature": "F-SEC-11",
+  "notice": "Synthetic opaque byte fixtures and scanner results; not real PDFs or OCR output.",
+  "cases": [
+    {
+      "id": "email-and-iban-on-separate-pages",
+      "inputBytesHex": "255044462d53594e5448455449432d303031",
+      "ocrText": "Email: alice@example.test\nIBAN: NL91ABNA0417164300",
+      "entityTypes": [],
+      "regions": [
+        { "pageIndex": 0, "x": 0.12, "y": 0.22, "width": 0.36, "height": 0.04, "textStart": 7, "textEnd": 25 },
+        { "pageIndex": 1, "x": 0.17, "y": 0.37, "width": 0.44, "height": 0.04, "textStart": 32, "textEnd": 50 }
+      ],
+      "expectedTypes": ["EMAIL", "IBAN"],
+      "expectedRegions": [
+        { "pageIndex": 0, "x": 0.12, "y": 0.22, "width": 0.36, "height": 0.04, "entityType": "EMAIL" },
+        { "pageIndex": 1, "x": 0.17, "y": 0.37, "width": 0.44, "height": 0.04, "entityType": "IBAN" }
+      ],
+      "maskedBytesHex": "255044462d53414e4954495a45442d303031"
+    },
+    {
+      "id": "clean-two-page-document",
+      "inputBytesHex": "255044462d53594e5448455449432d303032",
+      "ocrText": "Monthly statement\nNo account identifiers on this page",
+      "entityTypes": [],
+      "regions": [],
+      "expectedTypes": [],
+      "expectedRegions": [],
+      "maskedBytesHex": null
+    }
+  ]
+}

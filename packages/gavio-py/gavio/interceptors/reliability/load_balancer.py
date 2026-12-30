@@ -7,6 +7,7 @@ import logging
 
 from ...context import InterceptorContext
 from ...interceptors.chain import Executor
+from ...providers.base import assert_pdf_support
 from ...request import GavioRequest
 from ...response import GavioResponse
 from ...types import Provider
@@ -52,6 +53,7 @@ class LoadBalancer(ExecutorPolicy):
     ) -> GavioResponse:
         ctx.mark_fired(self.name)
         adapter = next(self._cycle)
+        assert_pdf_support(adapter, request)
         logger.debug("load balancing to %s", adapter.provider_name)
         rerouted = request.copy_with_messages(request.messages)
         rerouted.provider = Provider.coerce(adapter.provider_name)

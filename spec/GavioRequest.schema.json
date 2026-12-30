@@ -46,6 +46,18 @@
       "description": "Binary image inputs (raw bytes), scanned for PII by the modality guard before any provider call (F-SEC-09). Not serialized onto the provider wire.",
       "items": { "type": "string", "contentEncoding": "base64" }
     },
+    "pdfs": {
+      "type": "array",
+      "description": "Opaque PDF inputs (raw bytes) for configured PDF scanners and provider adapters that support PDFs (F-SEC-11). Gavio does not parse or serialize them onto provider wires by default.",
+      "items": {
+        "type": "object",
+        "required": ["content"],
+        "properties": {
+          "content": { "type": "string", "contentEncoding": "base64" }
+        },
+        "additionalProperties": false
+      }
+    },
     "lineage": {
       "anyOf": [{ "$ref": "#/$defs/promptLineage" }, { "type": "null" }],
       "description": "Prompt provenance (F-OBS-04): template, variable bindings, and RAG chunk sources. Copied into the AuditRecord."

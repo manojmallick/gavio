@@ -86,6 +86,7 @@ public final class FallbackChain implements ExecutorPolicy {
         for (EligibleFallback candidate : eligible) {
             ProviderAdapter adapter = candidate.adapter();
             try {
+                adapter.requirePdfSupport(request);
                 if (candidate.decision() != null) {
                     ResidencyPolicy.record(ctx, candidate.decision());
                 }

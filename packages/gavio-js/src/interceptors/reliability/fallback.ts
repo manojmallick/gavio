@@ -2,7 +2,7 @@
 
 import type { InterceptorContext } from '../../context.js'
 import { ProviderError, ResidencyPolicyBlockedError } from '../../errors.js'
-import type { ProviderAdapter } from '../../providers/base.js'
+import { assertPdfSupport, type ProviderAdapter } from '../../providers/base.js'
 import type { GavioRequest } from '../../request.js'
 import { evaluateResidency, recordResidencyDecision } from '../../residency.js'
 import type { GavioResponse } from '../../response.js'
@@ -67,6 +67,7 @@ class FallbackChain implements ExecutorPolicy {
       }
       for (const { adapter, decision } of eligible) {
         try {
+          assertPdfSupport(adapter, request)
           if (decision !== null) recordResidencyDecision(ctx, decision)
           const rerouted = request.copyWithMessages(request.messages)
           rerouted.provider = coerceProvider(adapter.providerName)

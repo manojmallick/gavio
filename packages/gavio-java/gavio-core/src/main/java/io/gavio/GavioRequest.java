@@ -3,6 +3,7 @@ package io.gavio;
 import io.gavio.json.CanonicalJson;
 import io.gavio.json.JsonValues;
 import io.gavio.types.Message;
+import io.gavio.types.PdfInput;
 import io.gavio.types.PromptLineage;
 import io.gavio.types.Provider;
 import io.gavio.types.ResidencyRequirement;
@@ -40,17 +41,30 @@ public record GavioRequest(
         List<Map<String, Object>> tools,
         ToolChoice toolChoice,
         ResidencyRequirement residency,
-        CancellationToken cancellationToken) {
+        CancellationToken cancellationToken,
+        List<PdfInput> pdfs) {
 
     public GavioRequest {
         messages = List.copyOf(messages);
         options = Map.copyOf(options == null ? Map.of() : options);
         metadata = Map.copyOf(metadata == null ? Map.of() : metadata);
         images = images == null ? List.of() : List.copyOf(images);
+        pdfs = pdfs == null ? List.of() : List.copyOf(pdfs);
         tools = toolList(tools);
         if (traceId == null) {
             traceId = Ids.newTraceId();
         }
+    }
+
+    /** Constructor retained for source compatibility before F-SEC-11 PDF inputs. */
+    public GavioRequest(
+            List<Message> messages, String model, Provider provider, String traceId,
+            String agentId, String parentTraceId, String sessionId,
+            Map<String, Object> options, Map<String, Object> metadata, List<byte[]> images,
+            PromptLineage lineage, List<Map<String, Object>> tools, ToolChoice toolChoice,
+            ResidencyRequirement residency, CancellationToken cancellationToken) {
+        this(messages, model, provider, traceId, agentId, parentTraceId, sessionId,
+                options, metadata, images, lineage, tools, toolChoice, residency, cancellationToken, List.of());
     }
 
     /** Constructor retained for source compatibility before request cancellation. */
@@ -61,7 +75,7 @@ public record GavioRequest(
             PromptLineage lineage, List<Map<String, Object>> tools, ToolChoice toolChoice,
             ResidencyRequirement residency) {
         this(messages, model, provider, traceId, agentId, parentTraceId, sessionId,
-                options, metadata, images, lineage, tools, toolChoice, residency, null);
+                options, metadata, images, lineage, tools, toolChoice, residency, null, List.of());
     }
 
     /** Constructor retained for source compatibility before F-RES-01 residency metadata. */
@@ -71,7 +85,7 @@ public record GavioRequest(
             Map<String, Object> options, Map<String, Object> metadata, List<byte[]> images,
             PromptLineage lineage, List<Map<String, Object>> tools, ToolChoice toolChoice) {
         this(messages, model, provider, traceId, agentId, parentTraceId, sessionId,
-                options, metadata, images, lineage, tools, toolChoice, null, null);
+                options, metadata, images, lineage, tools, toolChoice, null, null, List.of());
     }
 
     /** A request without tool declarations — the shape before F-ADP-03. */
@@ -88,7 +102,7 @@ public record GavioRequest(
             List<byte[]> images,
             PromptLineage lineage) {
         this(messages, model, provider, traceId, agentId, parentTraceId, sessionId,
-                options, metadata, images, lineage, null, null, null, null);
+                options, metadata, images, lineage, null, null, null, null, List.of());
     }
 
     @SuppressWarnings("unchecked")
@@ -137,7 +151,7 @@ public record GavioRequest(
         return new GavioRequest(
                 newMessages, model, provider, traceId, agentId,
                 parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency,
-                cancellationToken);
+                cancellationToken, pdfs);
     }
 
     /** Return a copy with a different provider (used by fallback rerouting). */
@@ -145,7 +159,7 @@ public record GavioRequest(
         return new GavioRequest(
                 messages, model, newProvider, traceId, agentId,
                 parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency,
-                cancellationToken);
+                cancellationToken, pdfs);
     }
 
     /** Return a copy with a different model (used by cost-optimiser rerouting). */
@@ -153,7 +167,7 @@ public record GavioRequest(
         return new GavioRequest(
                 messages, newModel, provider, traceId, agentId,
                 parentTraceId, sessionId, options, metadata, images, lineage, tools, toolChoice, residency,
-                cancellationToken);
+                cancellationToken, pdfs);
     }
 
     /** Return a copy with different tool declarations and choice. */
@@ -161,7 +175,15 @@ public record GavioRequest(
         return new GavioRequest(
                 messages, model, provider, traceId, agentId,
                 parentTraceId, sessionId, options, metadata, images, lineage,
-                newTools, newToolChoice, residency, cancellationToken);
+                newTools, newToolChoice, residency, cancellationToken, pdfs);
+    }
+
+    /** Return a copy with replaced PDF inputs. */
+    public GavioRequest withPdfs(List<PdfInput> newPdfs) {
+        return new GavioRequest(
+                messages, model, provider, traceId, agentId,
+                parentTraceId, sessionId, options, metadata, images, lineage,
+                tools, toolChoice, residency, cancellationToken, newPdfs);
     }
 
     public static Builder builder() {
@@ -180,6 +202,7 @@ public record GavioRequest(
         private final Map<String, Object> options = new LinkedHashMap<>();
         private final Map<String, Object> metadata = new LinkedHashMap<>();
         private final List<byte[]> images = new ArrayList<>();
+        private final List<PdfInput> pdfs = new ArrayList<>();
         private PromptLineage lineage;
         private final List<Map<String, Object>> tools = new ArrayList<>();
         private ToolChoice toolChoice;
@@ -259,6 +282,21 @@ public record GavioRequest(
             return this;
         }
 
+        /** Attach PDF inputs for a provider adapter that supports them (F-SEC-11). */
+        public Builder pdfs(List<PdfInput> pdfs) {
+            this.pdfs.clear();
+            if (pdfs != null) {
+                this.pdfs.addAll(pdfs);
+            }
+            return this;
+        }
+
+        /** Attach one PDF input for a provider adapter that supports it (F-SEC-11). */
+        public Builder pdf(PdfInput pdf) {
+            this.pdfs.add(pdf);
+            return this;
+        }
+
         public Builder lineage(PromptLineage lineage) {
             this.lineage = lineage;
             return this;
@@ -307,7 +345,7 @@ public record GavioRequest(
                     agentId, parentTraceId, sessionId,
                     new HashMap<>(options), new HashMap<>(metadata),
                     new ArrayList<>(images), lineage, new ArrayList<>(tools), toolChoice, residency,
-                    cancellationToken);
+                    cancellationToken, new ArrayList<>(pdfs));
         }
     }
 }

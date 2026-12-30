@@ -2,10 +2,19 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Gateway } from '../../src/gateway.js'
-import { modalityGuard, type ModalityScanner } from '../../src/interceptors/pii/index.js'
+import {
+  modalityGuard,
+  type ModalityRegion,
+  type ModalityScanner,
+  type PdfMasker,
+  type PdfModalityScanner,
+} from '../../src/interceptors/pii/index.js'
 import { auditInterceptor } from '../../src/interceptors/audit/index.js'
-import { PiiBlockedError } from '../../src/errors.js'
+import { ConfigurationError, ModalitySecurityError, PiiBlockedError } from '../../src/errors.js'
 import { mockProvider } from '../../src/providers/mock.js'
+import type { GavioRequest } from '../../src/request.js'
+import type { GavioResponse } from '../../src/response.js'
+import type { ProviderAdapter } from '../../src/providers/base.js'
 import type { AuditSink } from '../../src/interceptors/audit/sink.js'
 
 const IMG = new Uint8Array([1, 2, 3])
@@ -67,4 +76,121 @@ describe('shared test-vectors — pii/image-detection.json', () => {
       expect(await detect(stub(c.ocrText, c.entityTypes))).toEqual(c.expectedTypes)
     })
   }
+})
+
+describe('PDF modality masking (F-SEC-11)', () => {
+  type PdfCase = {
+    id: string
+    inputBytesHex: string
+    ocrText: string
+    entityTypes: string[]
+    regions: ModalityRegion[]
+    expectedTypes: string[]
+    expectedRegions: Array<Omit<ModalityRegion, 'textStart' | 'textEnd'>>
+    maskedBytesHex: string | null
+  }
+  const url = new URL('../../../../test-vectors/pii/pdf-region-masking.json', import.meta.url)
+  const cases = (JSON.parse(readFileSync(fileURLToPath(url), 'utf8')) as { cases: PdfCase[] }).cases
+
+  function fromHex(hex: string): Uint8Array {
+    return Uint8Array.from(hex.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16))
+  }
+
+  class CapturingAdapter implements ProviderAdapter {
+    readonly providerName = 'mock'
+    readonly supportsPdfs = true
+    readonly delegate = mockProvider({ response: 'ok' })
+    received: Uint8Array[] = []
+
+    async complete(request: GavioRequest): Promise<GavioResponse> {
+      this.received = request.pdfs.map((pdf) => pdf.content)
+      return this.delegate.complete(request)
+    }
+
+    healthCheck(): Promise<boolean> {
+      return this.delegate.healthCheck()
+    }
+  }
+
+  for (const c of cases) {
+    it(`masks only detected PII regions for ${c.id}`, async () => {
+      const scanner: PdfModalityScanner = {
+        name: 'vector-pdf',
+        scanPdf: () => ({ text: c.ocrText, entityTypes: c.entityTypes, regions: c.regions }),
+      }
+      let seenRegions: ModalityRegion[] = []
+      const masker: PdfMasker = {
+        mask: (_pdf, regions) => {
+          seenRegions = regions
+          return c.maskedBytesHex === null ? fromHex(c.inputBytesHex) : fromHex(c.maskedBytesHex)
+        },
+      }
+      const adapter = new CapturingAdapter()
+      const g = new Gateway({ model: 'mock' })
+        .withAdapter(adapter)
+        .use(modalityGuard({ scanners: [], pdfScanners: [scanner], pdfMasker: masker, onDetect: 'mask' }))
+      await g.complete({ messages: [{ role: 'user', content: 'summarize the document' }], pdfs: [{ content: fromHex(c.inputBytesHex) }] })
+      expect(adapter.received).toHaveLength(1)
+      expect([...adapter.received[0]!]).toEqual([...fromHex(c.maskedBytesHex ?? c.inputBytesHex)])
+      expect(seenRegions.map((region) => ({
+        pageIndex: region.pageIndex, x: region.x, y: region.y, width: region.width,
+        height: region.height, entityType: region.entityType,
+      }))).toEqual(c.expectedRegions)
+      if (c.expectedTypes.length === 0) expect(seenRegions).toEqual([])
+    })
+  }
+
+  it('fails closed when no PDF scanner is configured or a masker is omitted', async () => {
+    expect(() => modalityGuard({ onDetect: 'mask' })).toThrow(ModalitySecurityError)
+    const adapter = new CapturingAdapter()
+    const g = new Gateway({ model: 'mock' }).withAdapter(adapter).use(modalityGuard({ scanners: [] }))
+    await expect(g.complete({ messages: [{ role: 'user', content: 'q' }], pdfs: [{ content: fromHex(cases[0]!.inputBytesHex) }] }))
+      .rejects.toBeInstanceOf(ModalitySecurityError)
+    expect(adapter.received).toEqual([])
+  })
+
+  it('fails closed for invalid regions, missing PII regions, unchanged masking, and unsupported adapters', async () => {
+    const source = fromHex(cases[0]!.inputBytesHex)
+    const baseScanner = (regions: ModalityRegion[]): PdfModalityScanner => ({
+      name: 'bad-vector',
+      scanPdf: () => ({ text: 'contact alice@example.test', entityTypes: [], regions }),
+    })
+    const masker: PdfMasker = { mask: () => fromHex(cases[0]!.maskedBytesHex!) }
+    const validRegion: ModalityRegion = {
+      pageIndex: 0, x: 0.1, y: 0.2, width: 0.3, height: 0.04, textStart: 8, textEnd: 26,
+    }
+    const invalidRegion = { ...validRegion, x: 1.2 }
+
+    for (const [scanner, activeMasker] of [
+      [baseScanner([invalidRegion]), masker],
+      [baseScanner([]), masker],
+      [baseScanner([{ ...validRegion, textStart: 8, textEnd: 26 }]), { mask: () => source }],
+    ] as Array<[PdfModalityScanner, PdfMasker]>) {
+      const adapter = new CapturingAdapter()
+      const g = new Gateway({ model: 'mock' }).withAdapter(adapter).use(modalityGuard({
+        scanners: [], pdfScanners: [scanner], pdfMasker: activeMasker, onDetect: 'mask',
+      }))
+      await expect(g.complete({ messages: [{ role: 'user', content: 'q' }], pdfs: [{ content: source }] }))
+        .rejects.toBeInstanceOf(ModalitySecurityError)
+      expect(adapter.received).toEqual([])
+    }
+
+    const unsupported = mockProvider({ response: 'ok' })
+    const unsupportedGateway = new Gateway({ model: 'mock' }).withAdapter(unsupported)
+    await expect(unsupportedGateway.complete({
+      messages: [{ role: 'user', content: 'q' }], pdfs: [{ content: source }],
+    })).rejects.toBeInstanceOf(ConfigurationError)
+  })
+
+  it('fails closed when image PII is detected in PDF-only mask mode', async () => {
+    const adapter = new CapturingAdapter()
+    const g = new Gateway({ model: 'mock' }).withAdapter(adapter).use(modalityGuard({
+      scanners: [stub('', ['EMAIL'])],
+      pdfMasker: { mask: () => new Uint8Array([9]) },
+      onDetect: 'mask',
+    }))
+    await expect(g.complete({ messages: [{ role: 'user', content: 'q' }], images: [IMG] }))
+      .rejects.toBeInstanceOf(ModalitySecurityError)
+    expect(adapter.received).toEqual([])
+  })
 })

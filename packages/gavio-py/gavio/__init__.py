@@ -20,6 +20,7 @@ from .exceptions import (
     LoopGuardError,
     MalformedToolCallError,
     McpGovernanceBlockedError,
+    ModalitySecurityError,
     PiiBlockedError,
     ProviderCancelledError,
     ProviderError,
@@ -88,7 +89,7 @@ from .prompts import (
     evaluate_prompt_workflow,
 )
 from .providers import BedrockAdapter, MistralAdapter, RegionAwareAdapter, with_endpoint_regions
-from .request import GavioRequest
+from .request import GavioRequest, PdfInput
 from .residency import EndpointRegion, ResidencyRequirement, evaluate_residency
 from .response import GavioResponse
 from .trust import (
@@ -140,6 +141,8 @@ __all__ = [
     "langgraph_adapter_payload",
     "vercel_ai_sdk_adapter_payload",
     "GavioRequest",
+    "PdfInput",
+    "ModalitySecurityError",
     "EndpointRegion",
     "ResidencyRequirement",
     "evaluate_residency",

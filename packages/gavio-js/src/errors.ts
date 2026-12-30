@@ -81,6 +81,9 @@ export class PiiBlockedError extends GavioError {
   }
 }
 
+/** A multimodal request could not be scanned or safely masked before dispatch. */
+export class ModalitySecurityError extends GavioError {}
+
 /** A request's residency selector does not match the provider endpoint. */
 export class ResidencyPolicyBlockedError extends GavioError {
   constructor(

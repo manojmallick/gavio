@@ -110,6 +110,11 @@ r.interceptorsFired();  // List<String>
 r.audit();              // AuditRecord
 ```
 
+Attach opaque PDF bytes with `.pdf(new PdfInput(pdfBytes))` on the request
+builder. A custom adapter must override `supportsPdfs()` to return `true` and
+consume the sanitized `request.pdfs()` bytes. See the
+[F-SEC-11 interceptor guide](../interceptors.md#pdf-pii-regions-and-masking-f-sec-11).
+
 **Builder options:** `.provider()`, `.model()`, `.adapter(custom)`, `.use(...)`,
 `.devMode(true)`, `.dryRun(true)`, `.exporter(new JsonlRuntimeExporter(...))`,
 `.exporter(new OtelSpanExporter(...))`.
@@ -232,6 +237,7 @@ var strict = StrictBudgetPolicy.builder("checkout-chat")
             && "user".equals(request.messages().get(0).role())
             && "bounded offline request".equals(request.messages().get(0).content());
         if (!"bounded-chat".equals(request.model()) || !fixedPrompt || !request.images().isEmpty()
+                || !request.pdfs().isEmpty()
                 || request.maxTokens() > 1024 || request.hasTools()) {
             throw new IllegalArgumentException("request falls outside the bounded demo");
         }

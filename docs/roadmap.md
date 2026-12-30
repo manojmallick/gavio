@@ -257,7 +257,14 @@ cross-SDK vectors and metadata-only audit rules.
 
 | ID | Feature | Done when |
 |---|---|---|
-| `F-SEC-11` | Multimodal PII for PDF input and region masking on top of image support from `F-SEC-09` | A scanned ID or bank statement is masked in shared vectors and the core stays dependency-free |
+| `F-SEC-11` | Multimodal PII for PDF input and region masking on top of image support from `F-SEC-09` | Shared synthetic multi-page vectors verify entity-to-region mapping and sanitized-byte dispatch; real PDF processing stays in application integrations and the core stays dependency-free |
+
+F-SEC-11 adds typed opaque PDF inputs, normalized page-region scanner results,
+fail-closed masking, and an explicit provider-adapter capability check across
+all three SDKs. The shared vector suite and Example 49 use synthetic scanner
+and masker doubles; they verify the pipeline boundary, not OCR quality or a
+real PDF redaction engine. PDF rendering, OCR, actual byte redaction, and
+provider-specific PDF wire mapping remain application-supplied integrations.
 | `F-REL-10` | Streaming judges with incremental post-interceptors and early stop on a hard policy breach | A leaked IBAN stops the stream mid-response in a reproducible demo |
 | `F-GOV-09` | Adaptive rate limiting from provider rate-limit headers and `retry-after` | Load tests publish fewer 429 responses and document the retry behavior |
 | `F-TRUST-03` | SBOM per release and signed artifacts on all registries | Each release ships verifiable SBOMs and signatures in CI |
