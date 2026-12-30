@@ -173,6 +173,8 @@ jobs:
         run: npm run typecheck
       - name: Build (including Node 18 runtime support)
         run: npm run build
+      - name: Test G5d JavaScript process-order protocol
+        run: node --test ../../benchmarks/g5d/test_javascript_runner.mjs
       - name: Test (Vitest 4, Node 20+)
         if: matrix.node-version != '18'
         run: npm test
@@ -326,7 +328,10 @@ jobs:
         run: |
           git fetch --no-tags origin refs/tags/v4.1.0:refs/tags/v4.1.0
           git worktree add --detach "$RUNNER_TEMP/g5d-baseline-v4.1.0" v4.1.0
-      - name: Run SDK lifecycle tests, cross-SDK shared-cap race, and Python G5d smoke
+      - name: Install and build tagged baseline JavaScript SDK
+        working-directory: ${{ runner.temp }}/g5d-baseline-v4.1.0/packages/gavio-js
+        run: npm ci && npm run build
+      - name: Run SDK lifecycle tests, shared-cap race, and Python/JavaScript G5d smokes
         env:
           GAVIO_TEST_DATABASE_URL: postgresql://gavio@127.0.0.1:5432/gavio
           GAVIO_G5D_BASELINE_TREE: ${{ runner.temp }}/g5d-baseline-v4.1.0

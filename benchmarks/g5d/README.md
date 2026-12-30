@@ -1,10 +1,9 @@
 # G5d release benchmark
 
 This directory is the machine-readable protocol and evidence-bundle validator
-for the G5d release study. The Python process adapter now covers all five
-candidate paths. JavaScript and Java adapters, the full release runner, and
-cross-SDK scaling are still being implemented. No smoke result is release
-evidence.
+for the G5d release study. Python and JavaScript process adapters cover all
+five candidate paths. The Java adapter, full release runner, and cross-SDK
+scaling remain open. No smoke result is release evidence.
 
 The protocol is in [`spec.json`](spec.json). It records the six variants, the
 default ten fresh process restarts with 100 warmups and 1,000 observations, the
@@ -17,6 +16,7 @@ source worktrees.
 
 ```bash
 python3 -m pytest -q benchmarks/g5d/test_validate.py benchmarks/g5d/test_scaling.py benchmarks/g5d/test_process_runner.py benchmarks/g5d/test_python_worker.py
+node --test benchmarks/g5d/test_javascript_runner.mjs
 ```
 
 The validator expects a bundle with a `manifest`, plus a baseline and candidate
@@ -65,8 +65,8 @@ python3 benchmarks/g5d/process_runner.py \
 python3 benchmarks/g5d/validate.py /tmp/g5d-python-smoke.json
 ```
 
-This smoke bundle completes the Python candidate-variant selection, but omits
-the JavaScript and Java adapters and the separate scaling study. The report
+This Python smoke bundle completes the Python candidate-variant selection, but
+omits the JavaScript and Java adapters and the separate scaling study. The report
 therefore has `selectedProcessMatrixComplete: true`, `processMatrixComplete:
 false`, and `releaseEvidenceEligible: false`. Smoke timing values are
 diagnostic only.
@@ -84,6 +84,39 @@ isolated schema, applies the migration, and runs this variant against the
 stable baseline and candidate. The fixed upper bound and settled amount are
 synthetic fixture values recorded in `spec.json`. They exercise the reservation
 and settlement paths and do not represent provider pricing.
+
+## JavaScript process smoke
+
+The JavaScript runner uses a fresh Node process for every stable/candidate pair
+and A/A side. Build both SDK source trees first because the worker loads the
+compiled ESM package output. The candidate tree must remain clean after build
+artifacts are generated. Its five candidate variants mirror the Python paths,
+including durable JSONL audit, shared PostgreSQL strict-budget reservation and
+settlement, and buffered streaming. The dedicated PostgreSQL CI job runs this
+smoke with Node 22 and validates the bundle against the same schema-v2
+protocol. The separate Node 18/20/22 CI matrix checks order scheduling and the
+SDK build/test suite. These reduced smoke samples establish protocol and
+correctness only.
+
+```bash
+cd /tmp/g5d-baseline-v4.1.0/packages/gavio-js && npm ci && npm run build
+cd /path/to/gavio/packages/gavio-js && npm ci && npm run build
+cd /path/to/gavio
+GAVIO_TEST_DATABASE_URL=postgresql://... \
+GAVIO_TEST_POSTGRES_SCHEMA=gavio_g5d \
+node benchmarks/g5d/javascript_process_runner.mjs \
+  --baseline-tree /tmp/g5d-baseline-v4.1.0 \
+  --candidate-tree . \
+  --output /tmp/g5d-javascript-smoke.json
+```
+
+`lockWaitUs` sums the measured wall time of PostgreSQL `FOR UPDATE` query
+round-trips for a request. `reserveUs` and `settleUs` time their public store
+operations, and `recoveryUs` is the first persisted totals read in each fresh
+worker. The audit sink performs synchronous `fsync` before returning, so
+`shutdownDrainUs` is zero because no audit writes remain queued after the
+request completes. Synthetic shared-budget amounts are defined in `spec.json`
+and do not represent provider pricing.
 
 ## File-journal scaling preflight
 
