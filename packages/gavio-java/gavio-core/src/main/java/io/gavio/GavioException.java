@@ -32,26 +32,34 @@ public class GavioException extends RuntimeException {
     public static class ProviderException extends GavioException {
         private final Integer statusCode;
         private final String providerRequestId;
+        private final Long retryAfterMs;
 
         public ProviderException(String message) {
-            this(message, null, null);
+            this(message, (Throwable) null, null, null, null);
         }
 
         public ProviderException(String message, Throwable cause) {
-            this(message, cause, null, null);
+            this(message, cause, null, null, null);
         }
 
         public ProviderException(String message, Integer statusCode, String providerRequestId) {
-            this(message, null, statusCode, providerRequestId);
+            this(message, null, statusCode, providerRequestId, null);
         }
 
         public ProviderException(
                 String message, Throwable cause, Integer statusCode, String providerRequestId) {
+            this(message, cause, statusCode, providerRequestId, null);
+        }
+
+        public ProviderException(
+                String message, Throwable cause, Integer statusCode, String providerRequestId,
+                Long retryAfterMs) {
             super(message, cause);
             this.statusCode = statusCode != null && statusCode >= 100 && statusCode <= 599 ? statusCode : null;
             this.providerRequestId = providerRequestId == null || providerRequestId.isBlank()
                     ? null
                     : providerRequestId.trim().substring(0, Math.min(512, providerRequestId.trim().length()));
+            this.retryAfterMs = retryAfterMs != null && retryAfterMs >= 0 ? retryAfterMs : null;
         }
 
         public Integer statusCode() {
@@ -60,6 +68,11 @@ public class GavioException extends RuntimeException {
 
         public String providerRequestId() {
             return providerRequestId;
+        }
+
+        /** Normalized provider retry/reset hint in milliseconds, when supplied. */
+        public Long retryAfterMs() {
+            return retryAfterMs;
         }
     }
 
@@ -126,6 +139,11 @@ public class GavioException extends RuntimeException {
 
         public RateLimitException(String message, Integer statusCode, String providerRequestId) {
             super(message, statusCode, providerRequestId);
+        }
+
+        public RateLimitException(
+                String message, Integer statusCode, String providerRequestId, Long retryAfterMs) {
+            super(message, null, statusCode, providerRequestId, retryAfterMs);
         }
     }
 

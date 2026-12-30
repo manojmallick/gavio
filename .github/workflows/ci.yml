@@ -75,6 +75,8 @@ jobs:
         run: ruff check gavio tests
       - name: Test (pytest, incl. shared vectors + Redis backend, F-CACHE-04)
         run: pytest tests/unit -q
+      - name: Test provider rate-limit feedback benchmark (F-GOV-09)
+        run: python -m pytest -q ../../benchmarks/provider-rate-limit-feedback/test_bench.py
 
   javascript:
     name: JavaScript SDK

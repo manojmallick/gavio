@@ -14,6 +14,7 @@ import io.gavio.PricingProvider;
 import io.gavio.json.Json;
 import io.gavio.providers.AbstractProviderAdapter;
 import io.gavio.providers.CancellationSupport;
+import io.gavio.providers.ProviderRateLimitFeedback;
 import io.gavio.providers.ChatCompletionsWire;
 import io.gavio.toolcalling.ProviderCompletion;
 import io.gavio.types.EndpointRegion;
@@ -128,7 +129,8 @@ public final class MistralAdapter extends AbstractProviderAdapter {
                     int status = response.statusCode();
                     String requestId = requestId(response);
                     String body = response.body();
-                    if (status == 429) throw new RateLimitException("429 from Mistral: " + truncate(body), status, requestId);
+                    if (status == 429) throw new RateLimitException("429 from Mistral: " + truncate(body), status,
+                            requestId, ProviderRateLimitFeedback.retryAfterMillis(response.headers()));
                     if (status >= 500) throw new ServerException(status + " from Mistral: " + truncate(body), status, requestId);
                     if (status >= 400) throw new ProviderUnavailableException(status + " from Mistral: " + truncate(body), status, requestId);
                     Map<String, Object> data = new LinkedHashMap<>(Json.parseObject(body));
@@ -185,7 +187,8 @@ public final class MistralAdapter extends AbstractProviderAdapter {
         try (InputStream body = response.body()) {
             if (status >= 400) {
                 String detail = new String(body.readNBytes(200), StandardCharsets.UTF_8);
-                if (status == 429) throw new RateLimitException("429 from Mistral: " + detail, status, requestId);
+                if (status == 429) throw new RateLimitException("429 from Mistral: " + detail, status,
+                        requestId, ProviderRateLimitFeedback.retryAfterMillis(response.headers()));
                 if (status >= 500) throw new ServerException(status + " from Mistral: " + detail, status, requestId);
                 throw new ProviderUnavailableException(status + " from Mistral: " + detail, status, requestId);
             }

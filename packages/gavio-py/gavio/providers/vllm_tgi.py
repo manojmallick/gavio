@@ -26,6 +26,7 @@ from ..request import GavioRequest
 from ..residency import EndpointRegion, normalize_endpoint_regions
 from ..response import GavioResponse
 from ._http import cancellation_kwargs, post_json
+from ._rate_limit import provider_retry_after_ms
 from .base import ProviderAdapter
 from .openai import from_provider_response as _from_chat_completion
 from .openai import to_provider_payload as _to_chat_completion
@@ -105,7 +106,12 @@ def _iter_sse_events(
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")[:200]
         if error.code == 429:
-            raise RateLimitError(f"429 from {engine}: {detail}", status_code=error.code) from error
+            raise RateLimitError(
+                f"429 from {engine}: {detail}",
+                status_code=error.code,
+                provider_request_id=None,
+                retry_after_ms=provider_retry_after_ms(error.headers),
+            ) from error
         if error.code >= 500:
             raise ServerError(
                 f"{error.code} from {engine}: {detail}", status_code=error.code

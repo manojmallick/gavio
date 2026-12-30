@@ -26,6 +26,7 @@ from ..residency import EndpointRegion
 from ..response import GavioResponse
 from ..types import Provider
 from ._http import _response_request_id, cancellation_kwargs, post_json
+from ._rate_limit import provider_retry_after_ms
 from .base import ProviderAdapter
 from .openai import from_provider_response as _from_chat_completion
 from .openai import to_provider_payload as _to_chat_completion
@@ -132,6 +133,7 @@ def _iter_sse_events(
                 f"429 from Mistral: {detail}",
                 status_code=error.code,
                 provider_request_id=request_id,
+                retry_after_ms=provider_retry_after_ms(error.headers),
             ) from error
         if error.code >= 500:
             raise ServerError(
