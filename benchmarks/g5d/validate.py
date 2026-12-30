@@ -39,6 +39,36 @@ def classify_aa_noise(
     return "inconclusive" if aa_p95 >= abs(measured_median_delta_us) else "resolved"
 
 
+def _balanced_order(
+    seed: int, domain: str, identity: str, restart: int, restarts: int
+) -> int:
+    """Return a deterministic, seeded first/second assignment across restarts."""
+    schedule = sorted(
+        range(1, restarts + 1),
+        key=lambda item: (
+            hashlib.sha256(
+                f"g5d-order-v2\0{domain}\0{seed}\0{identity}\0{item}".encode()
+            ).digest(),
+            item,
+        ),
+    )
+    return 0 if schedule.index(restart) < (restarts + 1) // 2 else 1
+
+
+def expected_pair_order(
+    seed: int, sdk: str, pair_id: str, restart: int, restarts: int
+) -> str:
+    side = _balanced_order(
+        seed, "baseline-candidate", f"{sdk}\0{pair_id}", restart, restarts
+    )
+    return "baseline-first" if side == 0 else "candidate-first"
+
+
+def expected_aa_order(seed: int, sdk: str, restart: int, restarts: int) -> str:
+    side = _balanced_order(seed, "identical-binary-aa", sdk, restart, restarts)
+    return "left-first" if side == 0 else "right-first"
+
+
 def _finite_number(value: Any, label: str, *, non_negative: bool = True) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise EvidenceError(f"{label} must be a number")
@@ -179,33 +209,58 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
                 raise EvidenceError(f"release mode requires manifest.{key}={value}")
 
     call_count = warmup + observations
-    _require_int(manifest.get("seed"), "manifest.seed")
+    seed = _require_int(manifest.get("seed"), "manifest.seed")
     process_runs = bundle.get("processRuns")
     if not isinstance(process_runs, list):
         raise EvidenceError("processRuns must be an array")
     variants = {item["id"]: item for item in SPEC["variants"]}
+    candidate_variant_ids = [
+        variant_id
+        for variant_id, variant in variants.items()
+        if variant["source"] == "candidate"
+    ]
     expected_keys = {
-        (sdk, variant_id, restart)
+        (sdk, pair_id, variant_id, restart)
         for sdk in SPEC["sdks"]
-        for variant_id in variants
+        for pair_id in candidate_variant_ids
+        for variant_id in ("existing-stable-build", pair_id)
         for restart in range(1, restarts + 1)
     }
-    seen_keys: set[tuple[str, str, int]] = set()
-    runs_by_key: dict[tuple[str, str, int], dict[str, Any]] = {}
+    seen_keys: set[tuple[str, str, str, int]] = set()
+    runs_by_key: dict[tuple[str, str, str, int], dict[str, Any]] = {}
     pair_orders: dict[tuple[str, str], set[str]] = {}
+    pair_order_by_restart: dict[tuple[str, str, int], str] = {}
     output_digests: dict[str, set[str]] = {sdk: set() for sdk in SPEC["sdks"]}
 
     for run in process_runs:
         if not isinstance(run, dict):
             raise EvidenceError("each process run must be an object")
+        missing_fields = [
+            field
+            for field in SPEC["pairedControls"]["processRunFields"]
+            if field not in run
+        ]
+        if missing_fields:
+            raise EvidenceError(
+                f"process run is missing required fields {missing_fields}"
+            )
         sdk = run.get("sdk")
         variant_id = run.get("variant")
         if sdk not in SPEC["sdks"]:
             raise EvidenceError(f"unsupported SDK {sdk!r}")
         if not isinstance(variant_id, str) or variant_id not in variants:
             raise EvidenceError(f"unsupported G5d variant {variant_id!r}")
+        pair_id = run.get("pairId")
+        if not isinstance(pair_id, str) or pair_id not in candidate_variant_ids:
+            raise EvidenceError(f"invalid G5d pairId {pair_id!r}")
+        if variant_id not in {"existing-stable-build", pair_id}:
+            raise EvidenceError(
+                f"{variant_id!r} must be the baseline or candidate side named by pairId"
+            )
         restart = _require_int(run.get("restart"), "run.restart", 1)
-        key = (sdk, variant_id, restart)
+        if restart > restarts:
+            raise EvidenceError("run.restart exceeds manifest.restarts")
+        key = (sdk, pair_id, variant_id, restart)
         if key in seen_keys:
             raise EvidenceError(f"duplicate process run {key}")
         seen_keys.add(key)
@@ -224,7 +279,13 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             "candidate-first",
         }:
             raise EvidenceError(f"{key} pairOrder is missing or invalid")
-        pair_orders.setdefault((sdk, variant_id), set()).add(pair_order)
+        order_key = (sdk, pair_id, restart)
+        prior_order = pair_order_by_restart.setdefault(order_key, pair_order)
+        if prior_order != pair_order:
+            raise EvidenceError(f"{order_key} baseline/candidate order does not match")
+        if pair_order != expected_pair_order(seed, sdk, pair_id, restart, restarts):
+            raise EvidenceError(f"{key} pairOrder differs from the seeded schedule")
+        pair_orders.setdefault((sdk, pair_id), set()).add(pair_order)
         if run.get("fixtureDigest") != fixture_digest:
             raise EvidenceError(f"{key} fixture digest differs from the manifest")
 
@@ -313,7 +374,7 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         missing = sorted(expected_keys - seen_keys)
         extra = sorted(seen_keys - expected_keys)
         raise EvidenceError(
-            f"process run matrix mismatch, missing={missing[:3]}, extra={extra[:3]}"
+            f"paired process run matrix mismatch, missing={missing[:3]}, extra={extra[:3]}"
         )
     if any(len(digests) != 1 for digests in output_digests.values()):
         raise EvidenceError("mock output digest differs across variants within an SDK")
@@ -336,6 +397,8 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         if sdk not in SPEC["sdks"]:
             raise EvidenceError(f"unsupported A/A SDK {sdk!r}")
         restart = _require_int(control.get("restart"), "aaControl.restart", 1)
+        if restart > restarts:
+            raise EvidenceError("aaControl.restart exceeds manifest.restarts")
         key = (sdk, restart)
         if key in seen_aa:
             raise EvidenceError(f"duplicate A/A control {key}")
@@ -354,6 +417,8 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             "right-first",
         }:
             raise EvidenceError(f"{key} A/A pairOrder is missing or invalid")
+        if pair_order != expected_aa_order(seed, sdk, restart, restarts):
+            raise EvidenceError(f"{key} A/A pairOrder differs from the seeded schedule")
         aa_orders.setdefault(sdk, set()).add(pair_order)
         aa_p95_abs_delta_us[sdk][restart] = nearest_rank(
             [abs(a - b) for a, b in zip(left, right, strict=True)], 0.95
@@ -630,30 +695,34 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
 
     variant_report: list[dict[str, Any]] = []
     for sdk in SPEC["sdks"]:
-        for variant_id in variants:
-            restart_summaries = []
-            metric_names = set(SPEC["requiredMetrics"]["all"])
-            metric_names.update(SPEC["requiredMetrics"].get(variant_id, []))
-            for restart in range(1, restarts + 1):
-                samples = runs_by_key[(sdk, variant_id, restart)]["samples"]
-                metric_summary: dict[str, Any] = {}
-                for metric in metric_names:
-                    value = samples[metric]
-                    if isinstance(value, list):
-                        metric_summary[metric] = _metric_summary(value)
-                    elif metric != "fsyncEnabled":
-                        metric_summary[metric] = value
-                restart_summaries.append(
-                    {"restart": restart, "metrics": metric_summary}
+        for pair_id in candidate_variant_ids:
+            for variant_id in ("existing-stable-build", pair_id):
+                restart_summaries = []
+                metric_names = set(SPEC["requiredMetrics"]["all"])
+                metric_names.update(SPEC["requiredMetrics"].get(variant_id, []))
+                for restart in range(1, restarts + 1):
+                    samples = runs_by_key[(sdk, pair_id, variant_id, restart)][
+                        "samples"
+                    ]
+                    metric_summary: dict[str, Any] = {}
+                    for metric in metric_names:
+                        value = samples[metric]
+                        if isinstance(value, list):
+                            metric_summary[metric] = _metric_summary(value)
+                        elif metric != "fsyncEnabled":
+                            metric_summary[metric] = value
+                    restart_summaries.append(
+                        {"restart": restart, "metrics": metric_summary}
+                    )
+                variant_report.append(
+                    {
+                        "sdk": sdk,
+                        "variant": variant_id,
+                        "pairId": pair_id,
+                        "restartCount": restarts,
+                        "restartSummaries": restart_summaries,
+                    }
                 )
-            variant_report.append(
-                {
-                    "sdk": sdk,
-                    "variant": variant_id,
-                    "restartCount": restarts,
-                    "restartSummaries": restart_summaries,
-                }
-            )
 
     paired_report: list[dict[str, Any]] = []
     aa_noise = {
@@ -662,20 +731,18 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     }
     report_gates: list[dict[str, Any]] = []
     for sdk in SPEC["sdks"]:
-        baseline = {
-            restart: runs_by_key[(sdk, "existing-stable-build", restart)]["samples"][
-                "latencyUs"
-            ]
-            for restart in range(1, restarts + 1)
-        }
-        for variant_id in variants:
-            if variants[variant_id]["source"] != "candidate":
-                continue
+        for variant_id in candidate_variant_ids:
+            baseline = {
+                restart: runs_by_key[
+                    (sdk, variant_id, "existing-stable-build", restart)
+                ]["samples"]["latencyUs"]
+                for restart in range(1, restarts + 1)
+            }
             restart_deltas = []
             for restart in range(1, restarts + 1):
-                candidate_latency = runs_by_key[(sdk, variant_id, restart)]["samples"][
-                    "latencyUs"
-                ]
+                candidate_latency = runs_by_key[(sdk, variant_id, variant_id, restart)][
+                    "samples"
+                ]["latencyUs"]
                 baseline_summary = _metric_summary(baseline[restart])
                 candidate_summary = _metric_summary(candidate_latency)
                 baseline_p95 = baseline_summary["p95"]
@@ -724,15 +791,22 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         for restart in range(1, restarts + 1):
             direct_medians.append(
                 nearest_rank(
-                    runs_by_key[(sdk, "direct-mock", restart)]["samples"]["latencyUs"],
+                    runs_by_key[(sdk, "direct-mock", "direct-mock", restart)][
+                        "samples"
+                    ]["latencyUs"],
                     0.50,
                 )
             )
             metadata_medians.append(
                 nearest_rank(
-                    runs_by_key[(sdk, "candidate-metadata-only", restart)]["samples"][
-                        "latencyUs"
-                    ],
+                    runs_by_key[
+                        (
+                            sdk,
+                            "candidate-metadata-only",
+                            "candidate-metadata-only",
+                            restart,
+                        )
+                    ]["samples"]["latencyUs"],
                     0.50,
                 )
             )
@@ -746,13 +820,24 @@ def validate_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             0.50,
         )
         stable_p95 = [
-            nearest_rank(baseline[restart], 0.95) for restart in range(1, restarts + 1)
+            nearest_rank(
+                runs_by_key[
+                    (sdk, "candidate-metadata-only", "existing-stable-build", restart)
+                ]["samples"]["latencyUs"],
+                0.95,
+            )
+            for restart in range(1, restarts + 1)
         ]
         metadata_p95 = [
             nearest_rank(
-                runs_by_key[(sdk, "candidate-metadata-only", restart)]["samples"][
-                    "latencyUs"
-                ],
+                runs_by_key[
+                    (
+                        sdk,
+                        "candidate-metadata-only",
+                        "candidate-metadata-only",
+                        restart,
+                    )
+                ]["samples"]["latencyUs"],
                 0.95,
             )
             for restart in range(1, restarts + 1)

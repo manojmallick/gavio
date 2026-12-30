@@ -9,6 +9,8 @@ from validate import (
     EvidenceError,
     canonical_json_digest,
     classify_aa_noise,
+    expected_aa_order,
+    expected_pair_order,
     nearest_rank,
     raw_samples_digest,
     validate_bundle,
@@ -43,60 +45,68 @@ def smoke_bundle() -> dict:
     }
     runs = []
     for sdk in SPEC["sdks"]:
-        for variant in SPEC["variants"]:
-            samples = {
-                "latencyUs": [100.0, 101.0],
-                "throughputPerSecond": 1000.0,
-                "peakRssBytes": 1000000,
-                "cpuTimeUs": 200.0,
-                "errorCount": 0,
-            }
-            for metric in SPEC["requiredMetrics"].get(variant["id"], []):
-                if metric in {
-                    "providerFirstChunkUs",
-                    "firstCallerEventUs",
-                    "streamCompletionUs",
-                    "lockWaitUs",
-                    "reserveUs",
-                    "settleUs",
-                }:
-                    samples[metric] = [10.0, 12.0]
-                elif metric == "fsyncEnabled":
-                    samples[metric] = True
-                elif metric == "storageBytes":
-                    samples[metric] = 1000
-                elif metric == "auditRecords":
-                    samples[metric] = 3
-                else:
-                    samples[metric] = 0
-            checks = {
-                "pass": True,
-                "callCount": 3,
-                "providerDispatches": 3,
-                "outputDigest": output_digest,
-            }
-            if variant["id"] == "candidate-shared-budget":
-                checks.update({"reservations": 3, "settlements": 3})
-            runs.append(
-                {
-                    "sdk": sdk,
-                    "variant": variant["id"],
-                    "restart": 1,
-                    "sourceCommit": baseline
-                    if variant["source"] == "baseline"
-                    else candidate,
-                    "pairOrder": "baseline-first",
-                    "fixtureDigest": fixture_digest,
-                    "samples": samples,
-                    "checks": checks,
+        candidate_variants = [
+            variant for variant in SPEC["variants"] if variant["source"] == "candidate"
+        ]
+        for candidate_variant in candidate_variants:
+            pair_id = candidate_variant["id"]
+            pair_order = expected_pair_order(7, sdk, pair_id, 1, 1)
+            for variant_id, source_commit in (
+                ("existing-stable-build", baseline),
+                (pair_id, candidate),
+            ):
+                samples = {
+                    "latencyUs": [100.0, 101.0],
+                    "throughputPerSecond": 1000.0,
+                    "peakRssBytes": 1000000,
+                    "cpuTimeUs": 200.0,
+                    "errorCount": 0,
                 }
-            )
+                for metric in SPEC["requiredMetrics"].get(variant_id, []):
+                    if metric in {
+                        "providerFirstChunkUs",
+                        "firstCallerEventUs",
+                        "streamCompletionUs",
+                        "lockWaitUs",
+                        "reserveUs",
+                        "settleUs",
+                    }:
+                        samples[metric] = [10.0, 12.0]
+                    elif metric == "fsyncEnabled":
+                        samples[metric] = True
+                    elif metric == "storageBytes":
+                        samples[metric] = 1000
+                    elif metric == "auditRecords":
+                        samples[metric] = 3
+                    else:
+                        samples[metric] = 0
+                checks = {
+                    "pass": True,
+                    "callCount": 3,
+                    "providerDispatches": 3,
+                    "outputDigest": output_digest,
+                }
+                if variant_id == "candidate-shared-budget":
+                    checks.update({"reservations": 3, "settlements": 3})
+                runs.append(
+                    {
+                        "sdk": sdk,
+                        "variant": variant_id,
+                        "pairId": pair_id,
+                        "restart": 1,
+                        "sourceCommit": source_commit,
+                        "pairOrder": pair_order,
+                        "fixtureDigest": fixture_digest,
+                        "samples": samples,
+                        "checks": checks,
+                    }
+                )
     aa = [
         {
             "sdk": sdk,
             "restart": 1,
             "binaryCommit": baseline,
-            "pairOrder": "left-first",
+            "pairOrder": expected_aa_order(7, sdk, 1, 1),
             "leftUs": [100.0, 101.0],
             "rightUs": [102.0, 101.0],
         }
@@ -207,10 +217,10 @@ class G5dValidationTests(unittest.TestCase):
         self.assertTrue(result["processMatrixComplete"])
         self.assertFalse(result["protocolComplete"])
         self.assertFalse(result["releaseEvidenceEligible"])
-        self.assertEqual(result["processRuns"], 18)
+        self.assertEqual(result["processRuns"], 30)
         self.assertEqual(result["aaControls"], 3)
         self.assertEqual(result["aaP95AbsDeltaUsBySdkAndRestart"]["python"][1], 2.0)
-        self.assertEqual(len(result["variantMetrics"]), 18)
+        self.assertEqual(len(result["variantMetrics"]), 30)
         self.assertEqual(len(result["pairedComparisonsToStableBuild"]), 15)
         self.assertEqual(len(result["proposedPerformanceGates"]), 3)
         self.assertEqual(bundle, before, "validation must not mutate evidence input")
@@ -219,7 +229,77 @@ class G5dValidationTests(unittest.TestCase):
         bundle = smoke_bundle()
         bundle["processRuns"].pop()
         bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
-        with self.assertRaisesRegex(EvidenceError, "matrix mismatch"):
+        with self.assertRaisesRegex(
+            EvidenceError, "paired process run matrix mismatch"
+        ):
+            validate_bundle(bundle)
+
+    def test_baseline_and_candidate_must_share_pair_order(self) -> None:
+        bundle = smoke_bundle()
+        candidate_run = next(
+            run for run in bundle["processRuns"] if run["variant"] == "direct-mock"
+        )
+        candidate_run["pairOrder"] = "candidate-first"
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(
+            EvidenceError, "baseline/candidate order does not match"
+        ):
+            validate_bundle(bundle)
+
+    def test_candidate_run_cannot_claim_another_variant_pair(self) -> None:
+        bundle = smoke_bundle()
+        run = next(
+            run for run in bundle["processRuns"] if run["variant"] == "direct-mock"
+        )
+        run["pairId"] = "candidate-streaming"
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(
+            EvidenceError, "must be the baseline or candidate side"
+        ):
+            validate_bundle(bundle)
+
+    def test_pair_order_must_follow_seeded_balanced_schedule(self) -> None:
+        bundle = smoke_bundle()
+        pair_id = "direct-mock"
+        wrong_order = (
+            "candidate-first"
+            if expected_pair_order(7, "python", pair_id, 1, 1) == "baseline-first"
+            else "baseline-first"
+        )
+        for run in bundle["processRuns"]:
+            if run["sdk"] == "python" and run["pairId"] == pair_id:
+                run["pairOrder"] = wrong_order
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(
+            EvidenceError, "pairOrder differs from the seeded schedule"
+        ):
+            validate_bundle(bundle)
+
+    def test_seeded_release_orders_are_balanced_across_restarts(self) -> None:
+        pair_orders = [
+            expected_pair_order(271828, "python", "direct-mock", restart, 10)
+            for restart in range(1, 11)
+        ]
+        aa_orders = [
+            expected_aa_order(271828, "python", restart, 10) for restart in range(1, 11)
+        ]
+        self.assertEqual(pair_orders.count("baseline-first"), 5)
+        self.assertEqual(pair_orders.count("candidate-first"), 5)
+        self.assertEqual(aa_orders.count("left-first"), 5)
+        self.assertEqual(aa_orders.count("right-first"), 5)
+
+    def test_aa_order_must_follow_seeded_schedule(self) -> None:
+        bundle = smoke_bundle()
+        control = next(item for item in bundle["aaControls"] if item["sdk"] == "python")
+        control["pairOrder"] = (
+            "right-first"
+            if expected_aa_order(7, "python", 1, 1) == "left-first"
+            else "left-first"
+        )
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(
+            EvidenceError, "A/A pairOrder differs from the seeded schedule"
+        ):
             validate_bundle(bundle)
 
     def test_durable_audit_requires_fsync_and_no_dropped_records(self) -> None:

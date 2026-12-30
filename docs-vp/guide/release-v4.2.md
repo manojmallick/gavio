@@ -44,9 +44,11 @@ are in place. They validate the six-variant process matrix and artifact shape.
 The validator also emits percentile summaries, restart-level stable-build
 comparisons, A/A noise classifications, and provisional target results. A
 Python file-journal scaling preflight and runner are also in place, with
-explicit host/runtime pinning and a checksummed sample budget. Cross-SDK
-scaling, the six-variant process runner, and release scoring remain open, so
-this work does not close the G5d release gate.
+explicit host/runtime pinning and a checksummed sample budget. Protocol schema
+v2 gives every baseline/candidate process pair a shared `pairId` and
+`pairOrder`. It records a fresh baseline process for each candidate comparison.
+Cross-SDK scaling, the six-variant process runner, and release scoring remain
+open, so this work does not close the G5d release gate.
 
 The current [`governance-store` pilot](https://github.com/manojmallick/gavio/blob/main/benchmarks/governance-store/README.md)
 measures a paired reservation and settlement against the in-memory store and
@@ -66,12 +68,14 @@ The release protocol covers these six variants.
 | Candidate with shared budget | Reservation and settlement round trips |
 | Candidate streaming | First event and complete stream measured separately |
 
-For each comparable variant and language, run ten fresh process restarts with
-100 warmups and 1,000 observations per restart. Randomize baseline and
-candidate order in paired blocks. Include identical-binary A/A blocks. Pin the
-OS, CPU, runtime, warmup/JIT behavior, concurrency, fixture digest, payload
-size, mock delay, persistence mode, flush behavior, and system load. Keep
-different mock delays, durability modes, and streaming workloads separate.
+For each candidate variant and language, run ten fresh baseline/candidate
+process pairs with 100 warmups and 1,000 observations per process. Randomize
+the order within each pair and retain both processes under the same pair ID.
+The validator recomputes a balanced order schedule from the manifest seed.
+Include identical-binary A/A blocks. Pin the OS, CPU, runtime, warmup/JIT
+behavior, concurrency, fixture digest, payload size, mock delay, persistence
+mode, flush behavior, and system load. Keep different mock delays, durability
+modes, and streaming workloads separate.
 
 Before interpreting timings, validate mock call counts, policy results, result
 digests, and durable audit row counts. Preserve raw samples and failed runs.
@@ -80,8 +84,9 @@ errors, dropped audit events, queue backlog, shutdown drain time, and
 restart-level paired deltas. If A/A drift is comparable to the measured
 difference, report the comparison as inconclusive.
 
-The six variants yield 180,000 measured calls across the three SDKs when all
-six run at one workload. The separate store scaling study adds journal sizes
+The five candidate variants require 300,000 measured baseline/candidate
+requests across the three SDKs. A/A controls add 60,000 measured requests for
+360,000 total, before warmups. The separate store scaling study adds journal sizes
 of 0, 1,000, 10,000, and 100,000 prior entries with 1, 8, and 32 workers. Fix
 journal size before each block. Measure lock wait, reserve, settle, recovery,
 storage growth, and tail latency. Compare repeated reopen with long-running
