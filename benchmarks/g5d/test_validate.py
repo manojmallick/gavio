@@ -1,0 +1,192 @@
+"""Unit tests for G5d bundle validation and A/A noise classification."""
+
+from __future__ import annotations
+
+import copy
+import unittest
+
+from validate import (
+    EvidenceError,
+    classify_aa_noise,
+    nearest_rank,
+    raw_samples_digest,
+    validate_bundle,
+)
+
+
+def smoke_bundle() -> dict:
+    from validate import SPEC
+
+    baseline = "1" * 40
+    candidate = "2" * 40
+    fixture_digest = "sha256:" + "a" * 64
+    output_digest = "sha256:" + "b" * 64
+    manifest = {
+        "mode": "smoke",
+        "baselineTag": SPEC["baselineTag"],
+        "baselineCommit": baseline,
+        "candidateCommit": candidate,
+        "workingTreeDirty": False,
+        "fixtureDigest": fixture_digest,
+        "randomizedPairOrder": True,
+        "runner": {"os": "test", "arch": "test", "cpuModel": "test", "cpuCount": 1},
+        "runtimeMatrix": {
+            "python": "3.11.4",
+            "javascript": "20.2.0",
+            "java": "17.0.15",
+        },
+        "seed": 7,
+        "restarts": 1,
+        "warmup": 1,
+        "observations": 2,
+    }
+    runs = []
+    for sdk in SPEC["sdks"]:
+        for variant in SPEC["variants"]:
+            samples = {
+                "latencyUs": [100.0, 101.0],
+                "throughputPerSecond": 1000.0,
+                "peakRssBytes": 1000000,
+                "cpuTimeUs": 200.0,
+                "errorCount": 0,
+            }
+            for metric in SPEC["requiredMetrics"].get(variant["id"], []):
+                if metric in {
+                    "providerFirstChunkUs",
+                    "firstCallerEventUs",
+                    "streamCompletionUs",
+                    "lockWaitUs",
+                    "reserveUs",
+                    "settleUs",
+                }:
+                    samples[metric] = [10.0, 12.0]
+                elif metric == "fsyncEnabled":
+                    samples[metric] = True
+                elif metric == "storageBytes":
+                    samples[metric] = 1000
+                elif metric == "auditRecords":
+                    samples[metric] = 3
+                else:
+                    samples[metric] = 0
+            checks = {
+                "pass": True,
+                "callCount": 3,
+                "providerDispatches": 3,
+                "outputDigest": output_digest,
+            }
+            if variant["id"] == "candidate-shared-budget":
+                checks.update({"reservations": 3, "settlements": 3})
+            runs.append(
+                {
+                    "sdk": sdk,
+                    "variant": variant["id"],
+                    "restart": 1,
+                    "sourceCommit": baseline
+                    if variant["source"] == "baseline"
+                    else candidate,
+                    "pairOrder": "baseline-first",
+                    "fixtureDigest": fixture_digest,
+                    "samples": samples,
+                    "checks": checks,
+                }
+            )
+    aa = [
+        {
+            "sdk": sdk,
+            "restart": 1,
+            "binaryCommit": baseline,
+            "pairOrder": "left-first",
+            "leftUs": [100.0, 101.0],
+            "rightUs": [102.0, 101.0],
+        }
+        for sdk in SPEC["sdks"]
+    ]
+    bundle = {
+        "schemaVersion": SPEC["schemaVersion"],
+        "benchmark": SPEC["benchmark"],
+        "manifest": manifest,
+        "processRuns": runs,
+        "aaControls": aa,
+    }
+    manifest["rawSamplesDigest"] = raw_samples_digest(bundle)
+    return bundle
+
+
+class G5dValidationTests(unittest.TestCase):
+    def test_nearest_rank_percentile(self) -> None:
+        self.assertEqual(nearest_rank([4, 1, 3, 2], 0.5), 2)
+
+    def test_aa_noise_comparable_to_effect_is_inconclusive(self) -> None:
+        self.assertEqual(classify_aa_noise(2.0, [0.0, 2.0]), "inconclusive")
+        self.assertEqual(classify_aa_noise(10.0, [0.0, 2.0]), "resolved")
+        self.assertEqual(classify_aa_noise(10.0, []), "inconclusive")
+
+    def test_valid_smoke_bundle_is_not_release_evidence(self) -> None:
+        bundle = smoke_bundle()
+        before = copy.deepcopy(bundle)
+        result = validate_bundle(bundle)
+        self.assertTrue(result["valid"])
+        self.assertTrue(result["processMatrixComplete"])
+        self.assertFalse(result["protocolComplete"])
+        self.assertFalse(result["releaseEvidenceEligible"])
+        self.assertEqual(result["processRuns"], 18)
+        self.assertEqual(result["aaControls"], 3)
+        self.assertEqual(result["aaP95AbsDeltaUsBySdkAndRestart"]["python"][1], 2.0)
+        self.assertEqual(len(result["variantMetrics"]), 18)
+        self.assertEqual(len(result["pairedComparisonsToStableBuild"]), 15)
+        self.assertEqual(len(result["proposedPerformanceGates"]), 3)
+        self.assertEqual(bundle, before, "validation must not mutate evidence input")
+
+    def test_missing_variant_restart_is_rejected(self) -> None:
+        bundle = smoke_bundle()
+        bundle["processRuns"].pop()
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(EvidenceError, "matrix mismatch"):
+            validate_bundle(bundle)
+
+    def test_durable_audit_requires_fsync_and_no_dropped_records(self) -> None:
+        bundle = smoke_bundle()
+        run = next(
+            run
+            for run in bundle["processRuns"]
+            if run["variant"] == "candidate-durable-local-audit"
+        )
+        run["samples"]["fsyncEnabled"] = False
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(EvidenceError, "fsyncEnabled=true"):
+            validate_bundle(bundle)
+
+    def test_dirty_source_worktree_is_rejected(self) -> None:
+        bundle = copy.deepcopy(smoke_bundle())
+        bundle["manifest"]["workingTreeDirty"] = True
+        with self.assertRaisesRegex(EvidenceError, "worktrees must be clean"):
+            validate_bundle(bundle)
+
+    def test_unreviewed_runtime_is_rejected(self) -> None:
+        bundle = smoke_bundle()
+        bundle["manifest"]["runtimeMatrix"]["python"] = "3.13.0"
+        with self.assertRaisesRegex(EvidenceError, "outside the reviewed matrix"):
+            validate_bundle(bundle)
+
+    def test_request_errors_are_rejected(self) -> None:
+        bundle = smoke_bundle()
+        bundle["processRuns"][0]["samples"]["errorCount"] = 1
+        bundle["manifest"]["rawSamplesDigest"] = raw_samples_digest(bundle)
+        with self.assertRaisesRegex(
+            EvidenceError, "contains provider or request errors"
+        ):
+            validate_bundle(bundle)
+
+    def test_raw_sample_checksum_rejects_modified_samples(self) -> None:
+        bundle = smoke_bundle()
+        bundle["processRuns"][0]["samples"]["latencyUs"][0] = 999.0
+        with self.assertRaisesRegex(EvidenceError, "fail their checksum"):
+            validate_bundle(bundle)
+
+    def test_non_object_bundle_is_rejected(self) -> None:
+        with self.assertRaisesRegex(EvidenceError, "bundle must be a JSON object"):
+            validate_bundle([])  # type: ignore[arg-type]
+
+
+if __name__ == "__main__":
+    unittest.main()

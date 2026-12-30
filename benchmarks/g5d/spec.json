@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "g5d-release",
+  "baselineTag": "v4.1.0",
+  "defaultRun": {
+    "restarts": 10,
+    "warmup": 100,
+    "observations": 1000,
+    "seed": 271828,
+    "percentile": "nearest-rank"
+  },
+  "requiredManifestFields": [
+    "baselineTag",
+    "baselineCommit",
+    "candidateCommit",
+    "workingTreeDirty",
+    "fixtureDigest",
+    "rawSamplesDigest",
+    "randomizedPairOrder",
+    "runner",
+    "runtimeMatrix"
+  ],
+  "sdks": ["python", "javascript", "java"],
+  "reviewedRuntimes": {
+    "python": ["3.10", "3.11", "3.12"],
+    "javascript": ["18", "20", "22"],
+    "java": ["17", "21"]
+  },
+  "variants": [
+    {
+      "id": "direct-mock",
+      "source": "candidate",
+      "operation": "call the deterministic mock adapter directly without Gateway"
+    },
+    {
+      "id": "existing-stable-build",
+      "source": "baseline",
+      "operation": "run the equivalent complete request path from the selected stable build"
+    },
+    {
+      "id": "candidate-metadata-only",
+      "source": "candidate",
+      "operation": "run the candidate Gateway request and metadata path without interceptors or persistence"
+    },
+    {
+      "id": "candidate-durable-local-audit",
+      "source": "candidate",
+      "operation": "run the candidate Gateway with JSONL audit fsync enabled and verify acknowledged record count"
+    },
+    {
+      "id": "candidate-shared-budget",
+      "source": "candidate",
+      "operation": "run the candidate Gateway with shared PostgreSQL strict-budget reservation and settlement"
+    },
+    {
+      "id": "candidate-streaming",
+      "source": "candidate",
+      "operation": "measure provider first chunk, first caller-visible event, and completed Gateway stream"
+    }
+  ],
+  "requiredMetrics": {
+    "all": [
+      "latencyUs",
+      "throughputPerSecond",
+      "peakRssBytes",
+      "cpuTimeUs",
+      "errorCount"
+    ],
+    "candidate-durable-local-audit": [
+      "auditRecords",
+      "droppedAuditEvents",
+      "queueBacklogMax",
+      "shutdownDrainUs",
+      "fsyncEnabled"
+    ],
+    "candidate-shared-budget": [
+      "lockWaitUs",
+      "reserveUs",
+      "settleUs",
+      "recoveryUs",
+      "storageBytes"
+    ],
+    "candidate-streaming": [
+      "providerFirstChunkUs",
+      "firstCallerEventUs",
+      "streamCompletionUs"
+    ]
+  },
+  "pairedControls": {
+    "randomizedOrder": true,
+    "identicalBinaryAA": true,
+    "aaSource": "baseline",
+    "classifyAsInconclusiveWhenAaP95DeltaAtLeastMeasuredMedianDelta": true
+  },
+  "proposedTargets": {
+    "candidateMetadataMedianAddedLatencyUsLessThan": 1000,
+    "candidateP95RegressionPctAgainstStableBuildAtMost": 15
+  },
+  "scalingStudy": {
+    "journalEntries": [0, 1000, 10000, 100000],
+    "workers": [1, 8, 32],
+    "metrics": [
+      "lockWaitUs",
+      "reserveUs",
+      "settleUs",
+      "recoveryUs",
+      "storageBytes",
+      "tailLatencyUs"
+    ],
+    "sampleBudget": "preflight and predeclare before the full scaling run"
+  }
+}

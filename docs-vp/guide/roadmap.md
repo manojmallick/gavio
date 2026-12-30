@@ -25,7 +25,7 @@ extension path.
 | `4.0` | EU Compliance Edition | Released as `4.0.0` to PyPI, npm, and Maven Central on 2026-12-25; supported-runtime CI passed and external evidence goals remain open | Data residency plus article-level DORA, NIS2, GDPR and AI Act evidence |
 | `4.0.1` | Cost attribution diagnostics | PR #181 and Checkpoint A in PR #182 are merged; release remains on hold pending support-policy dates and the AuditRecord compatibility decision | Report incomplete audit group dimensions without changing persisted audit records |
 | `4.1` | Provider coverage and routing | Released as `4.1.0` on 2026-12-28 under a scoped owner exception. PR #197 and PR #199 are merged, and exception PR #200 merged at `0471ace`. Tag-release and GitHub Packages workflows passed. Issue #119 remains open for its schema/persistence question | Nine inference paths are implemented. Pinned vLLM ARM64 and TGI x86_64 CPU smokes passed. PyPI, npmjs.com, and Maven Central versions are visible. PyPI/npm fresh installs and Maven dependency resolution passed. External Bedrock/Mistral live and billing evidence remains open. See the [release plan](./release-v4.1.md) |
-| `4.2` | Ecosystem and shared governance | All five implementations are merged; G5d and six-participant G5g usability remain open; synced JSONL audit mode in issue #227 must be in the candidate; confirm the v4.2 source boundary before release | Supported framework integrations, shared budget storage, and resilient MCP |
+| `4.2` | Ecosystem and shared governance | All five implementations are merged; G5d and six-participant G5g usability remain open; PR #228 synced JSONL audit mode must be in the candidate; confirm the v4.2 source boundary before release | Supported framework integrations, shared budget storage, and resilient MCP |
 | `4.3` | Assurance and hardening | Feature implementation and tag-workflow verification are merged; a v4.3 tag run and one-time PyPI Trusted Publisher setup remain open | Multimodal PII, streaming policy enforcement, adaptive limits, and signed release evidence |
 | `5.0` | Platform and community | Planned | Plugin SDK, outside maintainers, API freeze |
 
@@ -75,7 +75,8 @@ Current v4 evidence status is recorded here to keep feature completion distinct 
 
 - The 100-schedule mixed-SDK strict-budget interop check passed locally.
 - The store-only G5d pilot ran 100 warmup pairs and 1,000 measured pairs in one process per SDK. It is one deployment choice, not the six-variant G5d protocol. Its journal-backed timings grow with journal size.
-- The built-in JSONL audit sinks do not yet sync each record before acknowledging it. Issue #227 tracks the opt-in cross-SDK file-sync mode required by the G5d durable-audit variant.
+- The G5d protocol matrix and artifact validator are in place. The validator emits percentile summaries, restart-level stable-build comparisons, A/A noise classifications, and provisional target results. The process runner, SDK adapters, scaling harness, and full release report remain open.
+- PR #228 adds opt-in file sync to all three JSONL audit sinks. The v4.2 source snapshot must include this change and its tests before the G5d durable-audit variant can run.
 - Independent 300-case evaluation, provider-bill reconciliation, the full six-variant G5d protocol, a six-participant usability study, the 120-label DEV privacy suite, and the independent savings study remain open evidence gates.
 - The compliance mapping review and regulated-industry pilot remain open evidence goals. The release plan records the decision to proceed with v4.0.0 while those external goals stay visible.
 
